@@ -8,6 +8,9 @@
   // ---------- Service worker (pas dans une page web exportée) ----------
   var swOk = false;
   if ('serviceWorker' in navigator && (!window.SM_VIEWER || window.SM_LIVE_ROOM) && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    // Une nouvelle version de l'application s'est installée pendant que la page était ouverte : on propose de recharger (sinon l'ancienne reste affichée).
+    var avait = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait) { avait = false; toast('Une nouvelle version de ScoutMap est prête.', { kind: 'info', sticky: true, action: { label: 'Actualiser', fn: function () { location.reload(); } } }); } });
     navigator.serviceWorker.register('sw.js').then(function () { swOk = true; render(); }, function () { /* sans service worker : fonctionnement normal en ligne */ });
   }
 
