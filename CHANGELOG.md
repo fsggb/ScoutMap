@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.8.3 — 29 novembre 2026
+
+- **Mise à jour visible tout de suite** : quand une nouvelle version s'installe pendant que ScoutMap est ouvert (service d'accès hors connexion), un message propose d'actualiser. Avant, l'ancienne version (avec l'ancienne impression) pouvait rester affichée jusqu'à la fermeture de l'onglet.
+
 ## 2.8.2 — 29 novembre 2026
 
 - **Impression : la « Carte générale » sortait sur une page portrait et était rognée** : la feuille paysage était imprimée sur une page A4 portrait, donc coupée ou réduite par le navigateur, et l'échelle de 1 : 25 000 n'était plus respectée. Elle est maintenant imprimée sur une page de son format (paysage), comme les feuilles de carte.
