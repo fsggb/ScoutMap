@@ -165,3 +165,10 @@ test('Soleil : lever et coucher en France (heure légale)', () => {
   assert.ok(Math.abs(ete.lever - (6 * 60 + 5)) < 20 && Math.abs(ete.coucher - (21 * 60 + 35)) < 20, 'Lyon 21 juin : lever ~6 h 05, coucher ~21 h 35 (obtenu ' + Geo.fmtMin(ete.lever) + ' / ' + Geo.fmtMin(ete.coucher) + ')');
   assert.ok(Math.abs(hiv.lever - (8 * 60 + 20)) < 15 && Math.abs(hiv.coucher - (17 * 60)) < 15, 'Lyon 21 décembre : lever ~8 h 20, coucher ~17 h 00 (obtenu ' + Geo.fmtMin(hiv.lever) + ' / ' + Geo.fmtMin(hiv.coucher) + ')');
 });
+
+// Impression : chaque orientation de feuille doit avoir sa règle de page (sinon une feuille paysage est rognée sur une page portrait).
+test('impression : toutes les feuilles de carte ont une règle de page', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8');
+  for (const c of ['tile', 'rf']) for (const o of ['pp', 'pl']) assert.ok(css.includes('.sheet.' + c + '.' + o + '{page:' + o + '}'), 'règle de page manquante : .sheet.' + c + '.' + o);
+  assert.ok(css.includes('article.sheet:last-of-type{break-after:auto}'), 'pas de page blanche après la dernière feuille');
+});

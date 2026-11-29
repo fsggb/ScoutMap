@@ -3,6 +3,12 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.8.2 — 29 novembre 2026
+
+- **Impression : la « Carte générale » sortait sur une page portrait et était rognée** : la feuille paysage était imprimée sur une page A4 portrait, donc coupée ou réduite par le navigateur, et l'échelle de 1 : 25 000 n'était plus respectée. Elle est maintenant imprimée sur une page de son format (paysage), comme les feuilles de carte.
+- **Plus de page blanche à la fin du document** quand le chargement des feuilles n'était pas tout à fait terminé.
+- Vérification faite sur le PDF produit : une feuille de carte au 1 : 25 000 mesure bien 40 mm par kilomètre du carroyage, sur la « Carte générale » comme sur les feuilles détaillées (A4 et A3).
+
 ## 2.8.1 — 27 novembre 2026
 
 - **Connexion de nouveau facultative** : l'obligation de se connecter (2.8.0) est suspendue le temps que l'accès membre de ScoutHub (compte Google quelconque, pas seulement @fsggb.fr) soit vraiment disponible. Le code reste en place, prêt à être réactivé dès que possible.
