@@ -1,0 +1,13 @@
+{
+  // Worker de l'outil ScoutMap (un Worker par outil, comme ChatGDB). Les fichiers du site (dossier « build », le même que celui
+  // qui était publié sur GitHub Pages) sont servis par Cloudflare (Workers Static Assets) ; l'intranet les relaie sous /ScoutMap/
+  // par une liaison de service : le Worker n'a pas d'adresse publique.
+  // Déploiement : Cloudflare Workers Builds (connexion au dépôt, branche main), commande de build « sh scripts/construire-worker.sh ».
+  "name": "scoutmap",
+  "main": "cloudflare/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./build", "binding": "ASSETS" },
+  "observability": { "enabled": true }
+}
