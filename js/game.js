@@ -667,7 +667,7 @@
   // ---------- Thèmes ----------
   var STAMP = null, GCAT = 'all';
   var SCALES = [[1000, '1 : 1 000', 'Terrain de camp, bâtiment'], [2000, '1 : 2 000', 'Grand terrain, domaine'], [5000, '1 : 5 000', 'Village, grand domaine'], [10000, '1 : 10 000', 'Commune'], [25000, '1 : 25 000', 'Secteur, vallée']];
-  function themeById(id) { return (window.SM_THEMES || []).filter(function (t) { return t.id === id; })[0]; }
+  function themeById(id) { return (window.SM_THEMES || []).concat(EXTRA_THEMES).filter(function (t) { return t.id === id; })[0]; }
   // ---------- Effets sur la carte (parchemin, froissé, plié, bords vieillis, noir et blanc, délavé) ----------
   var FXM = {
     parch: { n: 'Parchemin', d: 'Teinte ancienne, fibres et taches discrètes', v: 0.6 },
@@ -761,12 +761,34 @@
     applyParch(); SM.persist(); render(); renderThemes(); renderPane();
   }
   function ico(id, color, px) { var d = window.SM_ICONS && window.SM_ICONS[id]; return d ? '<svg viewBox="0 0 512 512" width="' + (px || 34) + '" height="' + (px || 34) + '"><path d="' + d + '" fill="' + color + '"/></svg>' : ''; }
-  function themeList() { return (window.SM_THEMES || []).concat([{ id: 'perso', icon: 'delapouite/flag-objective', name: 'Thème libre', color: '#12142b', desc: 'Sans thème imposé : vous choisissez vos icônes dans toute la bibliothèque (tous les thèmes), avec une recherche par mot-clé.', el: [] }]); }
+  // ---------- Catalogue de thèmes : modulaire (un thème = une fiche), classé par catégorie, avec recherche ----------
+  // Un thème supplémentaire s'ajoute avec window.SM_registerTheme({ id, name, cat, emoji, desc, icon, base, parch, font, color, fill, el, cats, z, ln }).
+  var EXTRA_THEMES = [];
+  window.SM_registerTheme = function (t) { if (!t || !t.id || !t.name) return false; EXTRA_THEMES = EXTRA_THEMES.filter(function (x) { return x.id !== t.id; }).concat([t]); return true; };
+  var THEME_CAT = { moyenage: 'Moyen Âge et Antiquité', croisades: 'Moyen Âge et Antiquité', rome: 'Moyen Âge et Antiquité', vikings: 'Moyen Âge et Antiquité', vendee: 'Histoire de France', resistance: 'Guerres du XXe siècle', ww1: 'Guerres du XXe siècle', pirates: 'Aventure', west: 'Aventure', perso: 'Libre' };
+  var CAT_ORDER = ['Moyen Âge et Antiquité', 'Histoire de France', 'Guerres du XXe siècle', 'Aventure', 'Libre'];
+  function themeCat(t) { return t.cat || THEME_CAT[t.id] || 'Autres'; }
+  function themeList() { return (window.SM_THEMES || []).concat(EXTRA_THEMES, [{ id: 'perso', icon: 'delapouite/flag-objective', name: 'Thème libre', color: '#12142b', desc: 'Sans thème imposé : vous choisissez vos icônes dans toute la bibliothèque (tous les thèmes), avec une recherche par mot-clé.', el: [] }]); }
   function themeCards(sel) {
-    return themeList().map(function (t) {
-      var mini = (t.el || []).filter(function (e, i) { return i % 6 === 0; }).slice(0, 4).map(function (e) { return ico(e.i, t.color, 20); }).join('');
-      return '<button type="button" data-th="' + t.id + '" class="gth' + (sel === t.id ? ' on' : '') + '"><span class="gth-ic">' + ico(t.icon, t.color, 40) + '</span><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small><span class="gth-mini">' + mini + '</span></button>';
+    var all = themeList(), cats = [];
+    all.forEach(function (t) { var c = themeCat(t); if (cats.indexOf(c) < 0) cats.push(c); });
+    cats.sort(function (x, y) { var a = CAT_ORDER.indexOf(x), b = CAT_ORDER.indexOf(y); return (a < 0 ? 98 : a) - (b < 0 ? 98 : b); });
+    return cats.map(function (c) {
+      return '<h3 class="gth-cat" data-gcat="' + esc(c) + '">' + esc(c) + '</h3>' + all.filter(function (t) { return themeCat(t) === c; }).map(function (t) {
+        var mini = (t.el || []).filter(function (e, i) { return i % 6 === 0; }).slice(0, 4).map(function (e) { return ico(e.i, t.color, 20); }).join('');
+        return '<button type="button" data-th="' + t.id + '" data-gq="' + esc((t.name + ' ' + (t.desc || '') + ' ' + c).toLowerCase()) + '" class="gth' + (sel === t.id ? ' on' : '') + '"><span class="gth-ic">' + ico(t.icon, t.color, 40) + '</span><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small><span class="gth-mini">' + mini + '</span></button>';
+      }).join('');
     }).join('');
+  }
+  // recherche dans la galerie : masque les thèmes qui ne correspondent pas, et les titres de catégories devenus vides
+  function filterThemes(box, q) {
+    q = (q || '').trim().toLowerCase(); var any = false, cur = null, curN = 0;
+    function close() { if (cur) cur.hidden = !curN; }
+    Array.prototype.forEach.call(box.children, function (el) {
+      if (el.classList.contains('gth-cat')) { close(); cur = el; curN = 0; return; }
+      var ok = !q || (el.dataset.gq || '').indexOf(q) >= 0; el.hidden = !ok; if (ok) { curN++; any = true; }
+    });
+    close(); var no = box.querySelector('.gth-none'); if (!any && !no) { no = document.createElement('p'); no.className = 'gth-none'; no.textContent = 'Aucun thème ne correspond. Essayez un autre mot, ou choisissez « Thème libre ».'; box.appendChild(no); } else if (any && no) no.remove();
   }
   function scaleBtns(sel) { var L2 = SCALES.slice(); if (sel && !L2.some(function (x) { return x[0] === sel; })) { L2.push([sel, '1 : ' + Number(sel).toLocaleString('fr-FR'), 'Échelle actuelle']); L2.sort(function (a, b) { return a[0] - b[0]; }); } return L2.map(function (x) { return '<button type="button" data-sc="' + x[0] + '" class="' + (sel === x[0] ? 'on' : '') + '"><b>' + x[1] + '</b><small>' + x[2] + '</small><i class="sc-idea">' + esc(window.SM_sizeIdea ? window.SM_sizeIdea(x[0]) : '') + '</i></button>'; }).join(''); }
   function stampBtns(list, color) {
@@ -1103,7 +1125,7 @@
       function draw() {
         killMap();
         var body, foot;
-        if (step === 1) body = '<div class="gwz-name"><h2>Donnez un nom au jeu</h2><input id="gw-name" type="text" maxlength="60" placeholder="Ex. Domaine de Henriques, Camp de Pâques…" aria-label="Nom du jeu" autocomplete="off" value="' + esc(pick.name) + '"></div><h2>Choisissez le thème du jeu</h2><p class="gwz-sub">Il donne les illustrations, les couleurs, les bases et les lignes (palissades, barbelés…). Il ne pourra plus être changé ensuite.</p><div class="gwz-themes">' + themeCards(pick.th) + '</div>';
+        if (step === 1) body = '<div class="gwz-name"><h2>Donnez un nom au jeu</h2><input id="gw-name" type="text" maxlength="60" placeholder="Ex. Domaine de Henriques, Camp de Pâques…" aria-label="Nom du jeu" autocomplete="off" value="' + esc(pick.name) + '"></div><h2>Choisissez le thème du jeu</h2><p class="gwz-sub">Il donne les illustrations, les couleurs, les bases et les lignes (palissades, barbelés…). Il ne pourra plus être changé ensuite.</p><input id="gw-thq" class="gwz-thq" type="search" placeholder="Rechercher un thème (ex. pirates, château, guerre)…" aria-label="Rechercher un thème" autocomplete="off"><div class="gwz-themes" id="gw-thl">' + themeCards(pick.th) + '</div>';
         else if (step === 3) body = '<div class="gwz-cols"><div><h2>Effets sur la carte</h2><p class="gwz-sub">Facultatif : donnez un style à la carte. L’aperçu à droite se met à jour tout de suite. Rien n’est appliqué par défaut, et vous pourrez tout régler plus tard dans l’onglet Effets.</p><div class="gfx-grid" id="gw-fx"></div></div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
         else body = '<div class="gwz-cols"><div><h2>Échelle de départ</h2><p class="gwz-sub">Elle règle la taille des éléments sur le papier. Vous pourrez zoomer et dézoomer librement ensuite.</p><div class="gscale gwz-sc">' + scaleBtns(pick.sc) + '</div><p class="gwz-note"><b>À savoir :</b> la taille des éléments dépend de cette échelle de départ. Ils gardent la même taille sur le papier (en millimètres) : si vous changez d’échelle plus tard, ils paraîtront plus gros ou plus petits sur la carte.</p><h2 class="gwz-h2b">Fond de carte</h2><p class="gwz-sub">Un fond adapté au thème est déjà choisi : changez-le seulement si vous préférez. La photo aérienne est souvent plus pratique pour repérer les haies, chemins et bâtiments ; elle se change aussi plus tard dans l’onglet Effets.</p>' + baseSel() + '</div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
         foot = '<button type="button" class="btn-ghost" id="gwz-cancel">Annuler</button><span class="gwz-fill"></span>' + (step > 1 ? '<button type="button" class="btn-ghost" id="gwz-back">Retour</button>' : '') +
@@ -1112,6 +1134,7 @@
         $$('[data-th]', ov).forEach(function (b) { b.addEventListener('click', function () { pick.th = b.dataset.th; pick.base = null; $$('[data-th]', ov).forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
         $$('[data-sc]', ov).forEach(function (b) { b.addEventListener('click', function () { pick.sc = +b.dataset.sc; $$('[data-sc]', ov).forEach(function (x) { x.classList.toggle('on', x === b); }); refreshBase(); preview(); }); });
         var nm = $('#gw-name', ov); if (nm) { nm.addEventListener('input', function () { pick.name = nm.value; }); nm.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var nx2 = $('#gwz-next', ov); if (nx2) nx2.click(); } }); setTimeout(function () { nm.focus(); }, 80); }
+        var thq = $('#gw-thq', ov); if (thq) thq.addEventListener('input', function () { filterThemes($('#gw-thl', ov), thq.value); });
         refreshBase();
         function dbl(e) { var nx4 = $('#gwz-next', ov); if (!nx4) return; e.preventDefault(); nx4.click(); }
         $$('[data-th]', ov).forEach(function (b) { b.addEventListener('dblclick', dbl); });
