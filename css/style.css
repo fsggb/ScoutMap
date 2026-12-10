@@ -537,7 +537,7 @@ kbd{display:inline-block;padding:1px 7px;border:1px solid var(--line-2);border-b
 .sheet.tile .tile-box{position:absolute;left:var(--pm);top:var(--pm);border:0;border-radius:0}
 .pg-head{position:absolute;left:8px;top:8px;z-index:1000;background:rgba(255,255,255,.93);border:1.5px solid var(--navy);border-radius:7px;padding:3px 9px;line-height:1.25;font-size:9.5pt;color:var(--navy)}
 .pg-head span{display:block;font-size:8pt;color:#4d5069}
-.sheet.tile.pp{page:pp}.sheet.tile.pl{page:pl}
+.sheet.tile.rot .tile-box{transform-origin:0 0;transform:translateX(calc(var(--pw) - 2 * var(--pm))) rotate(90deg)}
 .pg-edge{position:absolute;z-index:1000;background:var(--gold);color:var(--navy);border:2px solid var(--navy);font-weight:800;font-size:10.5pt;padding:1px 9px;border-radius:5px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .pg-N{top:6px;left:50%;transform:translateX(-50%)}.pg-S{bottom:6px;left:50%;transform:translateX(-50%)}
 .pg-E{right:6px;top:50%;transform:translateY(-50%)}.pg-W{left:6px;top:50%;transform:translateY(-50%)}

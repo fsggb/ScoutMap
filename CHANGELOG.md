@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.9.0 — 10 décembre 2026
+
+- **Impression : toutes les pages ont la même orientation.** Certains navigateurs (surtout Firefox) ignorent une page pivotée et rognaient les feuilles. Désormais le document n'a qu'une orientation de page ; une feuille de carte qui serait dans l'autre sens est tournée de 90° à l'intérieur de sa page (tournez la feuille imprimée pour la lire).
+- **Grand jeu : on peut imprimer même si rien n'est dessiné** : la carte est alors imprimée telle qu'elle est affichée à l'écran. Plus de blocage « aucun tracé ».
+- **Grand jeu : choix de la zone à imprimer** (« Selon le dessin » ou « Zone affichée à l'écran »). Cadrez la carte comme vous voulez, puis imprimez. L'ajustement automatique reste pour les itinéraires.
+- Une zone affichée trop vaste pour l'échelle choisie est signalée au lieu de bloquer la page.
+
 ## 2.8.3 — 29 novembre 2026
 
 - **Mise à jour visible tout de suite** : quand une nouvelle version s'installe pendant que ScoutMap est ouvert (service d'accès hors connexion), un message propose d'actualiser. Avant, l'ancienne version (avec l'ancienne impression) pouvait rester affichée jusqu'à la fermeture de l'onglet.
