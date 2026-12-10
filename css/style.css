@@ -1785,3 +1785,68 @@ body[data-pt=epingle] .pin:not(.search):not(.start):not(.end):not(.az):not(.spot
 .gth-none{grid-column:1/-1;color:var(--muted);font-size:13px;margin:8px 0}
 .gwz-thq{width:100%;box-sizing:border-box;margin:0 0 10px;padding:9px 12px;border:1.5px solid var(--line-2);border-radius:10px;font:inherit;font-size:14px}
 .gwz-thq:focus{outline:2px solid var(--gold);border-color:var(--navy)}
+
+/* ===== Refonte du grand jeu (2.11) : barre d'outils compacte, indications discrètes, barre de style en icônes, téléphone ===== */
+/* Le grand jeu élargit le panneau : sur téléphone, la carte reprend toute la largeur (une règle plus bas l'écrasait). */
+@media (max-width:860px){.app.wide,.app.wide.nopanel{grid-template-columns:1fr!important}}
+/* Outils de dessin : icônes seules, boutons serrés, contour fin */
+.gpalette{padding:4px;border-radius:12px;border:0;box-shadow:0 2px 12px rgba(0,7,97,.22);top:72px}
+.gpalette .gtools{gap:2px}
+.gpalette .gtools button{width:38px;height:38px;padding:0;border-radius:9px;display:grid;place-items:center;border:0}
+.gpalette .gtools button span{display:none}
+.gpalette .gtools button .ic{width:20px;height:20px}
+.gpalette #gkeep-btn{width:38px;height:38px;padding:0;border:0;border-radius:9px;display:grid;place-items:center}
+.gpalette #gkeep-btn span{display:none}
+.gpalette .gpal-sep{margin:2px 6px}
+/* Indication « Cliquez une forme… » : petite pastille en bas de carte, qui ne recouvre plus ni les outils ni le panneau */
+.toolhint.is-game{left:50%;top:auto;bottom:14px;transform:translateX(-50%);width:auto;max-width:min(520px,calc(100% - 330px));padding:4px 6px 4px 12px;font-size:12px;border-radius:999px!important;border:1px solid var(--line-2);border-left:1px solid var(--line-2);box-shadow:0 3px 12px rgba(0,7,97,.18)!important;opacity:.95}
+.toolhint.is-game #hint-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Barre de style en bas : une icône à la place de chaque intitulé */
+.gsbar .gf-line .gf-l,.gsbar .gf-text2 .gf-l{font-size:0;width:20px;height:20px;flex:none;display:block;overflow:hidden}
+.gsbar .gf-line .gf-l::before,.gsbar .gf-text2 .gf-l::before{content:"";display:block;width:20px;height:20px;background:var(--navy);opacity:.8;-webkit-mask:var(--gi) center/contain no-repeat;mask:var(--gi) center/contain no-repeat}
+.gsbar .gcol .gcol-t small{display:none}
+.gsbar .gcol{padding:3px 6px;gap:4px}
+.gsbar .gcol-t b{font-size:11.5px}
+.gsbar .gsbar-t,.gsbar .gbar-t{display:none}
+.gsbar .gfmt>*{min-height:40px;padding:0 12px;flex-direction:row;align-items:center;justify-content:flex-start}
+.gsbar [data-for=weight] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17h18v-2H3v2zm0 3h18v-1H3v1zm0-7h18v-3H3v3zm0-9v4h18V4H3z'/%3E%3C/svg%3E")}
+.gsbar [data-for=stampsize] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H3V8h2v4h2V8h2v4h2V8h2v4h2V8h2v4h2V8h2v8z'/%3E%3C/svg%3E")}
+.gsbar [data-for=opacity] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.66 8 12 2.35 6.34 8A8.02 8.02 0 0 0 4 13.64c0 2 .78 4.11 2.34 5.67a7.99 7.99 0 0 0 11.32 0c1.56-1.56 2.34-3.67 2.34-5.67S19.22 9.56 17.66 8zM6 14c.01-2 .62-3.27 1.76-4.4L12 5.27l4.24 4.38C17.38 10.77 17.99 12 18 14H6z'/%3E%3C/svg%3E")}
+.gsbar [data-for=rot] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11a7.906 7.906 0 0 0-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z'/%3E%3C/svg%3E")}
+.gsbar [data-for=tex] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.51 3.08 3.08 19.51c.09.34.27.65.51.9.25.24.56.42.9.51L20.93 4.49c-.19-.69-.73-1.23-1.42-1.41zM11.88 3 3 11.88v2.83L14.71 3h-2.83zM5 3c-1.1 0-2 .9-2 2v2l4-4H5zm14 18c.55 0 1.05-.22 1.41-.59.37-.36.59-.86.59-1.41v-2l-4 4h2zm-9.71 0h2.83L21 12.12V9.29L9.29 21z'/%3E%3C/svg%3E")}
+.gsbar [data-for=legendname] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z'/%3E%3C/svg%3E")}
+.gsbar .gf-text .gf-l{font-size:0}
+@media (max-width:860px){
+  .gpalette{left:8px;right:8px;top:60px;width:auto;box-sizing:border-box;padding:3px}
+  .gpalette .gtools{display:flex;overflow-x:auto;scrollbar-width:none}
+  .gpalette .gtools button{flex:none}
+  .gpalette .gpal-sep{width:1px;height:24px;margin:7px 3px;flex:none}
+  .gpalette.two .gtools{grid-template-columns:none}
+  .toolhint.is-game{bottom:76px;left:10px;right:10px;transform:none;max-width:none;width:auto}
+  .zoomctl{top:112px}
+}
+/* Échelles : pastilles compactes + échelle personnalisée */
+.gscale,.gwiz .gscale,.gwz-sc{display:flex!important;flex-wrap:wrap;gap:6px;grid-template-columns:none!important}
+.gscale button,.gwiz .gscale button{display:flex;flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;flex:none}
+.gscale button b,.gwiz .gscale button b{min-width:0;font-size:12.5px}
+.gscale button small,.gscale button .sc-idea{display:none}
+.gsc-custom{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:1.5px dashed var(--line-2);border-radius:999px;background:#fff;color:var(--navy);font-weight:700;font-size:12.5px}
+.gsc-custom input{width:70px;border:0;background:none;font:inherit;font-size:12.5px;color:var(--navy);padding:3px 0;-moz-appearance:textfield}
+.gsc-custom input::-webkit-outer-spin-button,.gsc-custom input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.gsc-custom:focus-within,.gsc-custom.on{border-style:solid;border-color:var(--navy);background:#eef0fb}
+/* Fond de carte dans l'assistant : mêmes vignettes que le bouton « Fonds et infos » */
+.wz-bases{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));margin-top:6px}
+.wz-bases img{height:64px}
+.wz-bases .bg-h{grid-column:1/-1}
+/* Téléphone : panneau du grand jeu plus bas, onglets en ligne, aide repliée */
+@media (max-width:860px){
+  .panel{max-height:46%}
+  .pane[data-pane=game]>.pane-title{display:none}
+  .pane[data-pane=game]{padding-top:10px}
+  .gposer{grid-template-columns:1fr;gap:8px}
+  .gsub{flex-direction:row;position:static;overflow-x:auto;padding:3px;gap:2px}
+  .gsub button{flex:1 0 auto;flex-direction:row;gap:5px;padding:7px 10px;font-size:12.5px;white-space:nowrap}
+  .gsub button .ic{width:18px;height:18px}
+  .gguide{display:none!important}
+}
+.gsc-custom input:focus{outline:0}

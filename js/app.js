@@ -57,7 +57,7 @@
   var MODE_INFO = { route: { label: 'Itinéraire', icon: 'route' }, az: { label: 'Azimuts', icon: 'compass' }, meas: { label: 'Mesure', icon: 'ruler' }, game: { label: 'Grand jeu', icon: 'flag' } };
   var S = {
     name: '', pid: 0, mode: null, rail: 'route', panelOpen: true,
-    ver: 5, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: true, lidar: false },
+    ver: 7, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: false, lidar: false },
     detail: 'auto', speed: DEF.route.speed, profileSrc: 'route', dockOpen: true, dockH: 230,
     vis: { route: true, az: true, meas: true, game: true }, grid: { type: 'none' },
     route: freshRoute(null, 1), az: freshAz(null, 1), meas: freshMeas(null, 1), game: freshGame(null, 1), layers: [],
@@ -76,7 +76,8 @@
       if (['route', 'az', 'game'].indexOf(S.rail) < 0) S.rail = 'route';
       if ((saved.ver || 0) < 4) { S.base = 'otm'; S.ov.hiking = true; }   // nouveaux réglages par défaut
       if ((saved.ver || 0) < 5) S.base = 'scan25';                        // le SCAN 25 devient le fond par défaut
-      S.ver = 6; if ((saved.ver || 0) < 5) S.layers = [];
+      if ((saved.ver || 0) < 7) S.ov.hiking = false;                        // les sentiers balisés (GR) ne sont plus affichés par défaut
+      S.ver = 7; if ((saved.ver || 0) < 5) S.layers = [];
       if (!S.view || !S.view.c) S.view = { c: [46.6, 2.5], z: 5.6 };
       delete S.route.profile;
     }
@@ -4310,7 +4311,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.10.0', build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.0', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl,

@@ -3,6 +3,17 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.0 — 10 décembre 2026
+
+Refonte du **grand jeu**, plus simple et utilisable sur téléphone.
+
+- **Téléphone** : la carte reprenait seulement 72 px de large dans le grand jeu (une règle d'affichage l'écrasait). Elle prend maintenant tout l'écran ; les outils de dessin forment une barre horizontale en haut, le panneau est plus bas, ses onglets sont en ligne et l'aide « Pour démarrer » est masquée.
+- **Outils de dessin** : icônes seules, boutons serrés, sans gros contour (le nom s'affiche au survol).
+- **Indication « Cliquez une forme… »** : petite pastille discrète en bas de la carte, qui ne cache plus ni les outils ni le panneau.
+- **Barre de style en bas** : un pictogramme à la place de chaque intitulé (épaisseur, taille, opacité, rotation, motif, légende).
+- **Assistant de création** : le fond de carte se choisit avec les mêmes vignettes que le bouton « Fonds et infos » ; les échelles sont des pastilles compactes avec une **échelle personnalisée** (de 1 : 200 à 1 : 100 000), aussi dans l'onglet Effets.
+- **Sentiers balisés (GR)** : ne sont plus affichés par défaut (à activer dans « Fonds et infos »).
+
 ## 2.10.0 — 10 décembre 2026
 
 - **Grand jeu : galerie de thèmes classée et cherchable.** Les thèmes sont rangés par catégorie (Moyen Âge et Antiquité, Histoire de France, Guerres du XXe siècle, Aventure, Libre) avec un champ de recherche.

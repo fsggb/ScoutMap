@@ -217,7 +217,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
           <button type="button" class="gcol" id="gb-fill" title="Couleur de remplissage" data-pal="fill" data-for="fill" aria-haspopup="true"><span class="gcol-sw" id="gc-fill"></span><span class="gcol-t"><small id="gb-fill-l">Remplissage</small><b id="gb-fill-v"></b></span><svg class="ic gcol-c"><use href="#i-chev-down"/></svg></button>
           <button type="button" class="gcol" id="gb-stroke" title="Couleur du contour" data-pal="stroke" data-for="stroke" aria-haspopup="true"><span class="gcol-sw ring" id="gc-stroke"></span><span class="gcol-t"><small id="gb-stroke-l">Contour</small><b id="gb-stroke-v"></b></span><svg class="ic gcol-c"><use href="#i-chev-down"/></svg></button>
         </div>
-        <div class="gf-line" data-for="weight">
+        <div class="gf-line" data-for="weight" title="Épaisseur du trait">
           <span class="gf-l" id="gf-weight-l">Épaisseur du trait</span>
           <div class="gstep"><button type="button" id="gs-weight-m" aria-label="Plus fin">−</button><output id="gs-weight-v">3 px</output><button type="button" id="gs-weight-p" aria-label="Plus épais">+</button></div>
         </div>
@@ -226,17 +226,17 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
           <div class="gstep"><button type="button" id="gs-stamp-m" aria-label="Plus petit">−</button><output id="gs-stamp-v">16 mm</output><button type="button" id="gs-stamp-p" aria-label="Plus grand">+</button></div>
           <button type="button" class="btn-ghost sm" id="gs-stamp-auto" hidden>Auto</button>
         </div>
-        <div class="gf-text2" data-for="legendname">
+        <div class="gf-text2" data-for="legendname" title="Nom dans la légende (vide : pas dans la légende)">
           <label class="gf-l" for="gs-name">Nom dans la légende <small>(laisser vide : pas dans la légende)</small></label>
           <input id="gs-name" type="text" maxlength="40" placeholder="Ex. Forêt, Château fort…" autocomplete="off">
         </div>
-        <div class="gf-line" data-for="opacity"><span class="gf-l">Opacité</span><input type="range" id="gs-op" min="10" max="100" step="5" value="100" aria-label="Opacité de l’élément"><output id="gs-op-v">100 %</output></div>
-        <div class="gf-line" data-for="rot"><span class="gf-l">Rotation</span><div class="gstep"><button type="button" id="gs-rot-m" aria-label="Pivoter à gauche de 15 degrés">↺</button><output id="gs-rot-v">0°</output><button type="button" id="gs-rot-p" aria-label="Pivoter à droite de 15 degrés">↻</button></div><button type="button" class="btn-ghost sm" id="gs-rot-0">0°</button></div>
-        <div class="gf-line" data-for="tex">
+        <div class="gf-line" data-for="opacity" title="Opacité"><span class="gf-l">Opacité</span><input type="range" id="gs-op" min="10" max="100" step="5" value="100" aria-label="Opacité de l’élément"><output id="gs-op-v">100 %</output></div>
+        <div class="gf-line" data-for="rot" title="Rotation"><span class="gf-l">Rotation</span><div class="gstep"><button type="button" id="gs-rot-m" aria-label="Pivoter à gauche de 15 degrés">↺</button><output id="gs-rot-v">0°</output><button type="button" id="gs-rot-p" aria-label="Pivoter à droite de 15 degrés">↻</button></div><button type="button" class="btn-ghost sm" id="gs-rot-0">0°</button></div>
+        <div class="gf-line" data-for="tex" title="Motif de remplissage">
           <label class="gf-l" for="gs-tex">Remplissage</label>
           <select id="gs-tex"><option value="">Couleur unie</option><option value="forest">Motif forêt</option><option value="water">Motif eau</option><option value="marsh">Motif marais</option><option value="sand">Motif sable</option><option value="grass">Motif prairie</option><option value="rock">Motif montagnes</option><option value="field">Motif champs</option></select>
         </div>
-        <div class="gf-line" data-for="dash">
+        <div class="gf-line" data-for="dash" title="Type de trait">
           <span class="gf-l">Type de trait</span>
           <div class="gdash" id="gs-dash">
             <button type="button" data-d="" title="Trait continu"><svg viewBox="0 0 48 8"><path d="M2 4h44" stroke-linecap="round"/></svg></button>
