@@ -57,7 +57,7 @@
   function config() {
     return { type: 'combo', title: multiPick() ? '' : PRM.title, paper: PRM.paper, items: pickables(), showLine: PRM.line, roadmap: PRM.roadmap, maps: PRM.maps, onesheet: PRM.onesheet, calq: PRM.calq,
       overview: true, profile: true, notes: true,
-      tiles: { scale: PRM.tscale, corridor: 6, margin: 5, overlap: 10, sharp: PRM.sharp == null ? 'auto' : PRM.sharp, index: true, paper: PRM.paper, orient: 'auto', mix: true } };
+      tiles: { scale: PRM.tscale, corridor: 6, margin: 5, overlap: 10, sharp: PRM.sharp == null ? 'auto' : PRM.sharp, frame: PRM.frame || 'auto', index: true, paper: PRM.paper, orient: 'auto', mix: true } };
   }
   // ----- Vignettes de la première fenêtre (dessinées à partir des vraies données)
   function lonlat(items) { return geomLines(items, true).filter(function (l) { return l && l.length; }); }
@@ -132,10 +132,10 @@
     $('#pdf-pick').hidden = cand.length < 2; $('#pdf-name-l').hidden = mp;
     $('#pdf-pick').innerHTML = cand.length < 2 ? '' : '<b>Tracés à imprimer</b><small>' + (SM.selected().length ? 'Votre sélection de la bibliothèque est cochée.' : 'Tous les tracés affichés sont cochés : décochez ceux que vous ne voulez pas.') + ' Chacun est imprimé comme un document séparé, avec son propre titre.</small>' +
       cand.map(function (x) { return '<label class="pk"><input type="checkbox" data-id="' + x.id + '"' + (PRM.pick[x.id] !== false ? ' checked' : '') + '><i style="background:' + esc(x.shown) + '"></i><span>' + esc(x.name) + '</span><em>' + (x.type === 'route' ? 'Itinéraire' : 'Azimuts') + '</em></label>'; }).join('');
-    var items = pickables(), sheetOk = items.some(sheetCapable), tilesOk = lonlat(items).length > 0, c = config();
+    var items = pickables(), sheetOk = items.some(sheetCapable), tilesOk = lonlat(items).length > 0 || S.mode === 'game', c = config();
     if (!sheetOk) PRM.roadmap = false; if (!tilesOk) { PRM.maps = false; PRM.onesheet = false; }
     var big = tilesOk ? tooBig(items, c.tiles) : 0; if (big) PRM.maps = false;
-    var pl = tilesOk ? tilesPlan(items, c.tiles) : null, fit = tilesOk ? fitScaleFor(items, PRM.paper) : null;
+    var pl = tilesOk ? tilesPlan(items, c.tiles) : null, fit = tilesOk && lonlat(items).length ? fitScaleFor(items, PRM.paper) : null;
     var n = pl ? pl.pages.length : 0;
     var cards = [
       { k: 'roadmap', on: PRM.roadmap, ok: sheetOk, t: W().sheet, th: sheetOk ? thumbRoadmap(items) : '', cap: W().sheetCap, hide: S.mode === 'game' },
@@ -152,16 +152,17 @@
     $('#pdf-set').innerHTML =
       '<label>Papier ' + seg('paper', [['A4', 'A4'], ['A3', 'A3']], PRM.paper) + '</label>' +
       '<label class="' + (PRM.maps ? '' : 'off') + '">Échelle ' + seg('tscale', (S.mode === 'game' ? [[5000, '1 : 5 000']] : []).concat([[10000, '1 : 10 000'], [25000, '1 : 25 000'], [50000, '1 : 50 000']]), PRM.tscale) + '</label>' +
+      (S.mode === 'game' ? '<label class="' + (PRM.maps ? '' : 'off') + '">Zone à imprimer ' + seg('frame', [['auto', 'Selon le dessin'], ['view', 'Zone affichée à l’écran']], PRM.frame || 'auto') + '</label>' : '') +
       (S.mode === 'game' ? '' : '<label class="' + (PRM.maps || PRM.onesheet ? '' : 'off') + '">Tracé sur les cartes ' + seg('line', [['1', 'Affiché'], ['0', 'Points seulement']], PRM.line ? '1' : '0') + '</label>');
     var any = (PRM.roadmap && sheetOk) || (PRM.maps && tilesOk) || (PRM.onesheet && tilesOk) || (PRM.calq && nsep > 0);
-    $('#pdf-ok').disabled = !any; $('#pdf-empty').hidden = items.length > 0;
+    $('#pdf-ok').disabled = !any; $('#pdf-empty').hidden = items.length > 0 || S.mode === 'game';
   }
   $('#pdf-pick').addEventListener('change', function (e) { var id = e.target.dataset.id; if (id) { PRM.pick[+id] = e.target.checked; renderChoices(); } });
   $('#doc-types').addEventListener('change', function (e) { var k = e.target.dataset.k; if (k) { PRM[k] = e.target.checked; renderChoices(); } });
   $('#pdf-set').addEventListener('click', function (e) {
     var b = e.target.closest('.seg button'); if (!b) return;
     var k = b.parentNode.dataset.k, v = b.dataset.v;
-    if (k === 'paper') PRM.paper = v; else if (k === 'tscale') PRM.tscale = +v; else if (k === 'line') PRM.line = v === '1';
+    if (k === 'paper') PRM.paper = v; else if (k === 'tscale') PRM.tscale = +v; else if (k === 'line') PRM.line = v === '1'; else if (k === 'frame') PRM.frame = v;
     renderChoices();
   });
   $('#pdf-name').addEventListener('input', function () { PRM.title = this.value; });
@@ -172,7 +173,7 @@
       : 'Cochez ce que vous voulez : tout s’imprime à la suite.' + (S.layers.some(function (l) { return l.pid; }) ? ' <span class="pdf-tip">Seul le tracé ouvert est imprimé. Pour en imprimer plusieurs ensemble : <b>Bibliothèque</b>, sélection (Ctrl + clic), puis <b>Imprimer</b>.</span>' : '');
     var sel0 = SM.selected(); PRM.pick = {};
     allPick().filter(sheetCapable).forEach(function (x) { PRM.pick[x.id] = sel0.length ? sel0.indexOf(x.id) >= 0 : true; });
-    var items = pickables(), sheetOk = items.some(sheetCapable), tilesOk = lonlat(items).length > 0;
+    var items = pickables(), sheetOk = items.some(sheetCapable), tilesOk = lonlat(items).length > 0 || S.mode === 'game';
     if (PRM._init !== S.mode) {
       PRM._init = S.mode; PRM.title = '';
       PRM.calq = S.mode === 'game' && (S.game.calques || []).some(function (l) { return l.sep; });
@@ -215,7 +216,9 @@
   }
   // Un dessin immense (grand jeu à l'échelle d'un département) demanderait des centaines de feuilles : on ne calcule pas, on propose la carte générale.
   function tooBig(items, prm) {
-    var pts = []; items.forEach(function (it) { if (it.type === 'game' && SM.game) SM.game.points(it.data).forEach(function (q) { pts.push(q); }); });
+    var pts = []; if (prm.frame !== 'view') items.forEach(function (it) { if (it.type === 'game' && SM.game) SM.game.points(it.data).forEach(function (q) { pts.push(q); }); });
+    // sans dessin (ou « zone affichée ») : le cadre est la zone visible à l'écran
+    if (!pts.length && S.mode === 'game' && SM.map && (prm.frame === 'view' || !lonlat(items).length)) { var vb = SM.map.getBounds(); pts = [[vb.getSouth(), vb.getWest()], [vb.getNorth(), vb.getEast()]]; }
     if (!pts.length) return 0;
     var la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
     pts.forEach(function (p) { la0 = Math.min(la0, p[0]); la1 = Math.max(la1, p[0]); lo0 = Math.min(lo0, p[1]); lo1 = Math.max(lo1, p[1]); });
@@ -224,8 +227,12 @@
     return n > 40 ? Math.round(n) : 0;
   }
   function tilesPlan(items, prm) {
-    if (!window.Paginate || tooBig(items, prm)) return null;
-    return Paginate.plan({ lines: geomLines(items), scale: prm.scale, paper: PAPER[prm.paper], orient: prm.orient, mix: prm.mix, margin: prm.margin, overlap: prm.overlap, corridor: prm.corridor });
+    if (!window.Paginate) return null;
+    // Cadrage libre : si la carte est vide (grand jeu sans dessin) ou si l'on choisit « zone affichée », le cadre est la zone visible à l'écran.
+    var lines = prm.frame === 'view' ? [] : geomLines(items);
+    if (!lines.length && SM.map) { var vb = SM.map.getBounds(), sw = vb.getSouthWest(), ne = vb.getNorthEast(); lines = [[[sw.lat, sw.lng], [ne.lat, sw.lng], [ne.lat, ne.lng], [sw.lat, ne.lng], [sw.lat, sw.lng]]]; }
+    if (tooBig(items, prm)) return null;
+    return Paginate.plan({ lines: lines, scale: prm.scale, paper: PAPER[prm.paper], orient: prm.orient, mix: prm.mix, margin: prm.margin, overlap: prm.overlap, corridor: prm.corridor });
   }
   // ---------- Cartes statiques (aperçu et impression) ----------
   function closeMaps() { docMaps.forEach(function (m) { try { m.remove(); } catch (e) { /* déjà retirée */ } }); docMaps = []; }
@@ -414,7 +421,7 @@
     if (npages > 80) { SM.toast('Trop de feuilles (' + npages + ') : choisissez une échelle plus petite.'); return; }
     closeMaps(); curGrp = ''; lastGrp = null; GRPN = groups.length; GI = {}; $('#doc-title').hidden = groups.length > 1;
     renderTabs(groups.length > 1 ? groups.map(function (g, i) { var m = g.filter(sheetCapable)[0]; return { k: 'g' + i, t: m ? m.name : 'Autres tracés' }; }) : []);
-    $('#page-style').textContent = '@page pp{size:' + c.paper + ' portrait;margin:0}@page pl{size:' + c.paper + ' landscape;margin:0}@page{size:' + c.paper + ' portrait;margin:0}';
+    $('#page-style').textContent = '@page{size:' + c.paper + ' portrait;margin:0}';
     var firstName = c.title || (secs[0].rf[0] && secs[0].rf[0].name) || (items[0] && items[0].name) || S.name || 'Itinéraire'; $('#doc-title').value = firstName;
     $('#doc-pages').innerHTML = '<div class="doc-loading" id="doc-loading"><i class="spin"></i><span>Chargement des feuilles…</span></div>'; $('#doc-side').innerHTML = '';
     $('#doc').hidden = false; document.body.classList.add('doc-open'); $('.doc-scroll').scrollTop = 0;
@@ -456,7 +463,7 @@
         }, gk, 'one', lab);
       }
       if (pl) {
-        var o = { P: P, pm: prm.margin, paper: prm.paper, scale: prm.scale, total: pl.pages.length, base: S.base, noLine: !c.showLine,
+        var o = { P: P, pageOrient: 'portrait', pm: prm.margin, paper: prm.paper, scale: prm.scale, total: pl.pages.length, base: S.base, noLine: !c.showLine,
           off: prm.sharp === 'auto' ? (pl.pages.length <= (prm.paper === 'A4' ? 3 : 2) ? 2 : 1) : +prm.sharp, z0: SM.zoomFor(prm.scale, pl.lat0),
           title: c.title ? (groups.length > 1 && gi[0] ? c.title + ' – ' + gi[0].name : c.title) : (gi.length === 1 ? gi[0].name : (S.name || 'Parcours')) };
         if (pl.pages.length > 1) step('Planche d’assemblage…', function () { return indexSheet(pl, gi, o); }, gk, 'map', lab);
@@ -533,8 +540,9 @@
     addPage(el); return el;
   }
   function pageSheet(pl, pg, items, o) {
-    var land = pg.orient === 'landscape', pw = land ? o.P[1] : o.P[0], ph = land ? o.P[0] : o.P[1];
-    var sh = newTileSheet(pw, ph, o.pm, false, pg.orient);
+    // Toutes les feuilles ont la même orientation de page (certains navigateurs ignorent une page pivotée) ; seul le contenu des autres est tourné de 90°.
+    var uni = o.pageOrient || pg.orient, land = uni === 'landscape', pw = land ? o.P[1] : o.P[0], ph = land ? o.P[0] : o.P[1];
+    var sh = newTileSheet(pw, ph, o.pm, false, uni);
     var box = document.createElement('div'); box.className = 'd-mapbox tile-box'; box.contentEditable = 'false'; sh.appendChild(box);
     var m = makeMap(box, Math.round(pg.wMm * MM), Math.round(pg.hMm * MM), o.off, { base: o.base });
     drawItems(m, items, { noLine: o.noLine });
@@ -545,6 +553,7 @@
     head.innerHTML = '<b>Feuille F' + pg.n + ' / ' + o.total + '</b><span>' + esc(o.title) + ' · 1 : ' + SM.sp(o.scale) + '</span>'; box.appendChild(head);
     placeHead(box, head);
     Object.keys(pg.nb).forEach(function (d) { var e = document.createElement('div'); e.className = 'pg-edge pg-' + d; e.textContent = ARROW[d] + ' ' + pg.nb[d].map(function (n) { return 'F' + n; }).join(' · '); box.appendChild(e); });
+    if (pg.orient !== uni) { sh.classList.add('rot'); box.title = 'Contenu tourné de 90° : faites pivoter la feuille imprimée'; }
     return m._ready;
   }
   // coin de l'en-tête : le premier (haut gauche, haut droite, bas droite, bas gauche) qui ne recouvre aucun point, étape ou étiquette du tracé
@@ -563,7 +572,7 @@
     } catch (e) { /* en-tête laissé en haut à gauche */ }
   }
   function indexSheet(pl, items, o) {
-    var landIdx = pl.nLandscape >= pl.nPortrait, pw = landIdx ? o.P[1] : o.P[0], ph = landIdx ? o.P[0] : o.P[1];
+    var landIdx = (o.pageOrient ? o.pageOrient === 'landscape' : pl.nLandscape >= pl.nPortrait), pw = landIdx ? o.P[1] : o.P[0], ph = landIdx ? o.P[0] : o.P[1];
     var sh = newTileSheet(pw, ph, o.pm, true, landIdx ? 'landscape' : 'portrait'); sh.contentEditable = 'true';
     var n = pl.pages.length, compo = pl.mixed ? pl.nLandscape + ' paysage + ' + pl.nPortrait + ' portrait' : (pl.orient === 'portrait' ? 'portrait' : 'paysage');
     sh.innerHTML = head(o.title, 'Planche d’assemblage · ' + n + ' feuille' + (n > 1 ? 's' : '') + ' ' + o.paper + ' (' + compo + ') · 1 : ' + SM.sp(o.scale) + ' · ' + today()) +
@@ -589,11 +598,11 @@
     if (pl.pages.length > 60) { SM.toast('Trop de feuilles (' + pl.pages.length + ') : choisissez une échelle plus petite.'); return; }
     closeMaps();
     var P = PAPER[prm.paper];
-    $('#page-style').textContent = '@page pp{size:' + prm.paper + ' portrait;margin:0}@page pl{size:' + prm.paper + ' landscape;margin:0}@page{size:' + prm.paper + ' ' + (pl.nLandscape >= pl.nPortrait ? 'landscape' : 'portrait') + ';margin:0}';
+    $('#page-style').textContent = '@page{size:' + prm.paper + ' ' + (pl.nLandscape >= pl.nPortrait ? 'landscape' : 'portrait') + ';margin:0}';
     $('#doc-pages').innerHTML = '';
     $('#doc').hidden = false; document.body.classList.add('doc-open'); $('.doc-scroll').scrollTop = 0;
     origTitle = origTitle || document.title;
-    var o = { P: P, pm: prm.margin, paper: prm.paper, scale: prm.scale, total: pl.pages.length,
+    var o = { P: P, pageOrient: pl.nLandscape >= pl.nPortrait ? 'landscape' : 'portrait', pm: prm.margin, paper: prm.paper, scale: prm.scale, total: pl.pages.length,
       base: S.base, noLine: !c.showLine, off: prm.sharp === 'auto' ? (pl.pages.length <= (prm.paper === 'A4' ? 3 : 2) ? 2 : 1) : +prm.sharp,
       z0: SM.zoomFor(prm.scale, pl.lat0), title: c.title || (items.length === 1 ? items[0].name : (S.name || 'Parcours')) };
     setBusy(true, 'Préparation des feuilles…');
