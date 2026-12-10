@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.10.0 — 10 décembre 2026
+
+- **Grand jeu : galerie de thèmes classée et cherchable.** Les thèmes sont rangés par catégorie (Moyen Âge et Antiquité, Histoire de France, Guerres du XXe siècle, Aventure, Libre) avec un champ de recherche.
+- **Thèmes modulaires** : un nouveau thème s'ajoute avec une simple fiche (`SM_registerTheme`, voir `docs/ajouter-un-theme.md`), sans modifier le moteur.
+
 ## 2.9.0 — 10 décembre 2026
 
 - **Impression : toutes les pages ont la même orientation.** Certains navigateurs (surtout Firefox) ignorent une page pivotée et rognaient les feuilles. Désormais le document n'a qu'une orientation de page ; une feuille de carte qui serait dans l'autre sens est tournée de 90° à l'intérieur de sa page (tournez la feuille imprimée pour la lire).

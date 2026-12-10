@@ -1778,3 +1778,10 @@ body[data-pt=epingle] .pin:not(.search):not(.start):not(.end):not(.az):not(.spot
 .sso-card .btn{display:inline-block;margin:8px 0;padding:10px 20px;border-radius:999px;background:var(--navy);color:#fff;text-decoration:none;font-weight:600}
 .sso-card .btn:hover{background:var(--navy-2)}
 .sso-card .link{display:block;margin-top:10px;color:var(--navy);font-size:13px}
+
+/* Galerie de thèmes : catégories et recherche */
+.gth-cat{grid-column:1/-1;margin:10px 0 0;font-size:13px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--navy);border-bottom:2px solid var(--gold);padding-bottom:3px}
+.gth-cat:first-child{margin-top:0}
+.gth-none{grid-column:1/-1;color:var(--muted);font-size:13px;margin:8px 0}
+.gwz-thq{width:100%;box-sizing:border-box;margin:0 0 10px;padding:9px 12px;border:1.5px solid var(--line-2);border-radius:10px;font:inherit;font-size:14px}
+.gwz-thq:focus{outline:2px solid var(--gold);border-color:var(--navy)}
