@@ -790,7 +790,12 @@
     });
     close(); var no = box.querySelector('.gth-none'); if (!any && !no) { no = document.createElement('p'); no.className = 'gth-none'; no.textContent = 'Aucun thème ne correspond. Essayez un autre mot, ou choisissez « Thème libre ».'; box.appendChild(no); } else if (any && no) no.remove();
   }
-  function scaleBtns(sel) { var L2 = SCALES.slice(); if (sel && !L2.some(function (x) { return x[0] === sel; })) { L2.push([sel, '1 : ' + Number(sel).toLocaleString('fr-FR'), 'Échelle actuelle']); L2.sort(function (a, b) { return a[0] - b[0]; }); } return L2.map(function (x) { return '<button type="button" data-sc="' + x[0] + '" class="' + (sel === x[0] ? 'on' : '') + '"><b>' + x[1] + '</b><small>' + x[2] + '</small><i class="sc-idea">' + esc(window.SM_sizeIdea ? window.SM_sizeIdea(x[0]) : '') + '</i></button>'; }).join(''); }
+  function scaleBtns(sel) {
+    var L2 = SCALES.slice(), custom = sel && !L2.some(function (x) { return x[0] === sel; });
+    return L2.map(function (x) { return '<button type="button" data-sc="' + x[0] + '" class="' + (sel === x[0] ? 'on' : '') + '" title="' + esc(x[2] + ' — ' + (window.SM_sizeIdea ? window.SM_sizeIdea(x[0]) : '')) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') +
+      '<label class="gsc-custom' + (custom ? ' on' : '') + '" title="Échelle personnalisée (entre 1 : 200 et 1 : 100 000)"><span>1 :</span><input type="number" inputmode="numeric" min="200" max="100000" step="100" data-sc-custom placeholder="Autre" value="' + (custom ? sel : '') + '" aria-label="Échelle personnalisée"></label>';
+  }
+  function validScale(v) { v = Math.round(+v); return v >= 200 && v <= 100000 ? v : 0; }
   function stampBtns(list, color) {
     return list.map(function (e) {
       var im = e.art ? (artUri(e.i) ? '<img src="' + artUri(e.i) + '" width="46" height="46" alt="">' : '<span class="gst-ph"></span>') : e.flag ? flagSvg(e.col, 44) : ico(e.i, color, 44);
@@ -1099,13 +1104,14 @@
         var cap = $('#gw-cap', ov); if (cap) cap.textContent = '1 : ' + pick.sc.toLocaleString('fr-FR') + ' · les éléments mesurent ' + (D().stampMm || 16) + ' mm sur le papier à cette échelle';
       }
       function baseOpts() {
+        // même grille de vignettes que le bouton « Fonds et infos » de la carte
         var th = thNow(), rec = th ? th.base : null, cur = baseNow(), M = window.SM_baseMeta, h = '';
         M.groups.forEach(function (g) {
-          var o = g[1].filter(function (k) { return SM.LAYERS[k]; }).map(function (k) {
+          var o = g[1].filter(function (k) { return SM.LAYERS[k] && !SM.LAYERS[k].hidden; }).map(function (k) {
             var f = M.fit(k, pick.sc, center.lat), t = SM.LAYERS[k].label + (M.year[k] ? ' (' + M.year[k] + ')' : '') + (k === rec ? ' — conseillé pour ce thème' : '') + (f.ok ? '' : ' — déconseillé à cette échelle');
-            return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(t) + '</option>';
+            return '<button type="button" data-base="' + k + '" class="' + (k === cur ? 'on' : '') + (f.ok ? '' : ' poor') + '" title="' + esc(t) + '"><img alt="" src="' + SM.baseThumb(k) + '"><span>' + esc(SM.LAYERS[k].label) + (k === rec ? ' ★' : '') + '</span></button>';
           }).join('');
-          if (o) h += '<optgroup label="' + esc(g[0]) + '">' + o + '</optgroup>';
+          if (o) h += '<h4 class="bg-h">' + esc(g[0]) + '</h4>' + o;
         });
         return h;
       }
@@ -1114,20 +1120,20 @@
         return '<p class="gwz-warn">⚠ ' + esc(SM.LAYERS[baseNow()].label) + ' : ' + esc(f.text) + '. <button type="button" id="gw-base-fix" class="gwz-lk">Passer au Plan IGN</button> ou <button type="button" id="gw-base-photo" class="gwz-lk">à la photo aérienne</button></p>';
       }
       function refreshBase() {
-        var sel = $('#gw-base', ov); if (sel) sel.innerHTML = baseOpts(); var w = $('#gw-warn', ov); if (w) { w.innerHTML = baseWarn(); var a = $('#gw-base-fix', ov), b2 = $('#gw-base-photo', ov); if (a) a.addEventListener('click', function () { pick.base = 'plan'; refreshBase(); preview(); }); if (b2) b2.addEventListener('click', function () { pick.base = 'ortho'; refreshBase(); preview(); }); }
+        var sel = $('#gw-bg', ov); if (sel) sel.innerHTML = baseOpts(); var w = $('#gw-warn', ov); if (w) { w.innerHTML = baseWarn(); var a = $('#gw-base-fix', ov), b2 = $('#gw-base-photo', ov); if (a) a.addEventListener('click', function () { pick.base = 'plan'; refreshBase(); preview(); }); if (b2) b2.addEventListener('click', function () { pick.base = 'ortho'; refreshBase(); preview(); }); }
       }
       function baseSel() {
         var th = thNow(), rec = th ? th.base : null, cur = baseNow();
         var keys = Object.keys(SM.LAYERS).filter(function (k) { return SM.LAYERS[k].base; });
         keys.sort(function (a, b) { return (b === rec) - (a === rec); });
-        return '<label class="gwz-bs">Fond de carte <select id="gw-base">' + baseOpts() + '</select></label><div id="gw-warn">' + baseWarn() + '</div>';
+        return '<div class="base-grid wz-bases" id="gw-bg">' + baseOpts() + '</div><div id="gw-warn">' + baseWarn() + '</div>';
       }
       function draw() {
         killMap();
         var body, foot;
         if (step === 1) body = '<div class="gwz-name"><h2>Donnez un nom au jeu</h2><input id="gw-name" type="text" maxlength="60" placeholder="Ex. Domaine de Henriques, Camp de Pâques…" aria-label="Nom du jeu" autocomplete="off" value="' + esc(pick.name) + '"></div><h2>Choisissez le thème du jeu</h2><p class="gwz-sub">Il donne les illustrations, les couleurs, les bases et les lignes (palissades, barbelés…). Il ne pourra plus être changé ensuite.</p><input id="gw-thq" class="gwz-thq" type="search" placeholder="Rechercher un thème (ex. pirates, château, guerre)…" aria-label="Rechercher un thème" autocomplete="off"><div class="gwz-themes" id="gw-thl">' + themeCards(pick.th) + '</div>';
         else if (step === 3) body = '<div class="gwz-cols"><div><h2>Effets sur la carte</h2><p class="gwz-sub">Facultatif : donnez un style à la carte. L’aperçu à droite se met à jour tout de suite. Rien n’est appliqué par défaut, et vous pourrez tout régler plus tard dans l’onglet Effets.</p><div class="gfx-grid" id="gw-fx"></div></div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
-        else body = '<div class="gwz-cols"><div><h2>Échelle de départ</h2><p class="gwz-sub">Elle règle la taille des éléments sur le papier. Vous pourrez zoomer et dézoomer librement ensuite.</p><div class="gscale gwz-sc">' + scaleBtns(pick.sc) + '</div><p class="gwz-note"><b>À savoir :</b> la taille des éléments dépend de cette échelle de départ. Ils gardent la même taille sur le papier (en millimètres) : si vous changez d’échelle plus tard, ils paraîtront plus gros ou plus petits sur la carte.</p><h2 class="gwz-h2b">Fond de carte</h2><p class="gwz-sub">Un fond adapté au thème est déjà choisi : changez-le seulement si vous préférez. La photo aérienne est souvent plus pratique pour repérer les haies, chemins et bâtiments ; elle se change aussi plus tard dans l’onglet Effets.</p>' + baseSel() + '</div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
+        else body = '<div class="gwz-cols"><div><h2>Échelle de départ</h2><p class="gwz-sub">Elle règle la taille des éléments sur le papier. Vous pourrez zoomer et dézoomer librement ensuite.</p><div class="gscale gwz-sc">' + scaleBtns(pick.sc) + '</div><p class="gwz-note">Les éléments gardent la même taille sur le papier : changer d’échelle plus tard les rend plus gros ou plus petits sur la carte.</p><h2 class="gwz-h2b">Fond de carte</h2><p class="gwz-sub">Un fond adapté au thème (★) est déjà choisi. Il se change aussi plus tard, avec le bouton « Fonds et infos » de la carte.</p>' + baseSel() + '</div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
         foot = '<button type="button" class="btn-ghost" id="gwz-cancel">Annuler</button><span class="gwz-fill"></span>' + (step > 1 ? '<button type="button" class="btn-ghost" id="gwz-back">Retour</button>' : '') +
           (step < 3 ? '<button type="button" class="btn-primary" id="gwz-next">Suivant</button>' : '<button type="button" class="btn-primary" id="gwz-go">Créer le grand jeu</button>');
         ov.innerHTML = '<div class="gwz-top"><b>Nouveau grand jeu</b><ol class="gwz-steps">' + STEPS.map(function (n, k) { return '<li class="' + (k + 1 === step ? 'on' : k + 1 < step ? 'done' : '') + '"><i>' + (k + 1) + '</i>' + n + '</li>'; }).join('') + '</ol></div><div class="gwz-body">' + body + '</div><div class="gwz-foot">' + foot + '</div>';
@@ -1139,7 +1145,8 @@
         function dbl(e) { var nx4 = $('#gwz-next', ov); if (!nx4) return; e.preventDefault(); nx4.click(); }
         $$('[data-th]', ov).forEach(function (b) { b.addEventListener('dblclick', dbl); });
         $$('[data-sc]', ov).forEach(function (b) { b.addEventListener('dblclick', dbl); });
-        var gb = $('#gw-base', ov); if (gb) gb.addEventListener('change', function () { pick.base = gb.value; preview(); });
+        var sci = $('[data-sc-custom]', ov); if (sci) sci.addEventListener('input', function () { var v = validScale(sci.value); if (!v) return; pick.sc = v; $$('[data-sc]', ov).forEach(function (x) { x.classList.remove('on'); }); sci.parentNode.classList.add('on'); refreshBase(); preview(); });
+        var gb = $('#gw-bg', ov); if (gb) gb.addEventListener('click', function (e) { var bb = e.target.closest('button[data-base]'); if (!bb) return; pick.base = bb.dataset.base; refreshBase(); preview(); });
         $('#gwz-cancel', ov).addEventListener('click', function () { killMap(); ov.remove(); document.body.classList.remove('gw-open'); setTab('tools'); renderThemes(); if (!D().shapes.length && !D().theme && SM.showHome) SM.showHome(true); });
         var bk = $('#gwz-back', ov); if (bk) bk.addEventListener('click', function () { step--; draw(); });
         var nx = $('#gwz-next', ov); if (nx) nx.addEventListener('click', function () { if (step === 1 && !pick.name.trim()) { var n3 = $('#gw-name', ov); if (n3) { n3.focus(); n3.classList.add('bad'); SM.toast('Donnez d’abord un nom au jeu.'); } return; } step++; draw(); });
@@ -1242,6 +1249,7 @@
   (function wireThemes() {
     var tl = $('#gtabs [data-gtab=tools]'); if (tl) tl.addEventListener('click', function () { loadThemes().then(renderThemes); });
     $('#gscale').addEventListener('click', function (e) { var b = e.target.closest('button[data-sc]'); if (b) setScale(+b.dataset.sc); });
+    $('#gscale').addEventListener('change', function (e) { var i = e.target.closest('input[data-sc-custom]'); if (!i) return; var v = validScale(i.value); if (v) setScale(v); else SM.toast('Échelle entre 1 : 200 et 1 : 100 000.'); });
     $('#gtheme-choose').addEventListener('click', function () { wizard(); });
     fxInit();
     $('#gcaptions').addEventListener('change', function () { D().captions = this.checked; SM.persist(); render(); });
