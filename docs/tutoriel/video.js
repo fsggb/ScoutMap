@@ -45,7 +45,7 @@ async function glide(x, y, steps = 26) { const x0 = cx, y0 = cy; for (let i = 1;
 // temps réel pendant que l'enregistrement continue ; ce temps mort est coupé au montage (coupes),
 // comme si la voix démarrait instantanément dès que la phrase s'affiche.
 const say = async (t, hold = 1800) => {
-  await page.evaluate((s) => window.__tt.say(s), t);
+  // Pas de sous-titrage à l'écran : YouTube le génère automatiquement à partir de la voix.
   let attente = hold;
   if (t) {
     const debutSynth = ecoule();
@@ -173,7 +173,6 @@ async function run(name) {
   // comme si la page s'affichait instantanément.
   debutUtile = (Date.now() - t0) / 1000;
   try { await SCENARIOS[name](); await wait(1200); } catch (e) { console.log('  étape manquée (' + name + ') :', e.message); }
-  await page.evaluate(() => window.__tt.say(''));
   const vid = page.video(); await ctx.close(); await b.close();
   const webm = await vid.path(), mp4 = path.join(OUT, 'tuto-' + name + '.mp4');
   // Coupe les temps morts (calcul de la synthèse vocale) : la vidéo continue sans eux, comme si
