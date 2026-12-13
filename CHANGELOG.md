@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.3 — 13 décembre 2026
+
+- **Logo** : plus d'espace entre la croix scout et le logo (même écart que dans SoLeadWorks).
+
 ## 2.11.2 — 13 décembre 2026
 
 - **Logo** : même hauteur que la croix scout (30 px).
