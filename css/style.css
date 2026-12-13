@@ -22,7 +22,7 @@ button{cursor:pointer}
 .brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;margin-right:10px;flex:none}
 .brand-logo{object-fit:contain}
 .brand-name{font-family:var(--serif);font-size:18px;font-weight:600;letter-spacing:.2px}
-.brand-wordmark{height:30px;width:auto;display:block;margin-left:8px;object-fit:contain}
+.brand-wordmark{height:30px;width:auto;display:block;margin-left:14px;position:relative;top:2px;object-fit:contain}
 .menus{display:flex;gap:2px}
 .menu-btn{border:0;background:none;color:#e6e8ff;padding:6px 11px;border-radius:7px;font-size:13.5px}
 .menu-btn:hover,.menu-btn.on{background:rgba(255,255,255,.14);color:#fff}
