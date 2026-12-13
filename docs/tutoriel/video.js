@@ -136,11 +136,18 @@ const SCENARIOS = {
 
 async function run(name) {
   const dir = path.join(TMP, name); fs.mkdirSync(dir, { recursive: true });
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.HTTPS_PROXY ? { args: ['--proxy-server=' + process.env.HTTPS_PROXY] } : {});
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir, size: { width: 1280, height: 720 } }, locale: 'fr-FR' });
   page = await ctx.newPage(); cx = 640; cy = 360;
   page.on('pageerror', (e) => console.log('  erreur page :', e.message));
-  await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await wait(2500);
+  const urlPage = 'http://127.0.0.1:' + srv.address().port + '/index.html';
+  let dernierEchec; let charge = false;
+  for (let essai = 1; essai <= 3 && !charge; essai++) {
+    try { await page.goto(urlPage, { timeout: 45000, waitUntil: 'domcontentloaded' }); charge = true; }
+    catch (e) { dernierEchec = e; console.log('  chargement de la page : nouvel essai (' + essai + '/3) : ' + e.message.split('\n')[0]); }
+  }
+  if (!charge) throw dernierEchec;
+  await wait(2500);
   await page.addStyleTag({ content: '.leaflet-container{cursor:none!important}' });
   await page.evaluate(OVERLAY); await setCur(640, 360);
   try { await SCENARIOS[name](); await wait(1200); } catch (e) { console.log('  étape manquée (' + name + ') :', e.message); }
