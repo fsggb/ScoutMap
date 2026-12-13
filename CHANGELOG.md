@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.1 — 13 décembre 2026
+
+- **Logo** : le logo « IGR · ScoutMap » (fond transparent, version blanche pour la barre bleue) remplace le texte « ScoutMap » en haut à gauche.
+
 ## 2.11.0 — 10 décembre 2026
 
 Refonte du **grand jeu**, plus simple et utilisable sur téléphone.
