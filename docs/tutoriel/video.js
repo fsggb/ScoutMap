@@ -35,17 +35,24 @@ const OVERLAY = `
   };
 })();`;
 
-let page, cx = 640, cy = 360, t0 = 0, debutUtile = 0, voixClips = [];
+let page, cx = 640, cy = 360, t0 = 0, debutUtile = 0, voixClips = [], coupes = [];
 const wait = (ms) => page.waitForTimeout(ms);
+const ecoule = () => (Date.now() - t0) / 1000 - debutUtile;
 async function setCur(x, y) { cx = x; cy = y; await page.evaluate(([a, b]) => window.__tt && window.__tt.cur(a, b), [x, y]); }
 async function glide(x, y, steps = 26) { const x0 = cx, y0 = cy; for (let i = 1; i <= steps; i++) { const t = i / steps, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; await page.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await setCur(x0 + (x - x0) * e, y0 + (y - y0) * e); await page.waitForTimeout(14); } }
 // Affiche la phrase en légende ET la fait dire par la voix (synchrones : la légende reste tant que la voix parle).
+// La synthèse (plusieurs secondes de calcul, surtout avec reprise sur blanc anormal) tourne en
+// temps réel pendant que l'enregistrement continue ; ce temps mort est coupé au montage (coupes),
+// comme si la voix démarrait instantanément dès que la phrase s'affiche.
 const say = async (t, hold = 1800) => {
   await page.evaluate((s) => window.__tt.say(s), t);
   let attente = hold;
   if (t) {
+    const debutSynth = ecoule();
     const s = await synthese(t);
-    voixClips.push({ debut: (Date.now() - t0) / 1000 - debutUtile, fichier: s.fichier });
+    const finSynth = ecoule();
+    if (finSynth - debutSynth > 0.05) coupes.push({ a: debutSynth, b: finSynth });
+    voixClips.push({ debut: debutSynth, fichier: s.fichier });
     attente = Math.max(hold, Math.round(s.duree * 1000) + 500);
   }
   await wait(attente);
@@ -149,7 +156,7 @@ async function run(name) {
   const dir = path.join(TMP, name); fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch(process.env.HTTPS_PROXY ? { args: ['--proxy-server=' + process.env.HTTPS_PROXY] } : {});
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir, size: { width: 1280, height: 720 } }, locale: 'fr-FR' });
-  t0 = Date.now(); voixClips = [];
+  t0 = Date.now(); voixClips = []; coupes = [];
   page = await ctx.newPage(); cx = 640; cy = 360;
   page.on('pageerror', (e) => console.log('  erreur page :', e.message));
   const urlPage = 'http://127.0.0.1:' + srv.address().port + '/index.html';
@@ -169,18 +176,28 @@ async function run(name) {
   await page.evaluate(() => window.__tt.say(''));
   const vid = page.video(); await ctx.close(); await b.close();
   const webm = await vid.path(), mp4 = path.join(OUT, 'tuto-' + name + '.mp4');
+  // Coupe les temps morts (calcul de la synthèse vocale) : la vidéo continue sans eux, comme si
+  // la voix démarrait instantanément. Les horodatages des phrases sont décalés en conséquence.
+  const coupures = coupes.filter((c) => c.b - c.a > 0.05);
+  const avantCoupe = (rel) => coupures.reduce((tot, c) => tot + (rel >= c.b ? c.b - c.a : (rel > c.a ? rel - c.a : 0)), 0);
+  voixClips.forEach((v) => { v.debut = Math.max(0, v.debut - avantCoupe(v.debut)); });
+  const chaineVideo = coupures.length
+    ? `[0:v]select='not(${coupures.map((c) => `between(t,${c.a.toFixed(3)},${c.b.toFixed(3)})`).join('+')})',setpts=N/FRAME_RATE/TB,scale=1280:720,fps=25[vout]`
+    : '[0:v]scale=1280:720,fps=25[vout]';
+  const args = ['-y', '-loglevel', 'error', '-ss', debutUtile.toFixed(2), '-i', webm];
+  let filtreComplet = chaineVideo;
   if (voixClips.length) {
     const entreesVoix = voixClips.flatMap((v) => ['-i', v.fichier]);
-    const filtre = voixClips.map((v, i) => `[${i + 1}:a]adelay=${Math.round(Math.max(0, v.debut) * 1000)}|${Math.round(Math.max(0, v.debut) * 1000)}[a${i}]`).join(';') + ';'
+    const filtreAudio = voixClips.map((v, i) => `[${i + 1}:a]adelay=${Math.round(v.debut * 1000)}|${Math.round(v.debut * 1000)}[a${i}]`).join(';') + ';'
       + voixClips.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${voixClips.length}:normalize=0:dropout_transition=0,volume=1.4,alimiter=limit=0.89[son]`;
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', debutUtile.toFixed(2), '-i', webm, ...entreesVoix, '-filter_complex', filtre,
-      '-map', '0:v', '-map', '[son]', '-vf', 'scale=1280:720,fps=25', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '96k', '-ar', '22050', '-movflags', '+faststart', mp4]);
+    filtreComplet += ';' + filtreAudio;
+    args.push(...entreesVoix, '-filter_complex', filtreComplet, '-map', '[vout]', '-map', '[son]', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-ar', '22050', '-movflags', '+faststart', mp4);
   } else {
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', debutUtile.toFixed(2), '-i', webm, '-vf', 'scale=1280:720,fps=25', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', mp4]);
+    args.push('-filter_complex', filtreComplet, '-map', '[vout]', '-an', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4);
   }
+  execFileSync('ffmpeg', args);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '1.2', '-i', mp4, '-frames:v', '1', path.join(OUT, 'tuto-poster-' + name + '.png')]);
-  console.log('✔ ' + name + ' : ' + (fs.statSync(mp4).size / 1048576).toFixed(1) + ' Mo (' + voixClips.length + ' phrases)');
+  console.log('✔ ' + name + ' : ' + (fs.statSync(mp4).size / 1048576).toFixed(1) + ' Mo (' + voixClips.length + ' phrases, ' + coupures.length + ' temps morts coupés)');
 }
 srv.listen(0, '127.0.0.1', async () => {
   const arg = process.argv[2] || 'tout', list = arg === 'tout' ? ['global', 'route', 'az', 'game'] : [arg];
