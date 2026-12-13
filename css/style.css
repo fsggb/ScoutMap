@@ -208,6 +208,10 @@ body.leaflet-dragging .leaflet-container,body.leaflet-dragging .leaflet-containe
 #hint-txt{flex:1}
 .hint-btn{border:0;border-radius:999px;background:var(--gold);color:var(--navy);padding:5px 12px;font-size:12.5px;font-weight:650;white-space:nowrap}
 .hint-btn:hover{background:#d6b25c}
+.hint-btn.ic-only{padding:5px;display:grid;place-items:center;flex:none}
+.hint-btn.ic-only .ic{width:16px;height:16px}
+.hint-btn.ghost{background:transparent!important;border:1px solid currentColor!important;opacity:.75}
+.hint-btn.ghost:hover{opacity:1}
 
 .zoomctl{position:absolute;right:14px;top:14px;z-index:900;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .zoomctl button{width:40px;height:40px;border:0;background:#fff;color:var(--navy);display:grid;place-items:center}

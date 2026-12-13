@@ -750,9 +750,11 @@
     var c = map.getCenter(); map.setView(c, SM.zoomFor(v, c.lat), { animate: true });
     render(); renderThemes();
   }
-  // Le thème se choisit à la création du jeu et ne change plus ensuite (le fond de carte, lui, reste modifiable avec le bouton « Fonds et infos »)
+  // Le thème reste modifiable tant qu'aucun élément n'est posé (issue #121) ; une fois le jeu
+  // commencé, le changer mélangerait des illustrations de styles différents (le fond de carte,
+  // lui, reste modifiable à tout moment avec le bouton « Fonds et infos »).
+  function themeLocked() { return !!(D().shapes && D().shapes.length); }
   function applyTheme(id) {
-    D().themeLocked = true;
     if (id === 'perso') { D().theme = 'perso'; D().parch = false; SM.persist(); render(); renderThemes(); return; }
     var th = themeById(id); if (!th) return;
     D().theme = id; D().parch = false; D().fx = {}; S.base = th.base; Object.keys(S.ov).forEach(function (k) { S.ov[k] = false; });
@@ -975,8 +977,8 @@
     if ($('#gscale')) {
       $('#gscale').innerHTML = scaleBtns(D().scale || 0);
       $('#gs-st-size').textContent = (D().stampMm || 16) + ' mm'; $('#gcaptions').checked = !!D().captions;
-      $('#gtheme-info').textContent = th ? 'Thème : ' + th.name + '. Il se choisit à la création du jeu ; pour en changer, créez un nouveau grand jeu.' : perso ? 'Thème libre : toute la bibliothèque est à votre disposition (recherche par mot-clé).' : 'Aucun thème choisi pour ce jeu.';
-      $('#gtheme-choose').hidden = !!D().themeLocked;
+      $('#gtheme-info').textContent = th ? 'Thème : ' + th.name + '.' + (themeLocked() ? ' Des éléments sont déjà posés : pour changer de thème, créez un nouveau grand jeu.' : ' Vous pouvez encore en changer tant qu’aucun élément n’est posé.') : perso ? 'Thème libre : toute la bibliothèque est à votre disposition (recherche par mot-clé).' : 'Aucun thème choisi pour ce jeu.';
+      $('#gtheme-choose').hidden = themeLocked();
       $('#gcredit').textContent = 'Icônes : game-icons.net (CC BY 3.0) · ' + (window.SM_CREDITS || []).join(', ') + ' — Illustrations en couleur : OpenMoji (CC BY-SA 4.0), openmoji.org';
     }
     // palette (onglet Poser)
@@ -1131,7 +1133,7 @@
       function draw() {
         killMap();
         var body, foot;
-        if (step === 1) body = '<div class="gwz-name"><h2>Donnez un nom au jeu</h2><input id="gw-name" type="text" maxlength="60" placeholder="Ex. Domaine de Henriques, Camp de Pâques…" aria-label="Nom du jeu" autocomplete="off" value="' + esc(pick.name) + '"></div><h2>Choisissez le thème du jeu</h2><p class="gwz-sub">Il donne les illustrations, les couleurs, les bases et les lignes (palissades, barbelés…). Il ne pourra plus être changé ensuite.</p><input id="gw-thq" class="gwz-thq" type="search" placeholder="Rechercher un thème (ex. pirates, château, guerre)…" aria-label="Rechercher un thème" autocomplete="off"><div class="gwz-themes" id="gw-thl">' + themeCards(pick.th) + '</div>';
+        if (step === 1) body = '<div class="gwz-name"><h2>Donnez un nom au jeu</h2><input id="gw-name" type="text" maxlength="60" placeholder="Ex. Domaine de Henriques, Camp de Pâques…" aria-label="Nom du jeu" autocomplete="off" value="' + esc(pick.name) + '"></div><h2>Choisissez le thème du jeu</h2><p class="gwz-sub">Il donne les illustrations, les couleurs, les bases et les lignes (palissades, barbelés…). Vous pourrez encore en changer tant qu’aucun élément ne sera posé sur la carte.</p><input id="gw-thq" class="gwz-thq" type="search" placeholder="Rechercher un thème (ex. pirates, château, guerre)…" aria-label="Rechercher un thème" autocomplete="off"><div class="gwz-themes" id="gw-thl">' + themeCards(pick.th) + '</div>';
         else if (step === 3) body = '<div class="gwz-cols"><div><h2>Effets sur la carte</h2><p class="gwz-sub">Facultatif : donnez un style à la carte. L’aperçu à droite se met à jour tout de suite. Rien n’est appliqué par défaut, et vous pourrez tout régler plus tard dans l’onglet Effets.</p><div class="gfx-grid" id="gw-fx"></div></div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
         else body = '<div class="gwz-cols"><div><h2>Échelle de départ</h2><p class="gwz-sub">Elle règle la taille des éléments sur le papier. Vous pourrez zoomer et dézoomer librement ensuite.</p><div class="gscale gwz-sc">' + scaleBtns(pick.sc) + '</div><p class="gwz-note">Les éléments gardent la même taille sur le papier : changer d’échelle plus tard les rend plus gros ou plus petits sur la carte.</p><h2 class="gwz-h2b">Fond de carte</h2><p class="gwz-sub">Un fond adapté au thème (★) est déjà choisi. Il se change aussi plus tard, avec le bouton « Fonds et infos » de la carte.</p>' + baseSel() + '</div><div class="gwz-r"><div id="gw-map"></div><p id="gw-cap"></p></div></div>';
         foot = '<button type="button" class="btn-ghost" id="gwz-cancel">Annuler</button><span class="gwz-fill"></span>' + (step > 1 ? '<button type="button" class="btn-ghost" id="gwz-back">Retour</button>' : '') +
@@ -1493,6 +1495,12 @@
   }
   function hintBtn() { return finishable() ? 'Terminer' : (GT !== 'select' ? 'Sélection' : ''); }
   function hintAction() { if (finishable()) finishDraft(); else setGT('select'); }
+  // Barre flottante pendant le tracé (issue #118) : sur téléphone, le double-clic/Entrée/Retour
+  // arrière/Échap du clavier n'ont pas d'équivalent tactile visible.
+  function hintUndo() { return !!(DR && DR.pts && DR.pts.length); }
+  function hintUndoAction() { if (!DR || !DR.pts || !DR.pts.length) return; DR.pts.pop(); if (!DR.pts.length) cancelDraft(); else drawDraft(); SM.persist(); }
+  function hintCancel() { return !!DR; }
+  function hintCancelAction() { cancelDraft(); SM.persist(); }
   function escape() {
     if (DR) { cancelDraft(); SM.persist(); return true; }
     if (GT !== 'select') { setGT('select'); return true; }
@@ -1537,7 +1545,7 @@
     SM.persist(); render(); return { etapes: c, visibles_jusqua: k === Infinity ? 'toutes' : k };
   }
   function removeProg(id) { var a = D().shapes, i = a.map(function (x) { return x.id; }).indexOf(id); if (i < 0) throw new Error('élément introuvable'); a.splice(i, 1); SELID = null; SM.persist(); render(); SM.renderLayerList(); return { retire: id }; }
-  SM.game = { addProg: addProg, stepsInfo: stepsInfo, reveal: reveal, removeProg: removeProg, closeWizard: closeWizard, ready: ready, applyFx: applyFx, loadArt: loadArt, theme: function () { return themeById(D().theme); }, wizard: wizard, addLegend: addLegend, loadThemes: loadThemes, rightClick: rightClick, render: render, build: build, points: points, onTool: onTool, leave: leave, hint: hint, hintBtn: hintBtn, hintAction: hintAction, escape: escape,
+  SM.game = { addProg: addProg, stepsInfo: stepsInfo, reveal: reveal, removeProg: removeProg, closeWizard: closeWizard, ready: ready, applyFx: applyFx, loadArt: loadArt, theme: function () { return themeById(D().theme); }, wizard: wizard, addLegend: addLegend, loadThemes: loadThemes, rightClick: rightClick, render: render, build: build, points: points, onTool: onTool, leave: leave, hint: hint, hintBtn: hintBtn, hintAction: hintAction, hintUndo: hintUndo, hintUndoAction: hintUndoAction, hintCancel: hintCancel, hintCancelAction: hintCancelAction, escape: escape,
     hasSel: function () { return !!SELID && !!shapeById(SELID); }, deleteSel: deleteSel, addAt: addAt };
   map.getContainer().classList.add('gt-select');
   render(); SM.renderStored();

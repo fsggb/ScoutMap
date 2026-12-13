@@ -451,6 +451,8 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
       <div class="toolhint" id="toolhint" hidden>
         <svg class="ic" id="hint-ic"><use href="#i-route"/></svg>
         <span id="hint-txt"></span>
+        <button type="button" class="hint-btn ghost ic-only" id="hint-undo" title="Retirer le dernier point" aria-label="Retirer le dernier point" hidden><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button type="button" class="hint-btn ghost ic-only" id="hint-cancel" title="Annuler le tracé" aria-label="Annuler le tracé" hidden><svg class="ic"><use href="#i-x"/></svg></button>
         <button type="button" class="hint-btn" id="hint-btn"></button>
       </div>
 

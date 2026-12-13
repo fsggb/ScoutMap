@@ -1034,8 +1034,10 @@
     if (r === 'game' && window.SM && SM.game) {
       el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-flag"/>';
       $('#hint-txt').textContent = SM.game.hint(); $('#hint-btn').textContent = SM.game.hintBtn(); $('#hint-btn').hidden = !SM.game.hintBtn();
+      $('#hint-undo').hidden = !SM.game.hintUndo(); $('#hint-cancel').hidden = !SM.game.hintCancel();
       return;
     }
+    $('#hint-undo').hidden = true; $('#hint-cancel').hidden = true;
     if (r !== 'route' && r !== 'az' && r !== 'meas') { el.hidden = true; return; }
     el.hidden = false; $('#hint-btn').hidden = false;
     $('#hint-ic').innerHTML = '<use href="#i-' + { route: 'route', az: 'compass', meas: 'ruler' }[r] + '"/>';
@@ -1064,6 +1066,8 @@
     $('#wps-toggle').innerHTML = ic(c ? 'chev-down' : 'chev-up'); $('#wps-toggle').title = c ? 'Afficher la liste des points' : 'Réduire la liste des points';
   }
   $('#hint-btn').addEventListener('click', function () { if (S.rail === 'game' && window.SM && SM.game) { SM.game.hintAction(); return; } setTool(RT.tool === 'pan' ? S.rail : 'pan'); });
+  $('#hint-undo').addEventListener('click', function () { if (S.rail === 'game' && window.SM && SM.game) SM.game.hintUndoAction(); });
+  $('#hint-cancel').addEventListener('click', function () { if (S.rail === 'game' && window.SM && SM.game) SM.game.hintCancelAction(); });
 
   /* ==== src/app/05-calques.js : modèle des calques (tracé ouvert + tracés stockés), empreinte d'un tracé ==== */
   // ---------- Calques : modèle ----------
