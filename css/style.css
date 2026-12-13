@@ -982,7 +982,7 @@ body.doc-open .home{display:none!important}
 @media (max-width:520px){.gbl{grid-template-columns:1fr}}
 .gwz-h2b{margin-top:22px!important}.gwz-bs{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted)}.gwz-bs select{height:40px;border:1.5px solid var(--line-2);border-radius:10px;font:inherit;font-size:14px;color:var(--navy);background:#fff;padding:0 10px}
 /* ---- Interface de type logiciel de dessin : palette flottante, sous-onglets, recherche ---- */
-.gpalette{position:absolute;left:10px;top:84px;z-index:900;padding:6px;border-radius:14px;background:rgba(255,255,255,.96);border:1px solid var(--line-2);box-shadow:0 4px 18px rgba(0,7,97,.18)}
+.gpalette{position:absolute;left:10px;top:84px;z-index:900;padding:6px;border-radius:14px;background:rgba(255,255,255,.96);border:1px solid var(--line-2);box-shadow:0 4px 18px rgba(0,7,97,.18);max-height:calc(100% - 234px);overflow-y:auto}
 .gpalette[hidden]{display:none}
 .gpalette .gtools{display:grid;grid-template-columns:1fr;gap:4px;margin:0}
 .gpalette .gtools button{width:46px;padding:6px 0 4px;font-size:10px;gap:1px;border-radius:10px}
@@ -1066,7 +1066,6 @@ body.doc-open .home{display:none!important}
 .gfxb{padding:9px 8px;border:1.5px solid var(--line-2);border-radius:10px;background:#fff;font:inherit;font-size:12.5px;font-weight:650;color:var(--navy);cursor:pointer}
 .gfxb.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .gwz-note{margin:12px 0 0;padding:9px 12px;border-radius:10px;background:#fff8e1;color:#6b5311;font-size:12.5px;line-height:1.4}
-.gpalette.two .gtools{grid-template-columns:1fr 1fr}.gpalette.two .gpal-sep{grid-column:1/-1}.gpalette.two .gtools button:first-child{margin-bottom:0}
 #gs-auto{margin:4px 0 10px}
 /* barre de style : groupes alignés, légendes au-dessus, hauteurs régulières */
 .gsbar{padding:8px 14px 10px;background:#fff;border-top:1px solid var(--line-2);box-shadow:0 -6px 18px rgba(0,7,97,.07)}
@@ -1112,7 +1111,6 @@ body.doc-open .home{display:none!important}
 .gpalette .gtools button,.gpalette #gkeep-btn{width:38px!important;height:38px;padding:0!important;display:grid!important;place-items:center}
 .gpalette .gtools button span,.gpalette #gkeep-btn span{display:none!important}
 .gpalette .gtools button .ic,.gpalette #gkeep-btn .ic{width:19px!important;height:19px!important}
-.gpalette.two .gtools{grid-template-columns:1fr 1fr!important}
 .gsbar [hidden]{display:none!important}
 body.gw-open #gbar,body.gw-open #gpalette{display:none!important}
 @media (max-width:440px){.menubar{gap:0;padding:0 4px}.brand{margin-right:2px}.menus .menu-btn{padding:6px 4.5px;font-size:12.5px}.menubar .ibtn,.menubar .top-btn,.menubar #btn-undo,.menubar #btn-redo,.menubar #btn-tuto{width:30px;min-width:30px;padding:0}.menubar #btn-pdf{padding:0 8px}}
@@ -1817,11 +1815,10 @@ body[data-pt=epingle] .pin:not(.search):not(.start):not(.end):not(.az):not(.spot
 .gsbar [data-for=legendname] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z'/%3E%3C/svg%3E")}
 .gsbar .gf-text .gf-l{font-size:0}
 @media (max-width:860px){
-  .gpalette{left:8px;right:8px;top:60px;width:auto;box-sizing:border-box;padding:3px}
+  .gpalette{left:8px;right:8px;top:60px;width:auto;box-sizing:border-box;padding:3px;max-height:none}
   .gpalette .gtools{display:flex;overflow-x:auto;scrollbar-width:none}
   .gpalette .gtools button{flex:none}
   .gpalette .gpal-sep{width:1px;height:24px;margin:7px 3px;flex:none}
-  .gpalette.two .gtools{grid-template-columns:none}
   .toolhint.is-game{bottom:76px;left:10px;right:10px;transform:none;max-width:none;width:auto}
   .zoomctl{top:112px}
 }

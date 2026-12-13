@@ -1181,9 +1181,11 @@
     var sp = document.createElement('i'); sp.className = 'gpal-sep'; g.appendChild(sp); g.appendChild(rp);
     src.remove(); pal.appendChild(g);
     var gp = document.querySelector('.pane[data-pane=game]');
-    function fit() { pal.classList.remove('two'); var mw = $('#mapwrap'); if (!mw || pal.hidden) return; if (pal.offsetHeight > mw.clientHeight - 84 - 150) pal.classList.add('two'); }
-    window.addEventListener('resize', fit); if (window.ResizeObserver && $('#mapwrap')) new ResizeObserver(fit).observe($('#mapwrap'));
-    function sync() { var on = !!(gp && !gp.hidden); pal.hidden = !on; setTimeout(fit, 80); }
+    // La hauteur dispo est calculée en CSS pur (max-height + overflow-y),
+    // jamais mesurée en JS : avant, une bascule 1/2 colonnes au pixel près
+    // (fit()) provoquait un élargissement intempestif de la palette selon
+    // le nombre d'outils affichés ou le moment de la mesure.
+    function sync() { var on = !!(gp && !gp.hidden); pal.hidden = !on; }
     if (gp) new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['hidden'] }); sync();
     // sous-onglets : une seule section visible à la fois, sans défilement
     var tp = document.querySelector('[data-gtabp=tools]'); if (!tp) return;
