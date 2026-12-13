@@ -6,6 +6,7 @@
 const { chromium } = require('playwright');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { synthese, arreter: arreterVoix } = require('./voix.js');
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(ROOT, 'assets'), TMP = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sm-tuto-'));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer((q, r) => {
@@ -34,11 +35,21 @@ const OVERLAY = `
   };
 })();`;
 
-let page, cx = 640, cy = 360;
+let page, cx = 640, cy = 360, t0 = 0, debutUtile = 0, voixClips = [];
 const wait = (ms) => page.waitForTimeout(ms);
 async function setCur(x, y) { cx = x; cy = y; await page.evaluate(([a, b]) => window.__tt && window.__tt.cur(a, b), [x, y]); }
 async function glide(x, y, steps = 26) { const x0 = cx, y0 = cy; for (let i = 1; i <= steps; i++) { const t = i / steps, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; await page.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await setCur(x0 + (x - x0) * e, y0 + (y - y0) * e); await page.waitForTimeout(14); } }
-const say = async (t, hold = 1800) => { await page.evaluate((s) => window.__tt.say(s), t); await wait(hold); };
+// Affiche la phrase en légende ET la fait dire par la voix (synchrones : la légende reste tant que la voix parle).
+const say = async (t, hold = 1800) => {
+  await page.evaluate((s) => window.__tt.say(s), t);
+  let attente = hold;
+  if (t) {
+    const s = await synthese(t);
+    voixClips.push({ debut: (Date.now() - t0) / 1000 - debutUtile, fichier: s.fichier });
+    attente = Math.max(hold, Math.round(s.duree * 1000) + 500);
+  }
+  await wait(attente);
+};
 async function box(sel) { const el = await page.$(sel); if (!el) throw new Error('introuvable : ' + sel); const b = await el.boundingBox(); if (!b) throw new Error('invisible : ' + sel); return b; }
 async function click(sel, pause = 500) { const b = await box(sel); await glide(b.x + b.width / 2, b.y + b.height / 2); await wait(200); await page.mouse.down(); await page.mouse.up(); await wait(pause); }
 async function clickMap(lat, lon, pause = 700) {
@@ -138,6 +149,7 @@ async function run(name) {
   const dir = path.join(TMP, name); fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch(process.env.HTTPS_PROXY ? { args: ['--proxy-server=' + process.env.HTTPS_PROXY] } : {});
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir, size: { width: 1280, height: 720 } }, locale: 'fr-FR' });
+  t0 = Date.now(); voixClips = [];
   page = await ctx.newPage(); cx = 640; cy = 360;
   page.on('pageerror', (e) => console.log('  erreur page :', e.message));
   const urlPage = 'http://127.0.0.1:' + srv.address().port + '/index.html';
@@ -150,16 +162,29 @@ async function run(name) {
   await wait(2500);
   await page.addStyleTag({ content: '.leaflet-container{cursor:none!important}' });
   await page.evaluate(OVERLAY); await setCur(640, 360);
+  // À partir d'ici, la page est prête : tout ce qui précède (chargement, attente) est coupé au montage,
+  // comme si la page s'affichait instantanément.
+  debutUtile = (Date.now() - t0) / 1000;
   try { await SCENARIOS[name](); await wait(1200); } catch (e) { console.log('  étape manquée (' + name + ') :', e.message); }
   await page.evaluate(() => window.__tt.say(''));
   const vid = page.video(); await ctx.close(); await b.close();
   const webm = await vid.path(), mp4 = path.join(OUT, 'tuto-' + name + '.mp4');
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-vf', 'scale=1280:720,fps=25', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', mp4]);
+  if (voixClips.length) {
+    const entreesVoix = voixClips.flatMap((v) => ['-i', v.fichier]);
+    const filtre = voixClips.map((v, i) => `[${i + 1}:a]adelay=${Math.round(Math.max(0, v.debut) * 1000)}|${Math.round(Math.max(0, v.debut) * 1000)}[a${i}]`).join(';') + ';'
+      + voixClips.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${voixClips.length}:normalize=0:dropout_transition=0,volume=1.4,alimiter=limit=0.89[son]`;
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', debutUtile.toFixed(2), '-i', webm, ...entreesVoix, '-filter_complex', filtre,
+      '-map', '0:v', '-map', '[son]', '-vf', 'scale=1280:720,fps=25', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '96k', '-ar', '22050', '-movflags', '+faststart', mp4]);
+  } else {
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', debutUtile.toFixed(2), '-i', webm, '-vf', 'scale=1280:720,fps=25', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', mp4]);
+  }
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '1.2', '-i', mp4, '-frames:v', '1', path.join(OUT, 'tuto-poster-' + name + '.png')]);
-  console.log('✔ ' + name + ' : ' + (fs.statSync(mp4).size / 1048576).toFixed(1) + ' Mo');
+  console.log('✔ ' + name + ' : ' + (fs.statSync(mp4).size / 1048576).toFixed(1) + ' Mo (' + voixClips.length + ' phrases)');
 }
 srv.listen(0, '127.0.0.1', async () => {
   const arg = process.argv[2] || 'tout', list = arg === 'tout' ? ['global', 'route', 'az', 'game'] : [arg];
   for (const n of list) { if (!SCENARIOS[n]) { console.log('scénario inconnu : ' + n); continue; } await run(n); }
+  arreterVoix();
   srv.close(); fs.rmSync(TMP, { recursive: true, force: true });
 });
