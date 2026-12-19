@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.5 — 19 décembre 2026
+
+- **Partage en direct : le lien et le QR code ouvraient l'accueil au lieu du partage.** Une personne invitée restait sur « Que voulez-vous faire ? » : le volet « Partage » s'ouvrait bien par-dessus (demande du prénom), mais l'accueil n'était jamais refermé. Corrigé : l'accueil ne s'affiche plus quand le lien contient un partage en direct.
+
 ## 2.11.4 — 13 décembre 2026
 
 - **Logo** : abaissé de 2 px et écarté de la croix scout (14 px au lieu de 8) pour un rendu visuel équilibré.

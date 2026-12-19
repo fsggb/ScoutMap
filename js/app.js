@@ -3692,6 +3692,10 @@
       projDecode(hash.slice(8)).then(function (o) { loadProject(o); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } }).catch(function (er) { if (window.console) console.warn('Lien illisible :', er); showHome(true); toast('Lien illisible : le travail n’a pas pu être ouvert.'); });
       return;
     }
+    // Lien de partage en direct (?direct=<salle>#k=<clé>) : on laisse js/live.js rejoindre et ouvrir le volet
+    // « Partage », sans afficher l'accueil (sinon l'invité y resterait, le volet s'ouvrant par-dessus sans le fermer).
+    var directRoom; try { directRoom = new URLSearchParams(location.search).get('direct'); } catch (e) { directRoom = null; }
+    if (directRoom && /[#&]k=/.test(hash)) { showHome(false); return; }
     showHome(true);
   })();
 
@@ -4311,7 +4315,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.4', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.5', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl,
