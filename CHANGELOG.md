@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.1 — 19 décembre 2026
+
+- **Partage en direct : le lien et le QR code ouvraient l'accueil au lieu du partage.** Une personne invitée restait sur « Que voulez-vous faire ? » : le volet « Partage » s'ouvrait bien par-dessus (demande du prénom), mais l'accueil n'était jamais refermé. Corrigé : l'accueil ne s'affiche plus quand le lien contient un partage en direct.
+
 ## 2.11.0 — 10 décembre 2026
 
 Refonte du **grand jeu**, plus simple et utilisable sur téléphone.
