@@ -427,6 +427,11 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
   <main class="stage">
     <div class="mapwrap" id="mapwrap">
       <div id="map" aria-label="Carte"></div>
+      <div id="v3d-layer" class="v3d-layer" hidden aria-label="Relief 3D">
+        <div class="v3d-status" id="v3d-status">Chargement du relief…</div>
+        <button type="button" class="v3d-quit" id="v3d-quit"><svg class="ic"><use href="#i-x"/></svg>Quitter la vue 3D</button>
+        <span class="v3d-badge">en ligne uniquement</span>
+      </div>
       <nav class="gpalette rpalette" id="rbar" aria-label="Outils de l’itinéraire" hidden>
         <div class="gtools">
           <button type="button" data-rt="pan" title="Déplacer la carte sans poser de point (Échap)"><svg class="ic"><use href="#i-hand"/></svg><span>Déplacer</span></button>
@@ -483,6 +488,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <section class="pop-sec" data-tab="base">
           <p class="note first">Le dessin de la carte (un seul à la fois).</p>
           <div class="base-grid" id="base-grid"></div>
+          <button type="button" class="v3d-open-btn" id="v3d-open"><svg class="ic"><use href="#i-layers"/></svg>Relief 3D (globe)<i class="v3d-badge">en ligne uniquement</i></button>
         </section>
         <section class="pop-sec" data-tab="grid" hidden>
           <p class="note first">Quadrillage affiché sur la carte et imprimé avec elle. La taille des cases suit l’échelle.</p>
@@ -664,6 +670,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/appel.js?v=__V__"></script>
 <script src="js/settings.js?v=__V__"></script>
 <script src="js/nav.js?v=__V__"></script>
+<script src="js/vue3d.js?v=__V__"></script>
 <script src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
 </body>
 </html>

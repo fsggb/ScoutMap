@@ -69,7 +69,9 @@
       { t: 'Échelle 1 : 10 000', g: 1, a: function () { setScale(10000); } },
       { t: 'Échelle 1 : 5 000', g: 1, a: function () { setScale(5000); } },
       { t: 'Échelle 1 : 50 000', a: function () { setScale(50000); } },
-      { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } }
+      { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } },
+      '-',
+      { t: 'Relief 3D (globe, en ligne)', i: 'layers', a: function () { if (window.SM3D) SM3D.open(); } }
     ],
     help: [
       { t: 'Mettre à jour le site (version ' + SITE_V + ')', i: 'download', a: forceUpdate },

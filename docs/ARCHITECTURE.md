@@ -56,6 +56,10 @@ Les modules après `app.js` n'accèdent au moteur que par `window.SM` (état `SM
 
 Géoplateforme IGN (`data.geopf.fr` : tuiles WMTS, itinéraire, altimétrie, géocodage, WFS BD TOPO, catalogue CSW), serveur ScoutHub sur Cloudflare (SCAN 25, partage en direct, relais TURN), Overpass/OpenStreetMap, Waymarked Trails. Toutes les erreurs réseau doivent laisser l'application utilisable (message dans les notifications, pas de blocage).
 
+## Relief 3D (`js/vue3d.js`)
+
+Fond « Relief 3D (globe) » (panneau Fonds et informations) : globe iTowns (bibliothèque de l'IGN, three.js inclus), chargé à la demande depuis un CDN au premier clic — **en ligne uniquement**, contrairement au reste de l'application ; n'a donc pas besoin de fonctionner hors connexion et n'est pas vendorisé. Remplace la zone de la carte (`#v3d-layer`, superposé à `#map`) plutôt que d'ouvrir une fenêtre à part. Relief : SRTM dans le monde, IGN LiDAR HD/RGE ALTI (plus précis) sur la France. Photo : OpenStreetMap dans le monde, orthophoto IGN sur la France. Attention aux noms de `TileMatrixSet` de la Géoplateforme (suffixés par la plage de zoom, ex. `PM_0_19`, `WGS84G_6_14`) : à vérifier par `GetCapabilities` avant d'ajouter une couche, ils ne sont pas les noms courts habituels.
+
 ## Règles de développement
 
 1. Modifier `src/app/`, puis `npm run build`. `npm test` échoue si `js/app.js` n'est pas à jour.
