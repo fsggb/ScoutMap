@@ -5,6 +5,10 @@
 const V = '__V__';
 const SHELL = 'sm-shell-' + V, TILES = 'sm-tiles-v1';
 const EXT = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+// ScoutHub (connexion unifiée) est servi sous /ScoutHub/, hors de la portée /ScoutMap/ : sans ceci, ces trois
+// scripts ne seraient jamais mis en cache ni secourus hors connexion (la connexion obligatoire est aujourd'hui
+// suspendue, mais ce jour-là l'appli resterait bloquée sans ça).
+const SCOUTHUB = /^https:\/\/[^/]+\/ScoutHub\/(config|common)\.js$/;
 const EMPTY = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=';
 
 self.addEventListener('install', function (e) {
@@ -14,7 +18,7 @@ self.addEventListener('install', function (e) {
     try {
       const html = await (await fetch(base, { cache: 'reload' })).text();
       const re = /(?:src|href)="([^"#]+)"/g; let m;
-      while ((m = re.exec(html))) { try { const u = new URL(m[1], base).href; if (u.indexOf(base) === 0 || EXT.test(u)) urls.push(u); } catch (er) { /* ignoré */ } }
+      while ((m = re.exec(html))) { try { const u = new URL(m[1], base).href; if (u.indexOf(base) === 0 || EXT.test(u) || SCOUTHUB.test(u)) urls.push(u); } catch (er) { /* ignoré */ } }
     } catch (er) { /* hors connexion à l'installation : on réessaiera à la prochaine visite */ }
     await Promise.all(Array.from(new Set(urls)).map(function (u) { return cache.add(new Request(u, { cache: 'reload' })).catch(function () { /* ressource facultative */ }); }));
     await self.skipWaiting();
@@ -46,7 +50,7 @@ self.addEventListener('fetch', function (e) {
   }
   // 2. l'application elle-même : le réseau d'abord (nouvelle version dès qu'elle existe), la mémoire en secours
   const sameOrigin = url.indexOf(self.registration.scope) === 0;
-  if (sameOrigin || EXT.test(url)) {
+  if (sameOrigin || EXT.test(url) || SCOUTHUB.test(url)) {
     e.respondWith((async function () {
       const cache = await caches.open(SHELL);
       try {

@@ -1,5 +1,12 @@
   /* ==== src/app/02-carte-dates.js : création de la carte Leaflet, netteté, dates de mise à jour des données IGN ==== */
   // ---------- Carte ----------
+  // Leaflet est vendorisé (js/vendor/leaflet.min.js) justement pour ne jamais manquer hors connexion ; ce message
+  // ne devrait donc apparaître que si le tout premier chargement de l'appli a échoué (page jamais mise en cache).
+  if (typeof L === 'undefined') {
+    document.getElementById('map').innerHTML = '<p style="padding:2em;text-align:center">L’application n’a pas pu charger ses fichiers. '
+      + 'Connectez-vous une première fois à internet, puis réessayez.</p>';
+    throw new Error('Leaflet absent : premier chargement incomplet');
+  }
   var map = L.map('map', { zoomControl: false, zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 90, maxZoom: 19, minZoom: 4,
     doubleClickZoom: false, attributionControl: false }).setView(S.view.c, S.view.z);
   var attrCtl = L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);

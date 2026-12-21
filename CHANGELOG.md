@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.6 — 21 décembre 2026
+
+- **Hors connexion : l'application pouvait rester bloquée malgré des cartes bien téléchargées.** Leaflet et proj4js (le moteur de carte) n'étaient chargés que depuis un service externe (cdnjs) : si ce fichier n'était pas déjà en mémoire (premier lancement hors connexion, stockage effacé par le téléphone, mode privé…), toute l'application restait bloquée, sans rapport avec les cartes elles-mêmes. Corrigé : ces fichiers font maintenant partie de l'application (comme les cartes déjà téléchargées), avec un message clair si jamais le tout premier chargement était incomplet.
+
 ## 2.11.5 — 19 décembre 2026
 
 - **Partage en direct : le lien et le QR code ouvraient l'accueil au lieu du partage.** Une personne invitée restait sur « Que voulez-vous faire ? » : le volet « Partage » s'ouvrait bien par-dessus (demande du prénom), mais l'accueil n'était jamais refermé. Corrigé : l'accueil ne s'affiche plus quand le lien contient un partage en direct.
