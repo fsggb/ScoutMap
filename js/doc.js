@@ -691,7 +691,7 @@
       var rows = stepsTable(d, r, p), sub = esc(['À pied', loop ? 'Boucle' : 'Aller simple', today()].join(' · '));
       var walk = SM.walkSecs(p, r.dist);
       // ---------- page 1
-      var h = head(title, sub, '1 / 2') + '<section class="d-kpis">' + kpi('Distance', G.fmtDist(r.dist)) + (p ? kpi('Dénivelé', '+ ' + Math.round(p.asc) + ' m') : '') + kpi('Étapes', String(rows.length)) + '</section>';
+      var h = head(title, sub, '1 / 2') + '<section class="d-kpis">' + kpi('Distance', G.fmtDist(r.dist)) + (p ? kpi('Dénivelé', '+ ' + Math.round(p.asc) + ' m') + kpi('Marche (relief compris)', G.fmtDur(walk)) : '') + kpi('Étapes', String(rows.length)) + '</section>';
       h += '<section class="d-sec"><h2>Vue d’ensemble</h2><div class="d-mapbox" id="rov' + uid + '" contenteditable="false"></div></section>';
       if (p) h += '<section class="d-sec"><h2>Profil d’altitude</h2><div class="d-svgbox" contenteditable="false"><svg id="rsv' + uid + '"></svg></div></section>';
       h += contactsBlock() + foot();
@@ -746,7 +746,7 @@
       var walk = SM.walkSecs(p, r.dist);
       if (detail) {
         if (p) h += kpi('Dénivelé négatif', '− ' + Math.round(p.desc) + ' m') + kpi('Altitude', Math.round(p.min) + ' – ' + Math.round(p.max) + ' m');
-        h += kpi('Marche (indicatif)', G.fmtDur(walk)) + kpi('Étapes', String(rows.length));
+        h += kpi('Marche (relief compris)', G.fmtDur(walk)) + kpi('Étapes', String(rows.length));
       } else h += kpi('Étapes', String(rows.length));
       h += '</section>';
       if (detail && d.flagNat && r.nat && r.nat.length) h += '<p class="d-warn">Attention : le tracé semble emprunter ' + r.nat.map(function (n) { return n.label === 'nationale' ? 'une route nationale' : 'la ' + esc(n.label); }).join(', ') + '.</p>';

@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.10 — 21 décembre 2026
+
+- **Durée de marche tenant compte du relief, mise en avant partout.** Le panneau d'itinéraire affiche désormais en premier « Marche (relief compris) » (vitesse de Tobler selon la pente réelle), avant la durée brute du service de calcul d'itinéraire de l'IGN (qui ne tient pas compte du relief, bien identifiée comme telle). La feuille de route imprimée (page simple) affiche maintenant elle aussi cette durée corrigée par le dénivelé, comme le faisait déjà la feuille détaillée.
+
 ## 2.11.9 — 21 décembre 2026
 
 - **Cartes hors connexion : l'avertissement « à mettre à jour » se basait sur l'ancienneté du téléchargement**, pas sur une vraie nouvelle édition des données. Une carte enregistrée il y a longtemps mais dont la source n'avait pas changé depuis était signalée à tort ; une carte enregistrée récemment mais déjà dépassée par une nouvelle édition IGN ne l'était pas. Corrigé : l'avertissement compare maintenant la date du téléchargement à la date réelle de dernière édition de chaque fond, chez l'IGN.
