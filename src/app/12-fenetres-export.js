@@ -193,6 +193,7 @@
   function placeAs(a, p, name) {
     if (a === 'az') { addAz(p); setRail('az'); setTool('pan'); return; }
     if (a === 'meas') { ensureVisible('meas'); S.meas.pts.push(p); renderMeas(); persist(); setRail('meas'); setTool('pan'); return; }
+    if (a === 'spot') { setRail('route'); setTool('pan'); addSpot(p); return; }
     var w = S.route.wps, o = { lat: p[0], lon: p[1] }; if (name) o.name = name;
     ensureVisible('route');
     if (a === 'direct') { if (w.length) o.direct = true; w.push(o); }

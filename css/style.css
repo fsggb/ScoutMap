@@ -1126,11 +1126,11 @@ body.v3d-open #searchcard,body.v3d-open #coords,body.v3d-open .zoomctl,body.v3d-
 .gsbar .btnrow .btn-ghost .ic{width:17px;height:17px}
 .gsbar .gf-line[data-for=opacity] input[type=range]{width:90px!important;margin:0!important}
 .gsbar .gf-line[data-for=dash] .gdash button{height:30px}
-.gpalette{padding:4px!important}
-.gpalette .gtools{gap:3px!important}
-.gpalette .gtools button,.gpalette #gkeep-btn{width:38px!important;height:38px;padding:0!important;display:grid!important;place-items:center}
-.gpalette .gtools button span,.gpalette #gkeep-btn span{display:none!important}
-.gpalette .gtools button .ic,.gpalette #gkeep-btn .ic{width:19px!important;height:19px!important}
+.gpalette:not(.rpalette){padding:4px!important}
+.gpalette:not(.rpalette) .gtools{gap:3px!important}
+.gpalette:not(.rpalette) .gtools button,.gpalette:not(.rpalette) #gkeep-btn{width:38px!important;height:38px;padding:0!important;display:grid!important;place-items:center}
+.gpalette:not(.rpalette) .gtools button span,.gpalette:not(.rpalette) #gkeep-btn span{display:none!important}
+.gpalette:not(.rpalette) .gtools button .ic,.gpalette:not(.rpalette) #gkeep-btn .ic{width:19px!important;height:19px!important}
 .gpalette.two .gtools{grid-template-columns:1fr 1fr!important}
 .gsbar [hidden]{display:none!important}
 body.gw-open #gbar,body.gw-open #gpalette{display:none!important}
@@ -1704,11 +1704,11 @@ body.gw-open .pane[data-pane="game"]{pointer-events:none;opacity:.4}
 /* plus de bouton « application en cours » dans la barre latérale (Itinéraire / Azimuts / Grand jeu) : on choisit le type de travail à l’accueil ; le bouton Panneau ramène aux outils */
 #rail-mode{display:none!important}
 
-/* barre d'outils de l'itinéraire (Déplacer, Chemin, Ligne droite, Azimut) */
-.gpalette.rpalette .gtools button span{display:block!important;font-size:9.5px;max-width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* barre d'outils de l'itinéraire (Itinéraire, Azimut, Relief 3D) */
+.gpalette.rpalette .gtools button span{display:block!important;font-size:9.5px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .direct-lbl span.is-az{white-space:nowrap}
-.rpalette .gtools button{width:52px}
-@media (max-width:860px){.rpalette .gtools button{width:44px}}
+.rpalette .gtools button{width:66px}
+@media (max-width:860px){.rpalette .gtools button{width:60px}.gpalette.rpalette .gtools button span{font-size:9px}}
 
 /* vue partielle (?vue=carte) : seulement la carte et les tracés */
 .embed #searchcard,.embed #coords,.embed .menubar,.embed #btn-edit,.embed #toolhint,.embed .dock.embed-off,.embed #rbar,.embed #gpalette{display:none!important}
@@ -1809,14 +1809,14 @@ body[data-pt=epingle] .pin:not(.search):not(.start):not(.end):not(.az):not(.spot
 /* Le grand jeu élargit le panneau : sur téléphone, la carte reprend toute la largeur (une règle plus bas l'écrasait). */
 @media (max-width:860px){.app.wide,.app.wide.nopanel{grid-template-columns:1fr!important}}
 /* Outils de dessin : icônes seules, boutons serrés, contour fin */
-.gpalette{padding:4px;border-radius:12px;border:0;box-shadow:0 2px 12px rgba(0,7,97,.22);top:72px}
-.gpalette .gtools{gap:2px}
-.gpalette .gtools button{width:38px;height:38px;padding:0;border-radius:9px;display:grid;place-items:center;border:0}
-.gpalette .gtools button span{display:none}
-.gpalette .gtools button .ic{width:20px;height:20px}
-.gpalette #gkeep-btn{width:38px;height:38px;padding:0;border:0;border-radius:9px;display:grid;place-items:center}
-.gpalette #gkeep-btn span{display:none}
-.gpalette .gpal-sep{margin:2px 6px}
+.gpalette:not(.rpalette){padding:4px;border-radius:12px;border:0;box-shadow:0 2px 12px rgba(0,7,97,.22);top:72px}
+.gpalette:not(.rpalette) .gtools{gap:2px}
+.gpalette:not(.rpalette) .gtools button{width:38px;height:38px;padding:0;border-radius:9px;display:grid;place-items:center;border:0}
+.gpalette:not(.rpalette) .gtools button span{display:none}
+.gpalette:not(.rpalette) .gtools button .ic{width:20px;height:20px}
+.gpalette:not(.rpalette) #gkeep-btn{width:38px;height:38px;padding:0;border:0;border-radius:9px;display:grid;place-items:center}
+.gpalette:not(.rpalette) #gkeep-btn span{display:none}
+.gpalette:not(.rpalette) .gpal-sep{margin:2px 6px}
 /* Indication « Cliquez une forme… » : petite pastille en bas de carte, qui ne recouvre plus ni les outils ni le panneau */
 .toolhint.is-game{left:50%;top:auto;bottom:14px;transform:translateX(-50%);width:auto;max-width:min(520px,calc(100% - 330px));padding:4px 6px 4px 12px;font-size:12px;border-radius:999px!important;border:1px solid var(--line-2);border-left:1px solid var(--line-2);box-shadow:0 3px 12px rgba(0,7,97,.18)!important;opacity:.95}
 .toolhint.is-game #hint-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1836,11 +1836,12 @@ body[data-pt=epingle] .pin:not(.search):not(.start):not(.end):not(.az):not(.spot
 .gsbar [data-for=legendname] .gf-l{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z'/%3E%3C/svg%3E")}
 .gsbar .gf-text .gf-l{font-size:0}
 @media (max-width:860px){
-  .gpalette{left:8px;right:8px;top:60px;width:auto;box-sizing:border-box;padding:3px}
-  .gpalette .gtools{display:flex;overflow-x:auto;scrollbar-width:none}
-  .gpalette .gtools button{flex:none}
-  .gpalette .gpal-sep{width:1px;height:24px;margin:7px 3px;flex:none}
+  .gpalette:not(.rpalette){left:8px;right:8px;top:60px;width:auto;box-sizing:border-box;padding:3px}
+  .gpalette:not(.rpalette) .gtools{display:flex;overflow-x:auto;scrollbar-width:none}
+  .gpalette:not(.rpalette) .gtools button{flex:none}
+  .gpalette:not(.rpalette) .gpal-sep{width:1px;height:24px;margin:7px 3px;flex:none}
   .gpalette.two .gtools{grid-template-columns:none}
+  /* La barre Itinéraire/Azimut/Relief 3D reste compacte (peu de boutons) : pas besoin de s'étaler sur toute la largeur. */
   .toolhint.is-game{bottom:76px;left:10px;right:10px;transform:none;max-width:none;width:auto}
   .zoomctl{top:112px}
 }

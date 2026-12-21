@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.7 — 21 décembre 2026
+
+- **Outils d'itinéraire simplifiés.** La barre flottante au-dessus de la carte n'a plus que l'essentiel : **Itinéraire** (par les routes et sentiers) et **Azimut** (ligne droite avec azimut et distance), qui remplace l'ancien outil « Droite ». Plus besoin de choisir « Déplacer » pour faire glisser la carte : cliquer l'outil déjà actif (ou la touche Échap) suffit à revenir au déplacement, et le curseur change selon l'action en cours. « Point seul » (repère isolé) reste disponible par un clic droit sur la carte. Un 3ᵉ bouton ouvre directement la vue **Relief 3D**.
+- **Téléphone : la barre d'outils de l'itinéraire s'étalait sur toute la largeur de l'écran** au lieu de rester une petite barre compacte comme sur ordinateur. Corrigé.
+
 ## 2.11.6 — 21 décembre 2026
 
 - **Relief 3D (globe).** Nouveau fond, dans Fonds et informations : un globe 3D avec le relief réel (IGN LiDAR HD / RGE ALTI sur la France, SRTM dans le reste du monde) et la photographie aérienne IGN sur la France (OpenStreetMap ailleurs). Prend la place de la carte le temps de la consultation, sans fenêtre à part ; nécessite une connexion internet (contrairement au reste de l’application) et n’est pas conçu pour fonctionner hors connexion.

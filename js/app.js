@@ -883,14 +883,17 @@
     });
   }
   $$('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { setTool(RT.tool === 'pan' ? S.rail : 'pan'); }); });
-  /* Barre d'outils flottante de l'itinéraire (comme celle du grand jeu) : Déplacer, puis la façon de rejoindre le point suivant
-     (Chemin par les sentiers, Ligne droite à vol d'oiseau, Azimut à la boussole). On peut mélanger les trois dans un même itinéraire. */
+  /* Barre d'outils flottante de l'itinéraire (comme celle du grand jeu) : seulement deux outils, Itinéraire (par les
+     sentiers) et Azimut (ligne droite à vol d'oiseau avec azimut/distance ; remplace l'ancien outil « Droite »).
+     Cliquer l'outil déjà actif (ou Échap) repasse en déplacement : pas de bouton « Déplacer » séparé, car glisser la
+     carte la déplace de toute façon quel que soit l'outil actif. « Point seul » n'est plus ici (clic droit sur la
+     carte, ou commande IA) pour ne garder que l'essentiel. Un 3e bouton ouvre la vue Relief 3D. */
   function segOf() { return S.route.seg === 'direct' || S.route.seg === 'az' || S.route.seg === 'spot' ? S.route.seg : 'route'; }
   function syncRbar() {
     var bar = $('#rbar'); if (!bar) return;
     var on = S.mode === 'route' && S.rail === 'route' && !VIEWER && !!($('#home') && $('#home').hidden) && !SUB;
     bar.hidden = !on; if (!on) return;
-    var cur = RT.tool === 'pan' ? 'pan' : segOf();
+    var cur = RT.tool === 'pan' ? null : segOf() === 'az' ? 'az' : 'route';
     $$('#rbar [data-rt]').forEach(function (b) { b.classList.toggle('on', b.dataset.rt === cur); b.setAttribute('aria-pressed', b.dataset.rt === cur ? 'true' : 'false'); });
     var aim = $('#raim'); if (aim) aim.hidden = segOf() !== 'az' || RT.tool === 'pan';
     var sp = $('#spots-box'); if (sp) sp.hidden = !(S.route.spots && S.route.spots.length);
@@ -899,12 +902,14 @@
   $$('#rbar [data-rt]').forEach(function (b) {
     b.addEventListener('click', function () {
       var t = b.dataset.rt;
-      if (t === 'pan') { setTool('pan'); return; }
+      var curOn = RT.tool === 'route' && (segOf() === 'az' ? 'az' : 'route') === t;
+      if (curOn) { setTool('pan'); return; }
       S.route.seg = t; persist();
       if (RT.tool !== 'route') setTool('route'); else { syncRbar(); updateHint(); }
       if (t === 'az' && S.route.wps.length) toast('Azimut : le prochain point sera relié en ligne droite, avec son azimut et sa distance. Vous pouvez aussi le placer par azimut et distance dans le panneau.', { level: 'discret' });
     });
   });
+  (function () { var b = $('#rbar-3d'); if (b) b.addEventListener('click', function () { if (window.SM3D) SM3D.open(); }); })();
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || S.mode !== 'route' || RT.tool !== 'route' || e.defaultPrevented) return;
     var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -3083,6 +3088,7 @@
   function placeAs(a, p, name) {
     if (a === 'az') { addAz(p); setRail('az'); setTool('pan'); return; }
     if (a === 'meas') { ensureVisible('meas'); S.meas.pts.push(p); renderMeas(); persist(); setRail('meas'); setTool('pan'); return; }
+    if (a === 'spot') { setRail('route'); setTool('pan'); addSpot(p); return; }
     var w = S.route.wps, o = { lat: p[0], lon: p[1] }; if (name) o.name = name;
     ensureVisible('route');
     if (a === 'direct') { if (w.length) o.direct = true; w.push(o); }
@@ -3174,6 +3180,7 @@
     var p = [latlng.lat, latlng.lng], m = [];
     if (S.mode === 'route') m = [
       { t: 'Placer un point en ligne droite (vol d’oiseau)', i: 'route', a: function () { placeAs('direct', p); } },
+      { t: 'Poser un point seul ici (repère isolé, non relié au chemin)', i: 'pin', a: function () { placeAs('spot', p); } },
       CSEP,
       { t: 'Départ ici', i: 'pin', a: function () { placeAs('start', p); } },
       { t: 'Étape ici', i: 'pin', a: function () { placeAs('via', p); } },
@@ -4317,7 +4324,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.6', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.7', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl,
