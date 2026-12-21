@@ -3,6 +3,12 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.12 — 21 décembre 2026
+
+- **Le relief 3D est maintenant un fond de carte comme un autre, pas un mode à part.** Avant, l'ouvrir masquait toute la barre d'outils (recherche, itinéraire/azimut, zoom, « Fonds et infos »…) ; ce n'est plus le cas, elle reste affichée et utilisable par-dessus. Le zoom +/- et la recherche de lieu agissent maintenant sur la caméra du globe quand le relief 3D est affiché, au lieu de ne rien faire. Le bouton « 3D » séparé de la barre d'itinéraire/azimut a été retiré (plus besoin : le relief 3D s'ouvre depuis « Fonds et infos », comme les autres fonds) ; le choix du fond 3D (photo/plan/relief) et le retour à la 2D se font maintenant depuis les mêmes boutons de zoom que la carte 2D, repliés quand on quitte le relief.
+- **Vue de dessus, sans changer d'endroit.** Nouveau bouton pour passer la caméra du relief 3D à la verticale (vue de dessus, à plat), sans quitter la vue 3D ni changer de fond ni de position — pour avoir l'équivalent d'une carte 2D plate sans perdre son point de vue en 3D.
+- **Sécurité de zoom.** Le relief 3D ne descend plus sous un plancher de distance au sol testé (les tuiles de texture n'ont pas la résolution pour suivre en dessous, l'écran devenait flou/uni) ; la détection de collision avec le terrain d'iTowns reste active par ailleurs.
+
 ## 2.11.11 — 21 décembre 2026
 
 - **Relief 3D : vraies vignettes d'aperçu au lieu d'un simple bouton.** L'entrée « Relief 3D » du choix de fond de carte montrait un bouton texte en pointillés, contrairement aux autres fonds (qui ont tous un aperçu dessiné). Deux entrées illustrées sont maintenant proposées côte à côte, comme demandé : « Relief 3D (globe) » (vue d'ensemble, comme avant) et « Relief 3D ultra précis » (arrive déjà bien zoomé, avec le relief fin LiDAR HD actif dès l'ouverture).

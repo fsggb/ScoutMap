@@ -20,6 +20,7 @@
 
   var itownsLib = null, itownsLoading = null, view = null;
   var fondActuel = 'photo'; // conservé d'une ouverture à l'autre, dans cette session
+  var nadir = false, tiltAvantNadir = 50; // vue « à plat » : on reste dans la même vue 3D, juste la caméra qui change
   var FONDS = {
     photo: { label: 'Photo aérienne (France) / plan (ailleurs du monde)', icon: 'i-layers' },
     plan: { label: 'Plan (OpenStreetMap, partout)', icon: 'i-map' },
@@ -88,10 +89,78 @@
     majBoutonsFond();
   }
   function majBoutonsFond() {
-    var bar = document.getElementById('v3d-fonds'); if (!bar) return;
-    Array.prototype.forEach.call(bar.querySelectorAll('[data-v3d-fond]'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('.zoomctl [data-v3d-fond]'), function (b) {
       b.classList.toggle('on', b.dataset.v3dFond === fondActuel);
     });
+  }
+
+  // ---------- Vue « à plat » (caméra au-dessus, parfaitement tangente au sol), sans quitter la vue 3D ----------
+  // Contrairement à une vraie bascule vers la carte 2D (qui changerait de fond et d'outils), on reste dans le
+  // même globe, à la même position et avec le même fond : seule l'inclinaison de la caméra change.
+  function basculerNadir() {
+    if (!view || !view.controls || !itownsLib) return;
+    var cam = itownsLib.CameraUtils.getTransformCameraLookingAtTarget(view, view.camera.camera3D);
+    if (!nadir) { tiltAvantNadir = cam.tilt; }
+    var cible = nadir ? tiltAvantNadir : 90;
+    view.controls.lookAtCoordinate({ coord: cam.coord, range: cam.range, heading: cam.heading, tilt: cible }, true);
+    nadir = !nadir;
+    majBoutonNadir();
+  }
+  function majBoutonNadir() {
+    var b = document.getElementById('v3d-nadir'); if (!b) return;
+    b.innerHTML = '<svg class="ic"><use href="#' + (nadir ? 'i-mountain' : 'i-target') + '"/></svg>';
+    b.title = nadir ? 'Revenir à la vue inclinée (relief)' : 'Vue de dessus (à plat)';
+    b.setAttribute('aria-label', b.title);
+  }
+
+  // ---------- Boutons ajoutés dans le vrai bloc de zoom (.zoomctl) pendant que la vue 3D est ouverte ----------
+  // Le relief 3D est un fond de carte comme un autre : pas de panneau flottant séparé pour ses réglages, on
+  // rallonge juste la même colonne de boutons que la carte 2D (zoom, recadrer, ma position…), et on la remet
+  // comme avant en quittant.
+  var boutons3D = null;
+  function bouton3D(id, icone, titre, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = id; b.title = titre; b.setAttribute('aria-label', titre);
+    b.innerHTML = '<svg class="ic"><use href="#' + icone + '"/></svg>';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function ajouterBoutonsZoomctl() {
+    var bar = document.querySelector('.zoomctl'); if (!bar) return;
+    retirerBoutonsZoomctl();
+    boutons3D = Object.keys(FONDS).map(function (f) {
+      var b = bouton3D('v3d-fond-' + f, FONDS[f].icon, FONDS[f].label, function () { appliquerFond(f); });
+      b.dataset.v3dFond = f; return b;
+    });
+    boutons3D.push(bouton3D('v3d-nadir', 'i-target', 'Vue de dessus (à plat)', basculerNadir));
+    boutons3D.push(bouton3D('v3d-quit', 'i-x', 'Quitter le relief 3D (revenir au fond précédent)', close));
+    boutons3D.forEach(function (b) { bar.appendChild(b); });
+    majBoutonsFond();
+  }
+  function retirerBoutonsZoomctl() {
+    if (!boutons3D) return;
+    boutons3D.forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+    boutons3D = null;
+  }
+
+  // ---------- Zoom et déplacement : les mêmes boutons que la carte 2D (voir 04-interface.js), le relief 3D est un
+  // fond de carte comme un autre, pas un mode à part avec ses propres outils. ----------
+  // Plancher de zoom vérifié : en dessous, les tuiles (ortho/ombrage) n'ont plus la résolution pour suivre et
+  // l'écran devient flou/uni avant même de toucher le relief — la détection de collision d'iTowns protège les
+  // gestes (pincer/molette) mais pas ce déplacement programmé, donc on se protège nous-mêmes ici.
+  var PORTEE_MIN = 20;
+  function zoom(sens) {
+    if (!view || !view.controls || !itownsLib) return;
+    var cam = itownsLib.CameraUtils.getTransformCameraLookingAtTarget(view, view.camera.camera3D);
+    var range = Math.max(PORTEE_MIN, cam.range * (sens > 0 ? 0.6 : 1 / 0.6));
+    view.controls.lookAtCoordinate({ coord: cam.coord, range: range, heading: cam.heading, tilt: cam.tilt }, true);
+  }
+  // sc : échelle approximative façon carte 2D (1 : sc) — correspondance approximative, le relief 3D n'a pas la même notion d'échelle qu'un plan.
+  function goTo(lat, lon, sc) {
+    if (!view || !view.controls || !itownsLib) return;
+    var cam = itownsLib.CameraUtils.getTransformCameraLookingAtTarget(view, view.camera.camera3D);
+    var range = sc ? Math.max(300, sc * 0.4) : cam.range;
+    view.controls.lookAtCoordinate({ coord: new itownsLib.Coordinates('EPSG:4326', lon, lat), range: range, heading: cam.heading, tilt: cam.tilt }, true);
   }
 
   // ---------- Points et itinéraire du projet en cours, drapés sur le relief ----------
@@ -179,6 +248,7 @@
       }
     } catch (e) { /* ignoré : seulement un confort de performance */ }
 
+
     // Relief : SRTM dans le monde entier, puis IGN par-dessus sur la France (RGE ALTI, 1 m), plus précis.
     var sourceSRTM = new it.WMTSSource({
       url: GP + '/wmts', crs: 'EPSG:4326', format: 'image/x-bil;bits=32',
@@ -230,20 +300,10 @@
     chargerItowns().then(function () {
       try {
         if (view) { try { view.dispose(); } catch (e) { /* ignoré */ } }
-        overlay.innerHTML = '<div class="v3d-status" id="v3d-status"></div>'
-          + '<div class="v3dctl v3dctl-quit"><button type="button" class="v3d-quit" id="v3d-quit" title="Revenir à la carte 2D" aria-label="Revenir à la carte 2D">2D</button></div>'
-          + '<div class="v3dctl" id="v3d-fonds" aria-label="Fond du relief 3D">'
-          + Object.keys(FONDS).map(function (f) {
-            return '<button type="button" data-v3d-fond="' + f + '" title="' + FONDS[f].label + '" aria-label="' + FONDS[f].label + '"><svg class="ic"><use href="#' + FONDS[f].icon + '"/></svg></button>';
-          }).join('')
-          + '</div>'
-          + '<i class="v3d-badge">en ligne uniquement</i>';
-        document.getElementById('v3d-quit').addEventListener('click', close);
-        Array.prototype.forEach.call(document.querySelectorAll('#v3d-fonds [data-v3d-fond]'), function (b) {
-          b.addEventListener('click', function () { appliquerFond(b.dataset.v3dFond); });
-        });
+        nadir = false;
+        overlay.innerHTML = '<div class="v3d-status" id="v3d-status"></div><i class="v3d-badge">en ligne uniquement</i>';
+        ajouterBoutonsZoomctl();
         construire(centre, fondActuel, precis);
-        majBoutonsFond();
       } catch (e) {
         etat('La vue 3D n’a pas pu s’afficher (' + e.message + ').', true);
       }
@@ -256,6 +316,7 @@
     var overlay = document.getElementById('v3d-layer');
     if (overlay) overlay.hidden = true;
     document.body.classList.remove('v3d-open');
+    retirerBoutonsZoomctl();
     coucheItin = [];
     if (view) { try { view.dispose(); } catch (e) { /* ignoré */ } view = null; }
   }
@@ -300,5 +361,5 @@
     });
   });
 
-  window.SM3D = { open: open, close: close, toggle: toggle, get view() { return view; } };
+  window.SM3D = { open: open, close: close, toggle: toggle, zoom: zoom, goTo: goTo, get view() { return view; } };
 })();

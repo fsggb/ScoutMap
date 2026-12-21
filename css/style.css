@@ -210,14 +210,13 @@ body.leaflet-dragging .leaflet-container,body.leaflet-dragging .leaflet-containe
 .hint-btn{border:0;border-radius:999px;background:var(--gold);color:var(--navy);padding:5px 12px;font-size:12.5px;font-weight:650;white-space:nowrap}
 .hint-btn:hover{background:#d6b25c}
 
-.zoomctl,.v3dctl{position:absolute;right:14px;top:14px;z-index:900;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
-.zoomctl button,.v3dctl button{width:40px;height:40px;border:0;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:14px;cursor:pointer}
-.zoomctl button+button,.v3dctl button+button{border-top:1px solid var(--line)}
-.zoomctl button:hover,.v3dctl button:hover{background:var(--navy-3)}
-/* Vue 3D : le bouton de retour à la 2D est à gauche (même position que la carte 2D), le choix de fond à droite. */
-.v3dctl{z-index:2}
-.v3dctl-quit{left:14px;right:auto}
-.v3dctl-quit button:hover{background:var(--gold)}
+.zoomctl{position:absolute;right:14px;top:14px;z-index:900;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.zoomctl button{width:40px;height:40px;border:0;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:14px;cursor:pointer}
+.zoomctl button+button{border-top:1px solid var(--line)}
+.zoomctl button:hover{background:var(--navy-3)}
+/* Relief 3D : mêmes boutons de zoom que la carte 2D, juste rallongés pendant que la vue 3D est ouverte (voir vue3d.js) — pas de bloc séparé. */
+.zoomctl button.on{background:var(--navy);color:#fff}
+.zoomctl #v3d-nadir:hover,.zoomctl #v3d-quit:hover{background:var(--gold-l)}
 .bl{position:absolute;left:14px;bottom:36px;z-index:900;display:flex;align-items:flex-end;gap:10px}
 .layerbtn{position:relative;width:92px;height:70px;padding:0;border:3px solid #fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);background:#fff}
 .layerbtn img{display:block;width:100%;height:100%;object-fit:cover}
@@ -784,8 +783,12 @@ body.doc-open .home{display:none!important}
 .v3d-grid{grid-template-columns:repeat(2,1fr);margin-top:2px}
 .v3d-badge{font-size:11px;font-weight:700;letter-spacing:.02em;color:#6b4300;background:#fff4e0;border-radius:999px;padding:3px 10px;font-style:normal}
 .v3d-layer{position:absolute;inset:0;z-index:1350;background:#060a1c}
-/* Pendant la vue 3D, les contrôles flottants de la carte 2D (recherche, zoom, échelle…) sont inutiles et gênent : masqués. */
-body.v3d-open #searchcard,body.v3d-open #coords,body.v3d-open .zoomctl,body.v3d-open .bl,body.v3d-open #toolhint,body.v3d-open #rbar,body.v3d-open #gpalette{display:none!important}
+/* Le relief 3D est un fond de carte comme un autre : les mêmes outils (recherche, itinéraire/azimut, zoom, échelle,
+   fonds…) restent affichés et utilisables par-dessus, au lieu de disparaître. Il faut juste les faire passer
+   au-dessus du canevas 3D (sinon il les recouvre, lui qui occupe tout l'écran). */
+body.v3d-open #searchcard,body.v3d-open .zoomctl,body.v3d-open .bl,body.v3d-open #toolhint,body.v3d-open #rbar,body.v3d-open #gpalette{z-index:1360}
+/* Les coordonnées au curseur suivent la souris sur la carte 2D (#map) : sans objet sur le globe 3D, caché là seulement. */
+body.v3d-open #coords{display:none}
 .v3d-layer[hidden]{display:none}
 .v3d-layer canvas{display:block;width:100%;height:100%}
 .v3d-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfd3ea;font-size:14px;text-align:center;padding:0 20px;background:rgba(6,10,28,.88);pointer-events:none}
