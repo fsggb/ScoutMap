@@ -318,13 +318,23 @@
   }
   var ho = $('#home-offline'); if (ho) ho.addEventListener('click', function () { if (SM.openOffline) SM.openOffline(); });
   // liste des cartes enregistrées, avec leurs actions (utilisée dans la fenêtre Hors connexion et dans Réglages)
+  // Une carte enregistrée est périmée quand les données sources ont une édition plus récente que son téléchargement
+  // (catalogue IGN, voir 02-carte-dates.js) — pas simplement parce que le téléchargement date un peu : si la source
+  // n'a pas changé depuis, la copie hors connexion reste à jour, même enregistrée il y a longtemps.
+  function zoneOutdated(z) {
+    return (z.layers || []).some(function (k) {
+      var info = SM.layerDate ? SM.layerDate(k) : null;
+      if (!info || !info.iso) return false;
+      return new Date(info.iso + 'T12:00:00').getTime() > z.t;
+    });
+  }
   function zoneListHtml() {
     var l = load();
     if (!l.length) return '<p class="set-hint">Aucune carte enregistrée sur cet appareil.</p>';
     return '<ul class="off-list off-zones">' + l.map(function (z) {
-      var age = Math.floor((Date.now() - z.t) / 86400000), old = age > 180;
-      return '<li data-zid="' + z.id + '"><div class="oz-main"><b class="oz-name" title="Double-clic pour renommer">' + esc(z.name) + '</b><small>' + (z.fmt && z.fmt !== 'ecran' ? z.fmt + ' · ' : '') + z.n + ' tuiles · ' + z.mb + ' Mo · ' + z.layers.map(function (k) { return SM.LAYERS[k] ? SM.LAYERS[k].label : k; }).join(', ') + ' · ' + new Date(z.t).toLocaleDateString('fr-FR') + '</small>' +
-        (z.partial ? '<small class="warn">Incomplète' + (z.fail ? ' : ' + z.fail + ' tuiles manquent' : '') + '</small>' : old ? '<small class="warn">Enregistrée il y a plus de 6 mois : pensez à la mettre à jour.</small>' : '') + '</div>' +
+      var outdated = zoneOutdated(z);
+      return '<li data-zid="' + z.id + '"><div class="oz-main"><b class="oz-name" title="Double-clic pour renommer">' + esc(z.name) + '</b><small>' + (z.fmt && z.fmt !== 'ecran' ? z.fmt + ' · ' : '') + z.n + ' tuiles · ' + z.mb + ' Mo · ' + z.layers.map(function (k) { return SM.LAYERS[k] ? SM.LAYERS[k].label : k; }).join(', ') + ' · enregistrée le ' + new Date(z.t).toLocaleDateString('fr-FR') + '</small>' +
+        (z.partial ? '<small class="warn">Incomplète' + (z.fail ? ' : ' + z.fail + ' tuiles manquent' : '') + '</small>' : outdated ? '<small class="warn">Une édition plus récente des données existe chez l’IGN : pensez à la mettre à jour.</small>' : '') + '</div>' +
         '<div class="oz-act"><button type="button" class="btn-ghost sm" data-oact="show">Voir</button>' +
         (z.partial ? '<button type="button" class="btn-primary sm" data-oact="complete">Compléter</button>' : '') +
         '<button type="button" class="ibtn" data-oact="menu" title="Autres actions" aria-label="Autres actions">⋯</button></div>' +

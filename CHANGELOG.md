@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.9 — 21 décembre 2026
+
+- **Cartes hors connexion : l'avertissement « à mettre à jour » se basait sur l'ancienneté du téléchargement**, pas sur une vraie nouvelle édition des données. Une carte enregistrée il y a longtemps mais dont la source n'avait pas changé depuis était signalée à tort ; une carte enregistrée récemment mais déjà dépassée par une nouvelle édition IGN ne l'était pas. Corrigé : l'avertissement compare maintenant la date du téléchargement à la date réelle de dernière édition de chaque fond, chez l'IGN.
+
 ## 2.11.8 — 21 décembre 2026
 
 - **Relief 3D : fonds multiples, relief fin et tracé affiché.** Comme pour la carte 2D, on choisit maintenant le fond du relief 3D (photo aérienne ou plan OpenStreetMap), sans jamais changer d'endroit en changeant de fond. Sur la France, le relief inclut désormais aussi le modèle de surface LiDAR HD (arbres, bâtiments), mais seulement une fois assez zoomé pour que cette précision serve à quelque chose. Le tracé en cours (itinéraire et points posés) apparaît maintenant sur le globe, posé sur le relief réel. Les boutons (retour à la 2D, choix du fond) reprennent le style des boutons de zoom et de localisation.
