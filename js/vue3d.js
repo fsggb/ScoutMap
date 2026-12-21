@@ -95,7 +95,7 @@
       try {
         if (view) { try { view.dispose(); } catch (e) { /* ignoré */ } }
         overlay.innerHTML = '<div class="v3d-status" id="v3d-status"></div>'
-          + '<button type="button" class="v3d-quit" id="v3d-quit"><svg class="ic"><use href="#i-x"/></svg><span>Quitter la vue 3D</span></button>'
+          + '<button type="button" class="v3d-quit" id="v3d-quit" title="Revenir à la carte 2D" aria-label="Revenir à la carte 2D">2D</button>'
           + '<i class="v3d-badge">en ligne uniquement</i>';
         document.getElementById('v3d-quit').addEventListener('click', close);
         view = construire(centre);
@@ -114,10 +114,12 @@
     if (view) { try { view.dispose(); } catch (e) { /* ignoré */ } view = null; }
   }
 
+  function toggle() { if (document.body.classList.contains('v3d-open')) close(); else open(); }
+
   document.addEventListener('DOMContentLoaded', function () {
     var btn = document.getElementById('v3d-open');
     if (btn) btn.addEventListener('click', open);
   });
 
-  window.SM3D = { open: open, close: close, get view() { return view; } };
+  window.SM3D = { open: open, close: close, toggle: toggle, get view() { return view; } };
 })();

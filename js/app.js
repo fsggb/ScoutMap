@@ -916,7 +916,13 @@
       if (t === 'az' && S.route.wps.length) toast('Azimut : le prochain point sera relié en ligne droite, avec son azimut et sa distance. Vous pouvez aussi le placer par azimut et distance dans le panneau.', { level: 'discret' });
     });
   });
-  (function () { var b = $('#rbar-3d'); if (b) b.addEventListener('click', function () { if (window.SM3D) SM3D.open(); }); })();
+  (function () {
+    var b = $('#rbar-3d'); if (!b) return;
+    b.addEventListener('click', function () { if (window.SM3D) SM3D.toggle(); });
+    var sync3d = function () { var l = $('#rbar-3d-lbl'); if (l) l.textContent = document.body.classList.contains('v3d-open') ? '2D' : '3D'; };
+    new MutationObserver(sync3d).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sync3d();
+  })();
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || S.mode !== 'route' || RT.tool !== 'route' || e.defaultPrevented) return;
     var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
