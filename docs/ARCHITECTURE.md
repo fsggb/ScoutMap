@@ -60,6 +60,6 @@ Géoplateforme IGN (`data.geopf.fr` : tuiles WMTS, itinéraire, altimétrie, gé
 
 1. Modifier `src/app/`, puis `npm run build`. `npm test` échoue si `js/app.js` n'est pas à jour.
 2. Tout texte visible en français clair (vocabulaire scout, pas de jargon informatique). Les messages passent par `toast(message, { kind, action })`.
-3. Pas de dépendance nouvelle sans raison ; versions exactes depuis cdnjs.
+3. Pas de dépendance nouvelle sans raison. Toute bibliothèque dont l'appli dépend pour fonctionner (Leaflet, proj4js…) est vendorisée dans `js/vendor/` (copie locale, versions exactes) plutôt que chargée depuis un CDN : sinon elle peut manquer hors connexion indépendamment des cartes déjà téléchargées (voir CHANGELOG 2.11.6).
 4. Vérifier sur ordinateur et sur téléphone (390 px de large) ; `npm run e2e` avant de publier.
 5. Noter chaque changement visible dans `CHANGELOG.md` ; changer le numéro dans `package.json` et dans `appVersion` (partie 17) à chaque version.
