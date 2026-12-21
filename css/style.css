@@ -210,10 +210,14 @@ body.leaflet-dragging .leaflet-container,body.leaflet-dragging .leaflet-containe
 .hint-btn{border:0;border-radius:999px;background:var(--gold);color:var(--navy);padding:5px 12px;font-size:12.5px;font-weight:650;white-space:nowrap}
 .hint-btn:hover{background:#d6b25c}
 
-.zoomctl{position:absolute;right:14px;top:14px;z-index:900;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
-.zoomctl button{width:40px;height:40px;border:0;background:#fff;color:var(--navy);display:grid;place-items:center}
-.zoomctl button+button{border-top:1px solid var(--line)}
-.zoomctl button:hover{background:var(--navy-3)}
+.zoomctl,.v3dctl{position:absolute;right:14px;top:14px;z-index:900;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.zoomctl button,.v3dctl button{width:40px;height:40px;border:0;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:14px;cursor:pointer}
+.zoomctl button+button,.v3dctl button+button{border-top:1px solid var(--line)}
+.zoomctl button:hover,.v3dctl button:hover{background:var(--navy-3)}
+/* Vue 3D : le bouton de retour à la 2D est à gauche (même position que la carte 2D), le choix de fond à droite. */
+.v3dctl{z-index:2}
+.v3dctl-quit{left:14px;right:auto}
+.v3dctl-quit button:hover{background:var(--gold)}
 .bl{position:absolute;left:14px;bottom:36px;z-index:900;display:flex;align-items:flex-end;gap:10px}
 .layerbtn{position:relative;width:92px;height:70px;padding:0;border:3px solid #fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);background:#fff}
 .layerbtn img{display:block;width:100%;height:100%;object-fit:cover}
@@ -789,9 +793,7 @@ body.v3d-open #searchcard,body.v3d-open #coords,body.v3d-open .zoomctl,body.v3d-
 .v3d-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfd3ea;font-size:14px;text-align:center;padding:0 20px;background:rgba(6,10,28,.88);pointer-events:none}
 .v3d-status[hidden]{display:none}
 .v3d-status.bad{color:#ffd9d9}
-.v3d-quit{position:absolute;left:14px;top:14px;display:grid;place-items:center;min-width:40px;height:40px;padding:0 10px;border:0;border-radius:10px;background:#fff;color:var(--navy);font-weight:800;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer;z-index:2}
-.v3d-quit:hover{background:var(--gold)}
-.v3d-layer .v3d-badge{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.92);z-index:2}
+.v3d-layer .v3d-badge{position:absolute;right:14px;bottom:14px;background:rgba(255,255,255,.92);z-index:2}
 /* bouton Panneau : icône seule, en haut du rail (comme le volet latéral de Claude) */
 .rail-toggle{align-self:flex-start;width:38px;height:38px;padding:0;justify-content:center;margin:0 0 2px 3px}
 .rail-toggle .ic{width:20px;height:20px}

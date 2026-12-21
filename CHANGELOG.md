@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.8 — 21 décembre 2026
+
+- **Relief 3D : fonds multiples, relief fin et tracé affiché.** Comme pour la carte 2D, on choisit maintenant le fond du relief 3D (photo aérienne ou plan OpenStreetMap), sans jamais changer d'endroit en changeant de fond. Sur la France, le relief inclut désormais aussi le modèle de surface LiDAR HD (arbres, bâtiments), mais seulement une fois assez zoomé pour que cette précision serve à quelque chose. Le tracé en cours (itinéraire et points posés) apparaît maintenant sur le globe, posé sur le relief réel. Les boutons (retour à la 2D, choix du fond) reprennent le style des boutons de zoom et de localisation.
+- **Relief 3D sur téléphone : limite de résolution pendant les gestes** (pincer/tourner), pour une meilleure fluidité.
+
 ## 2.11.7 — 21 décembre 2026
 
 - **Relief 3D (globe).** Nouveau fond, dans Fonds et informations : un globe 3D avec le relief réel (IGN LiDAR HD / RGE ALTI sur la France, SRTM dans le reste du monde) et la photographie aérienne IGN sur la France (OpenStreetMap ailleurs). Prend la place de la carte le temps de la consultation, sans fenêtre à part ; nécessite une connexion internet (contrairement au reste de l’application) et n’est pas conçu pour fonctionner hors connexion.

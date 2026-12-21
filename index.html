@@ -429,7 +429,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
       <div id="map" aria-label="Carte"></div>
       <div id="v3d-layer" class="v3d-layer" hidden aria-label="Relief 3D">
         <div class="v3d-status" id="v3d-status">Chargement du relief…</div>
-        <button type="button" class="v3d-quit" id="v3d-quit" title="Revenir à la carte 2D" aria-label="Revenir à la carte 2D">2D</button>
+        <div class="v3dctl v3dctl-quit"><button type="button" class="v3d-quit" id="v3d-quit" title="Revenir à la carte 2D" aria-label="Revenir à la carte 2D">2D</button></div>
         <span class="v3d-badge">en ligne uniquement</span>
       </div>
       <nav class="gpalette rpalette" id="rbar" aria-label="Outils de l’itinéraire" hidden>
