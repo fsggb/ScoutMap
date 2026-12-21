@@ -3,9 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
-## 2.11.6 — 21 décembre 2026
+## 2.11.7 — 21 décembre 2026
 
 - **Relief 3D (globe).** Nouveau fond, dans Fonds et informations : un globe 3D avec le relief réel (IGN LiDAR HD / RGE ALTI sur la France, SRTM dans le reste du monde) et la photographie aérienne IGN sur la France (OpenStreetMap ailleurs). Prend la place de la carte le temps de la consultation, sans fenêtre à part ; nécessite une connexion internet (contrairement au reste de l’application) et n’est pas conçu pour fonctionner hors connexion.
+
+## 2.11.6 — 21 décembre 2026
+
+- **Hors connexion : l'application pouvait rester bloquée malgré des cartes bien téléchargées.** Leaflet et proj4js (le moteur de carte) n'étaient chargés que depuis un service externe (cdnjs) : si ce fichier n'était pas déjà en mémoire (premier lancement hors connexion, stockage effacé par le téléphone, mode privé…), toute l'application restait bloquée, sans rapport avec les cartes elles-mêmes. Corrigé : ces fichiers font maintenant partie de l'application (comme les cartes déjà téléchargées), avec un message clair si jamais le tout premier chargement était incomplet.
 
 ## 2.11.5 — 19 décembre 2026
 
