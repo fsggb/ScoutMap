@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.6 — 21 décembre 2026
+
+- **Relief 3D (globe).** Nouveau fond, dans Fonds et informations : un globe 3D avec le relief réel (IGN LiDAR HD / RGE ALTI sur la France, SRTM dans le reste du monde) et la photographie aérienne IGN sur la France (OpenStreetMap ailleurs). Prend la place de la carte le temps de la consultation, sans fenêtre à part ; nécessite une connexion internet (contrairement au reste de l’application) et n’est pas conçu pour fonctionner hors connexion.
+
 ## 2.11.5 — 19 décembre 2026
 
 - **Partage en direct : le lien et le QR code ouvraient l'accueil au lieu du partage.** Une personne invitée restait sur « Que voulez-vous faire ? » : le volet « Partage » s'ouvrait bien par-dessus (demande du prénom), mais l'accueil n'était jamais refermé. Corrigé : l'accueil ne s'affiche plus quand le lien contient un partage en direct.

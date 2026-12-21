@@ -3605,7 +3605,9 @@
       { t: 'Échelle 1 : 10 000', g: 1, a: function () { setScale(10000); } },
       { t: 'Échelle 1 : 5 000', g: 1, a: function () { setScale(5000); } },
       { t: 'Échelle 1 : 50 000', a: function () { setScale(50000); } },
-      { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } }
+      { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } },
+      '-',
+      { t: 'Relief 3D (globe, en ligne)', i: 'layers', a: function () { if (window.SM3D) SM3D.open(); } }
     ],
     help: [
       { t: 'Mettre à jour le site (version ' + SITE_V + ')', i: 'download', a: forceUpdate },
@@ -4315,7 +4317,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.5', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.6', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl,
