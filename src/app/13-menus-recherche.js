@@ -80,6 +80,7 @@
     var p = [latlng.lat, latlng.lng], m = [];
     if (S.mode === 'route') m = [
       { t: 'Placer un point en ligne droite (vol d’oiseau)', i: 'route', a: function () { placeAs('direct', p); } },
+      { t: 'Poser un point seul ici (repère isolé, non relié au chemin)', i: 'pin', a: function () { placeAs('spot', p); } },
       CSEP,
       { t: 'Départ ici', i: 'pin', a: function () { placeAs('start', p); } },
       { t: 'Étape ici', i: 'pin', a: function () { placeAs('via', p); } },
