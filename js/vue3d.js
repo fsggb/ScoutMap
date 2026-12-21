@@ -23,6 +23,7 @@
   var FONDS = {
     photo: { label: 'Photo aérienne (France) / plan (ailleurs du monde)', icon: 'i-layers' },
     plan: { label: 'Plan (OpenStreetMap, partout)', icon: 'i-map' },
+    relief: { label: 'Relief ombré (France, sans photo : plus net que l’ortho une fois zoomé)', icon: 'i-shade' },
   };
 
   function chargerItowns() {
@@ -64,14 +65,25 @@
       extent: new itownsLib.Extent('EPSG:4326', FRANCE[0], FRANCE[2], FRANCE[1], FRANCE[3]),
     });
   }
+  // Ombrage du relief (pas de photo, pas de végétation dessinée : juste la forme du terrain) : le même calque que
+  // l'overlay « Ombrage du relief » de la carte 2D. Donne un rendu plus net et plus lisible qu'une photo aérienne
+  // une fois bien zoomé, sans dépendre d'un format de maillage 3D que l'IGN ne publie pas.
+  function sourceShade() {
+    return new itownsLib.WMTSSource({
+      url: GP + '/wmts', crs: 'EPSG:3857', format: 'image/png',
+      name: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', tileMatrixSet: 'PM_0_19', zoom: { min: 0, max: 16 },
+      extent: new itownsLib.Extent('EPSG:4326', FRANCE[0], FRANCE[2], FRANCE[1], FRANCE[3]),
+    });
+  }
   function appliquerFond(f) {
     if (!view || !FONDS[f]) return;
     fondActuel = f;
-    ['fond_monde', 'photo_france'].forEach(function (id) {
+    ['fond_monde', 'photo_france', 'relief_france'].forEach(function (id) {
       try { view.getLayerById(id); view.removeLayer(id); } catch (e) { /* absent */ }
     });
     view.addLayer(new itownsLib.ColorLayer('fond_monde', { source: sourceOSM() }));
     if (f === 'photo') view.addLayer(new itownsLib.ColorLayer('photo_france', { source: sourceOrtho() }));
+    if (f === 'relief') view.addLayer(new itownsLib.ColorLayer('relief_france', { source: sourceShade() }));
     view.notifyChange();
     majBoutonsFond();
   }
@@ -147,11 +159,16 @@
     });
   }
 
-  function construire(centre, fond) {
+  function construire(centre, fond, precis) {
     var it = itownsLib;
     var div = document.getElementById('v3d-layer');
 
-    var v = new it.GlobeView(div, { coord: new it.Coordinates('EPSG:4326', centre.lng, centre.lat), range: 25000, tilt: 50 });
+    // « Ultra précis » : on arrive déjà zoomé (portée réduite), pour que le relief fin (MNS, zoom 14-17) et
+    // l'ombrage soient actifs dès l'ouverture, au lieu d'avoir à zoomer soi-même pour les voir apparaître.
+    var v = new it.GlobeView(div, {
+      coord: new it.Coordinates('EPSG:4326', centre.lng, centre.lat),
+      range: precis ? 1500 : 25000, tilt: precis ? 38 : 50,
+    });
     view = v; // affecté tout de suite : appliquerFond() et les boutons de fond s'appuient sur cette variable de module
 
     // Sur téléphone, limiter la résolution de rendu : la fluidité du geste (pincer/tourner) compte plus que la netteté.
@@ -192,7 +209,12 @@
     return v;
   }
 
-  function open() {
+  // opts.fond : fond à utiliser pour cette ouverture (sinon celui de la dernière fois). opts.precis : arrive zoomé,
+  // pour l'entrée « ultra précis » du choix de fonds.
+  function open(opts) {
+    opts = opts || {};
+    if (opts.fond && FONDS[opts.fond]) fondActuel = opts.fond;
+    var precis = !!opts.precis;
     var overlay = document.getElementById('v3d-layer');
     if (!overlay) return;
     if (!navigator.onLine) {
@@ -220,7 +242,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('#v3d-fonds [data-v3d-fond]'), function (b) {
           b.addEventListener('click', function () { appliquerFond(b.dataset.v3dFond); });
         });
-        construire(centre, fondActuel);
+        construire(centre, fondActuel, precis);
         majBoutonsFond();
       } catch (e) {
         etat('La vue 3D n’a pas pu s’afficher (' + e.message + ').', true);
@@ -240,9 +262,42 @@
 
   function toggle() { if (document.body.classList.contains('v3d-open')) close(); else open(); }
 
+  // ---------- Entrées « Relief 3D » dans le choix de fond (comme les autres fonds, avec un aperçu) ----------
+  // Deux aperçus dessinés (pas de vraie vignette : une vue 3D ne se capture pas à peu de frais), pour montrer au
+  // premier coup d'œil la différence : vue d'ensemble (photo) contre relief ombré zoomé (plus précis, plus lisible).
+  function miniature(svg) { return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg); }
+  var V3D_ENTREES = [
+    {
+      mode: 'globe', titre: 'Relief 3D (globe)',
+      img: miniature('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150">'
+        + '<rect width="200" height="150" fill="#eef0fb"/>'
+        + '<path d="M-10 72a110 58 0 0 1 220 0" fill="none" stroke="#9aa3d9" stroke-width="2"/>'
+        + '<path d="M0 98C40 78 70 112 110 92S170 78 200 98V150H0Z" fill="#cfe3b3"/>'
+        + '<path d="M28 8C54 55 38 80 72 150" stroke="#e2a24a" stroke-width="4" fill="none" opacity=".55"/>'
+        + '<circle cx="150" cy="34" r="9" fill="#1a2080" opacity=".18"/>'
+        + '<text x="8" y="140" font-family="sans-serif" font-size="13" font-weight="700" fill="#000761">GLOBE 3D</text></svg>'),
+    },
+    {
+      mode: 'precis', titre: 'Relief 3D ultra précis',
+      img: miniature('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150">'
+        + '<rect width="200" height="150" fill="#1f2a4d"/>'
+        + '<path d="M0 112L40 62 70 97 100 42 130 92 160 57 200 102V150H0Z" fill="#3a4a7a"/>'
+        + '<path d="M0 132L50 87 90 117 140 72 200 122V150H0Z" fill="#53659c" opacity=".85"/>'
+        + '<g stroke="#c6a24e" stroke-width="1" opacity=".55" fill="none">'
+        + '<path d="M20 100q30-15 60 0t60 0t60-10"/><path d="M10 122q30-12 60 2t60-2t60-8"/></g>'
+        + '<text x="8" y="140" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#fff">ULTRA PRÉCIS</text></svg>'),
+    },
+  ];
   document.addEventListener('DOMContentLoaded', function () {
-    var btn = document.getElementById('v3d-open');
-    if (btn) btn.addEventListener('click', open);
+    var grid = document.getElementById('v3d-grid');
+    if (!grid) return;
+    grid.innerHTML = '<h4 class="bg-h">Relief 3D (en ligne uniquement)</h4>' + V3D_ENTREES.map(function (e) {
+      return '<button type="button" data-v3d-open="' + e.mode + '" title="' + e.titre + '"><img alt="" src="' + e.img + '"><span>' + e.titre + '</span></button>';
+    }).join('');
+    grid.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button[data-v3d-open]'); if (!b) return;
+      open(b.dataset.v3dOpen === 'precis' ? { fond: 'relief', precis: true } : {});
+    });
   });
 
   window.SM3D = { open: open, close: close, toggle: toggle, get view() { return view; } };

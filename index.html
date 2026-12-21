@@ -486,7 +486,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <section class="pop-sec" data-tab="base">
           <p class="note first">Le dessin de la carte (un seul à la fois).</p>
           <div class="base-grid" id="base-grid"></div>
-          <button type="button" class="v3d-open-btn" id="v3d-open"><svg class="ic"><use href="#i-layers"/></svg>Relief 3D (globe)<i class="v3d-badge">en ligne uniquement</i></button>
+          <div class="base-grid v3d-grid" id="v3d-grid"></div>
         </section>
         <section class="pop-sec" data-tab="grid" hidden>
           <p class="note first">Quadrillage affiché sur la carte et imprimé avec elle. La taille des cases suit l’échelle.</p>

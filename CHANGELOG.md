@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.11.11 — 21 décembre 2026
+
+- **Relief 3D : vraies vignettes d'aperçu au lieu d'un simple bouton.** L'entrée « Relief 3D » du choix de fond de carte montrait un bouton texte en pointillés, contrairement aux autres fonds (qui ont tous un aperçu dessiné). Deux entrées illustrées sont maintenant proposées côte à côte, comme demandé : « Relief 3D (globe) » (vue d'ensemble, comme avant) et « Relief 3D ultra précis » (arrive déjà bien zoomé, avec le relief fin LiDAR HD actif dès l'ouverture).
+- **Nouveau fond 3D : relief ombré.** En plus de la photo aérienne et du plan, la vue 3D propose maintenant un fond « Relief ombré » (le même ombrage du relief IGN que la carte 2D, sans photo ni végétation dessinée) — plus net et plus lisible qu'une photo aérienne une fois bien zoomé. C'est le fond utilisé par l'entrée « ultra précis ». Recherche faite sur un vrai maillage 3D de terrain (hors photo/LiDAR) : l'IGN n'en publie pas et iTowns n'en gère pas (seulement des modèles numériques par quadrillage, comme déjà utilisés) ; la piste retenue est donc d'améliorer le rendu existant plutôt que de chercher une source de données qui n'existe pas.
+
 ## 2.11.10 — 21 décembre 2026
 
 - **Durée de marche tenant compte du relief, mise en avant partout.** Le panneau d'itinéraire affiche désormais en premier « Marche (relief compris) » (vitesse de Tobler selon la pente réelle), avant la durée brute du service de calcul d'itinéraire de l'IGN (qui ne tient pas compte du relief, bien identifiée comme telle). La feuille de route imprimée (page simple) affiche maintenant elle aussi cette durée corrigée par le dénivelé, comme le faisait déjà la feuille détaillée.
