@@ -10,7 +10,7 @@ On retrouve cet historique dans l'application : **Réglages › Version et nouve
 - **Aucune information ajoutée par défaut** : courbes de niveau, sentiers, eau potable… se choisissent à la main, y compris dans les travaux déjà enregistrés.
 - **Messages plus discrets** : un seul à la fois sur téléphone, il s'efface seul et ne bloque plus la carte. Les alertes du tracé sont signalées dans la fiche.
 - Démarrage plus rapide : l'affichage n'attend plus les polices et les scripts d'autres sites.
-- **Application Android** : elle se met à jour entièrement toute seule (Android 12 et plus), en arrière-plan. Avant Android 12, une confirmation reste obligatoire.
+- **Application Android** : elle se met à jour toute seule, en arrière-plan. Pour les rares mises à jour de sa partie Android, une autorisation est demandée une seule fois (Android 12 et plus). Avant Android 12, une confirmation reste obligatoire.
 - La reprise des cartes d'une autre version est retirée.
 
 ## 2.18.0 — 22 décembre 2026

@@ -12,6 +12,9 @@ import org.junit.runner.RunWith;
 public class MajEssai {
     @Test public void remplacer() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Maj.installer(c, new File(c.getPackageCodePath())); Thread.sleep(40000);
+        androidx.core.content.ContextCompat.registerReceiver(c, new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context x, android.content.Intent i) { android.util.Log.i("ESSAI", "réponse d'Android : " + i.getIntExtra("android.content.pm.extra.STATUS", -99) + " " + i.getStringExtra("android.content.pm.extra.STATUS_MESSAGE")); }
+        }, new android.content.IntentFilter(Maj.REPONSE), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        Maj.installer(c, new File(c.getPackageCodePath())); Thread.sleep(25000);
     }
 }

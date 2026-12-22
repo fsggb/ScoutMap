@@ -9,6 +9,10 @@ adb logcat -d -s ESSAI:I ScoutMap:I AndroidRuntime:E chromium:E | tail -80
 adb pull /sdcard/Android/data/fr.fsggb.scoutmap/files/essai essai
 # l'application se remplace-t-elle toute seule ? (la date de mise à jour du paquet doit changer sans que personne ne touche l'écran)
 quand() { adb shell dumpsys package fr.fsggb.scoutmap | grep -m1 lastUpdateTime; }
-avant=$(quand); adb shell am instrument -w -e class fr.fsggb.scoutmap.MajEssai fr.fsggb.scoutmap.test/androidx.test.runner.AndroidJUnitRunner | tail -3
+remplacer() { adb logcat -c; adb shell am instrument -w -e class fr.fsggb.scoutmap.MajEssai fr.fsggb.scoutmap.test/androidx.test.runner.AndroidJUnitRunner | tail -3; adb logcat -d -s ESSAI:I PackageInstallerSession:I PackageInstaller:I | tail -15; }
+avant=$(quand)
+echo "ESSAI sans l'autorisation (Android doit demander, -1)"; remplacer
+adb shell appops set fr.fsggb.scoutmap REQUEST_INSTALL_PACKAGES allow   # ce que la personne accorde une seule fois
+echo "ESSAI avec l'autorisation"; remplacer
 apres=$(quand); echo "ESSAI mise à jour seule : $avant -> $apres"; [ "$avant" != "$apres" ] || { echo "ÉCHEC : l'application ne s'est pas remplacée"; exit 1; }
 grep -q "^OK (" essai.txt

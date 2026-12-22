@@ -15,7 +15,7 @@
     if (m.evenement === 'fichier') quandPret(function () {
       fetch(m.adresse).then(function (r) { if (!r.ok) throw new Error('illisible'); return r.blob(); }).then(function (b) { window.SM.openFiles([new File([b], m.nom, { type: m.mime || '' })]); }).catch(function () { dire('Ce fichier ne peut pas être ouvert.', { kind: 'bad' }); });
     });
-    if (m.evenement === 'application') quandPret(function () { dire('Une mise à jour de l’application est prête.', { kind: 'info', action: { label: 'Installer', fn: function () { appel('installer'); } } }); });
+    if (m.evenement === 'application') quandPret(function () { dire('Une mise à jour de l’application est prête. Autorisez-la une fois : les suivantes se feront toutes seules.', { kind: 'info', action: { label: 'Installer', fn: function () { appel('installer'); } } }); });
     if (m.evenement === 'notifClic' && notifs[m.tag] && notifs[m.tag].onclick) notifs[m.tag].onclick(new Event('click'));
   };
 

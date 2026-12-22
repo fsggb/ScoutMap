@@ -29,7 +29,7 @@ Pour que GitHub construise l'APK : *Settings › Secrets and variables › Actio
 ## Mise à jour toute seule
 
 - **Le contenu** (cartes, outils, interface) : l'application regarde au lancement puis toutes les heures au plus si `appli/site.json` est plus récent, télécharge `appli/site.zip`, le vérifie, et s'en sert dès qu'elle passe en arrière-plan ou au lancement suivant.
-- **La partie Android** (`android/noyau.txt` augmenté) : elle télécharge `ScoutMap.apk` et se remplace elle-même (`Maj.java`). Android 12 et plus : sans rien demander, en arrière-plan. Android 8 à 11 : Android exige une confirmation, un message propose « Installer ».
+- **La partie Android** (`android/noyau.txt` augmenté) : elle télécharge `ScoutMap.apk` et se remplace elle-même (`Maj.java`). Android 12 et plus : en arrière-plan et sans rien demander, une fois l'autorisation « installer des applications inconnues » accordée à ScoutMap (Android l'exige ; elle est demandée à la première de ces mises à jour). Android 8 à 11 : Android exige une confirmation, un message propose « Installer ».
 - Rien ne se fait pendant un partage, un appel, un suivi de position, un téléchargement, une saisie ou une impression (`SM.occupe`).
 - Le noyau 1 (version 2.17) ne savait pas se remplacer : il faut installer une fois la version suivante à la main, par-dessus.
 
