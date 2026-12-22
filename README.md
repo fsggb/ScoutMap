@@ -12,7 +12,7 @@ Application web de la **FSGGB** (Fédération des Scouts et Guides Godefroy de B
 | **Azimuts** | Azimut, contre-azimut, distance et cumul ; degrés, grades ou millièmes ; nord géographique ou magnétique. |
 | **Grand jeu** | Assistant (échelle et thème), éléments illustrés, zones, lignes, textes, calques réalistes (relief, forêts, eau), effets (parchemin…), légende. |
 | **Impression** | Feuille de route, cartes numérotées F1, F2… au 1 : 10 000 / 25 000 / 50 000 sur A4 ou A3, carte générale. Impression **groupée** de plusieurs tracés depuis la bibliothèque, avec un onglet par tracé. PDF relisible par ScoutMap. |
-| **Hors connexion** | Application installable ; cartes SCAN 25 enregistrées sur l'appareil (par défaut une feuille A0 au 1 : 25 000), position GPS, boussole et carte orientée. |
+| **Hors connexion** | Application installable, dont une [application Android](docs/ANDROID.md) (`ScoutMap.apk`) ; cartes SCAN 25 enregistrées sur l'appareil (par défaut une feuille A0 au 1 : 25 000), position GPS, boussole et carte orientée. |
 | **Partage en direct** | Lien ou QR code : positions des chefs, discussion et appel vocal de groupe, chiffrés de bout en bout ([détails](docs/DIRECT.md)). |
 | **Fichiers** | Page web autonome (.html), GPX, KML, GeoJSON, PDF ScoutMap. |
 
