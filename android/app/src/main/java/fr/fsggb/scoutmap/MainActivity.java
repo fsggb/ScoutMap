@@ -299,7 +299,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); visible = true; }
 
     // ---------- Mise à jour toute seule ----------
-    private volatile boolean siteNouveau; private volatile File apk; private boolean visible, accord;
+    volatile boolean siteNouveau; private volatile File apk; private boolean visible, accord;
     /** Quelques secondes après avoir quitté l'application, et seulement si rien n'est en cours (partage, appel, position suivie, saisie…). */
     private void actualiser() {
         if (visible || isDestroyed() || veilles > 0 || (apk == null && !siteNouveau)) return;

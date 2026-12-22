@@ -97,7 +97,8 @@ public class EssaiTest {
         String d = ctx.getSharedPreferences("site", 0).getString("dossier", null); Log.i("ESSAI", "mise à jour : " + v[0] + " " + d);
         assertNotNull("mise à jour prise en ligne", d);
         Site neuf = new Site(ctx); try (InputStream in = neuf.ouvrir("version.json")) { assertTrue(Site.texte(in).contains(d)); }
-        js("(window.PontAndroid.postMessage(JSON.stringify({type:'relancer',id:999999})),1)"); Thread.sleep(4000);
-        attendre("redémarrage sur la nouvelle version", "!!(window.SM&&SM.openFiles)&&SM.build===" + "'" + d + "'", 40); photo("7-mise-a-jour");
+        app.siteNouveau = true; js("(document.activeElement.blur(),window.ANCIENNE=1)");   // on quitte l'application : elle s'actualise seule, en arrière-plan
+        ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(18000);
+        attendre("redémarrage sur la nouvelle version", "!window.ANCIENNE&&!!(window.SM&&SM.openFiles)&&SM.build===" + "'" + d + "'", 40); photo("7-mise-a-jour");
     }
 }
