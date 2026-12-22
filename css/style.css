@@ -1863,3 +1863,10 @@ body[data-pt=epingle] .pin:not(.start):not(.end):not(.az):not(.spot):not(.search
   .gguide{display:none!important}
 }
 .gsc-custom input:focus{outline:0}
+
+/* « Ce qu'on voit d'ici » : l'œil, à déplacer ou à toucher pour effacer */
+.vue-wrap{background:none;border:0}
+.vue-dot{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--navy);border:3px solid #ffb000;box-shadow:0 2px 8px rgba(0,0,0,.45);cursor:grab}
+.vue-dot .ic{width:18px;height:18px}
+.vue-wrap.calcul .vue-dot{animation:vuecalc .8s ease-in-out infinite alternate}
+@keyframes vuecalc{to{opacity:.45}}

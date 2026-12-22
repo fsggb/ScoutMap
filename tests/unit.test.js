@@ -195,3 +195,26 @@ test('Gestes : une main tremblante ne déclenche que le mouvement voulu', () => 
   assert.equal(m.garde(0, 3, 1000), false); assert.equal(m.garde(0, 6, 1020), true); assert.equal(m.garde(20, 6, 1040), false);
   assert.equal(G.penteMax(20), 85); assert.ok(G.penteMax(3) < 25);
 });
+
+test('Soleil : hauteur, direction, lever et coucher', () => {
+  const Lu = require('../js/lumiere.js'), deg = 180 / Math.PI;
+  const midi = Lu.soleil(Date.UTC(2026, 5, 21, 11, 53), 48.8566, 2.3522);          // solstice d'été à Paris, midi solaire
+  assert.ok(Math.abs(midi.haut * deg - 64.6) < 0.4, 'hauteur ' + midi.haut * deg);
+  assert.ok(Math.abs(Math.abs(midi.cap * deg) - 180) < 3, 'plein sud ' + midi.cap * deg);
+  assert.ok(Math.sin(Lu.soleil(Date.UTC(2026, 5, 21, 6, 0), 48.8566, 2.3522).cap) > 0, 'à l\'est le matin');
+  const b = Lu.bascule(Date.UTC(2026, 11, 22, 12, 0), 48.8566, 2.3522);             // Paris, 22 décembre : coucher vers 16 h 56
+  assert.ok(b.jour && Math.abs(b.quand - Date.UTC(2026, 11, 22, 15, 56)) < 4 * 60000, new Date(b.quand).toISOString());
+});
+
+test('Ombres : longueur et côté', () => {
+  const Lu = require('../js/lumiere.js'), n = 60, h = new Float32Array(n * n); h[30 * n + 30] = 0;
+  for (let j = 20; j < 40; j++) h[j * n + 30] = 10;                                  // un mur nord-sud de 10 m, cases de 1 m
+  const o = Lu.ombres(h, n, n, 1, { cap: Math.PI / 2, haut: Math.PI / 4 }, null).force;   // soleil à l'est, à 45° : ombre de 10 m vers l'ouest
+  assert.ok(o[30 * n + 25] > 0.9); assert.ok(o[30 * n + 15] < 0.1); assert.ok(o[30 * n + 35] < 0.1);
+});
+
+test('Ce qu\'on voit d\'ici : un mur cache ce qui est derrière', () => {
+  const Lu = require('../js/lumiere.js');
+  const v = Lu.visible((x, y) => (x > 50 && x < 60 ? 20 : 0), 1.7, 500, 200), en = (x, y) => v[Math.floor((y + 500) / 5) * 200 + Math.floor((x + 500) / 5)];
+  assert.equal(en(-300, 0), 2); assert.equal(en(200, 0), 1); assert.equal(en(30, 0), 2); assert.equal(en(490, 490), 0);
+});

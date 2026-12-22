@@ -33,14 +33,24 @@
       enCours++; lancer(t);
     }
   }
+  // Une demande sur dix environ met 10 à 20 secondes, au hasard, alors que la même, refaite, répond en une seconde.
+  // Au bout de 3 s sans réponse, on la refait donc en parallèle (trois fois au plus) et on garde la première arrivée.
   function lancer(t) {
-    var fin = function () { enCours--; pomper(); };
-    var essai = function (reste) {
-      var ctl = new AbortController(), h = setTimeout(function () { ctl.abort(); }, 9000);
-      return fetch(t.url, { signal: ctl.signal }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
-        .then(function (b) { clearTimeout(h); return b; }, function (e) { clearTimeout(h); if (reste && t.utile()) return essai(reste - 1); throw e; });
-    };
-    essai(1).then(t.res, t.rej).then(fin, fin);
+    var ctls = [], minuteurs = [], fini = false, rates = 0, parties = 0;
+    function finir(ok, v) {
+      if (fini) return; fini = true;
+      minuteurs.forEach(clearTimeout); ctls.forEach(function (c) { c.abort(); });
+      (ok ? t.res : t.rej)(v); enCours--; pomper();
+    }
+    function partir() {
+      if (fini || parties >= 3 || (parties && !t.utile())) return;
+      var ctl = new AbortController(); ctls.push(ctl); parties++;
+      fetch(t.url + (parties > 1 ? '&essai=' + parties : ''), { signal: ctl.signal }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+        .then(function (b) { finir(true, b); }, function (e) { rates++; if (fini) return; if (parties < 3 && t.utile()) partir(); else if (rates === parties) finir(false, e); });
+      minuteurs.push(setTimeout(partir, 3000));
+    }
+    minuteurs.push(setTimeout(function () { finir(false, new Error('trop long')); }, 16000));
+    partir();
   }
 
   // ---------- Grilles d'altitudes (N × N), gardées en mémoire ----------
@@ -68,6 +78,7 @@
       if (!trou) return g;
       var suite = SECOURS[sorte];
       return (suite ? grille(suite, z, x, y).catch(function () { return null; }) : Promise.resolve(null)).then(function (s) {
+        g.troue = true;   // en partie complétée par une source moins précise
         for (i = 0; i < g.length; i++) if (vide(g[i])) g[i] = s ? s[i] : 0;
         return g;
       });
@@ -111,16 +122,22 @@
     o[0] = p[1] + (q[1] - p[1]) * t; o[1] = p[2] + (q[2] - p[2]) * t; o[2] = p[3] + (q[3] - p[3]) * t;
   }
   var CLAIR = new Float32Array(256).map(function (v, i) { return 255 * Math.pow(i / 255, 0.86); });   // éclaircit les sous-bois sans brûler la neige
-  function photo(z, x, y) {
-    return fetch(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x)
-      .then(function (r) { if (!r.ok) throw new Error('vide'); return r.blob(); }).then(createImageBitmap).then(function (bm) {
+  function photo(z, x, y, signal, encore) {
+    return fetch(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x, { signal: signal }).then(function (r) {
+      if (r.status === 404 || r.status === 400) return null;   // pas de photo à cet endroit
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.blob().then(createImageBitmap).then(function (bm) {
         var c = document.createElement('canvas'); c.width = c.height = T;
         var ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(bm, 0, 0, T, T);
         return ctx.getImageData(0, 0, T, T).data;
-      }).catch(function () { return null; });
+      });
+    }).catch(function (e) {   // réseau encombré : on réessaie une fois ; sinon la carte garde la tuile moins fine, sans trou
+      if (encore || (signal && signal.aborted)) throw e;
+      return new Promise(function (r) { setTimeout(r, 600); }).then(function () { return photo(z, x, y, signal, true); });
+    });
   }
   function dessin(sorte, z, x, y, signal) {
-    return Promise.all([grille(sorte, z, x, y, signal), photo(z, x, y)]).then(function (r) {
+    return Promise.all([grille(sorte, z, x, y, signal), photo(z, x, y, signal)]).then(function (r) {
       var g = lisser(r[0]), ph = r[1], im = new ImageData(T, T), d = im.data, c = [0, 0, 0], k = 0;
       var pas = 2 * 2 * R / Math.pow(2, z) / T * Math.cos(latDe(y + 0.5, z) * Math.PI / 180);
       var force = z < 12 ? 1.6 : 1;   // vu de loin, le relief paraît plat : on l'accentue un peu
@@ -138,5 +155,37 @@
     });
   }
 
-  window.SMAlti = { codee: codee, dessin: dessin, grille: grille };
+  // Altitudes d'un rectangle b = [ouest, sud, est, nord] (mètres Mercator), en un seul tableau h de c × l cases.
+  // en(x, y) : altitude en un lieu ; lidar : vrai si tout vient bien du LiDAR (sorte « surf »).
+  function zone(sorte, z, b) {
+    var w = 2 * R / Math.pow(2, z), xa = Math.floor((b[0] + R) / w), xb = Math.floor((b[2] + R) / w), ya = Math.max(0, Math.floor((R - b[3]) / w)), yb = Math.min(Math.pow(2, z) - 1, Math.floor((R - b[1]) / w));
+    var c = (xb - xa + 1) * T, l = (yb - ya + 1) * T, h = new Float32Array(c * l), lidar = sorte === 'surf', suite = [];
+    for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) suite.push([x, y]);
+    return Promise.all(suite.map(function (t) {
+      if (lidar && !enFrance(z, t[0], t[1])) lidar = false;
+      return grille(sorte, z, t[0], t[1]).catch(function () { lidar = false; return grille('alti', z, t[0], t[1]); }).then(function (g) {
+        if (g.troue) lidar = false;
+        g = lisser(g);
+        for (var j = 0; j < T; j++) h.set(g.subarray((j + M) * N + M, (j + M) * N + M + T), ((t[1] - ya) * T + j) * c + (t[0] - xa) * T);
+      });
+    })).then(function () {
+      var pas = w / T, x0 = xa * w - R, y0 = R - ya * w;
+      return { h: h, c: c, l: l, pas: pas, x0: x0, y0: y0, lidar: lidar, en: function (x, y) {
+        var u = Math.max(0, Math.min(c - 1.001, (x - x0) / pas - 0.5)), v = Math.max(0, Math.min(l - 1.001, (y0 - y) / pas - 0.5)), i = Math.floor(u), j = Math.floor(v), o = j * c + i; u -= i; v -= j;
+        return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + c] * (1 - u) + h[o + c + 1] * u) * v;
+      } };
+    });
+  }
+
+  // Altitude approchée d'un lieu, tout de suite. Si on ne la connaît pas encore : null, et on prévient (pret) quand elle est arrivée.
+  var connues = {};
+  function connue(lng, lat, pret) {
+    var z = 12, n = Math.pow(2, z), x = (lng + 180) / 360 * n, s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180), y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    var i = Math.floor(x), j = Math.floor(y), k = i + '/' + j, g = connues[k];
+    if (g && g.length) return g[(Math.floor((y - j) * T) + M) * N + Math.floor((x - i) * T) + M];
+    if (!g) { connues[k] = true; grille('alti', z, i, j).then(function (t) { connues[k] = t; pret(); }, function () { setTimeout(function () { delete connues[k]; }, 4000); }); }
+    return null;
+  }
+
+  window.SMAlti = { connue: connue, zone: zone, codee: codee, dessin: dessin, grille: grille };
 })();

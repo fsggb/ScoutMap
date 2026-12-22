@@ -67,7 +67,18 @@
     });
     gl.setLayoutProperty('ombre', 'visibility', OMBRE[SM.S.base] ? 'visible' : 'none');
     var t = 'alti-' + (fondLidar() || 'alti');
-    if (t !== terrain) { gl.setTerrain({ source: t, exaggeration: 1 }); if (!mobile) gl.terrain.meshSize = 192; terrain = t; }   // maillage plus serré sur ordinateur
+    if (t !== terrain) { gl.setTerrain({ source: t, exaggeration: 1 }); if (!mobile) gl.terrain.meshSize = 192; altitudeSure(gl.terrain); terrain = t; }   // maillage plus serré sur ordinateur
+  }
+  // En arrivant d'un bond dans une région pas encore chargée, MapLibre croit le sol au niveau de la mer : il juge les montagnes
+  // hors de vue, ne les charge donc jamais, et l'écran reste vide. Tant qu'il ne sait pas (0), on lui donne l'altitude du lieu.
+  function altitudeSure(T) {
+    var brute = T.getElevationForLngLatZoom, der = 0;
+    T.getElevationForLngLatZoom = function (ll, z) {
+      var h = brute.call(T, ll, z); if (h !== 0 || z < 7) return h;
+      var a = SMAlti.connue(ll.lng, ll.lat, function () { if (gl) gl.triggerRepaint(); });
+      if (a != null) der = a;
+      return a == null ? der : a;
+    };
   }
   function altiSource(sorte, max) { return { type: 'raster-dem', tiles: ['alti://' + sorte + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: max, encoding: 'terrarium' }; }
   function style() {
@@ -279,13 +290,16 @@
   function deGLbientot() { clearTimeout(tDeGL); tDeGL = setTimeout(function () { if (actif() && !boucle && !gl.isMoving()) deGL(); }, 60); }   // une fois le mouvement vraiment fini
   function deGL() {   // le relief a bougé → la carte 2D suit
     clearTimeout(tDeGL); if (!actif()) return;
+    if (gl._elevationFreeze && !gl.isMoving()) { gl._elevationFreeze = false; gl.triggerRepaint(); }   // MapLibre oublie parfois de reprendre l'altitude du sol
     var c = gl.getCenter(), z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), gl.getZoom() + 1));
     interne = true; try { L.Map.prototype.setView.call(map, [c.lat, c.lng], z, { reset: true }); } finally { interne = false; }
     document.body.classList.remove('relief-bouge'); suivre();
   }
   function versGL() {   // l'application a déplacé la carte (recherche, zoom +/-, ma position…) → le relief suit
     if (interne || !actif()) return;
-    var c = map.getCenter(); gl.easeTo({ center: [c.lng, c.lat], zoom: map.getZoom() - 1, duration: 600 });
+    var c = map.getCenter(), a = gl.getCenter(), v = { center: [c.lng, c.lat], zoom: map.getZoom() - 1 };
+    if (map.distance([a.lat, a.lng], c) > 3 * camera(a, Math.min(gl.getZoom(), v.zoom), 0, 0).dist) gl.jumpTo(v);   // loin : d'un bond
+    else { v.duration = 600; gl.easeTo(v); }
   }
   function capChange() { map.fire('smcap', { cap: gl.getBearing() }); }
   var HANDLERS = ['touchZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'];
@@ -395,6 +409,28 @@
     gl.easeTo({ pitch: 0, bearing: 0, duration: 450 });
     etat = 'ferme'; setTimeout(function () { if (etat === 'ferme') { etat = 'oui'; debrancher(); peindre(); } }, 480);
   }
+  // ---------- Image transparente posée sur le terrain (js/lumiere.js) ----------
+  function voile(id, im) {
+    if (!gl || !gl.getLayer('reperes')) return;
+    var k = 'v-' + id, s = gl.getSource(k);
+    if (!im) { if (s) { gl.removeLayer(k); gl.removeSource(k); } return; }
+    if (s) { s.updateImage(im); return; }
+    gl.addSource(k, { type: 'image', url: im.url, coordinates: im.coordinates });
+    gl.addLayer({ id: k, type: 'raster', source: k, paint: { 'raster-fade-duration': 0 } }, 't-surf');
+  }
+  // Couleur du ciel selon la hauteur du soleil (degrés) ; null : ciel de jour habituel
+  function ciel(h) {
+    if (!gl) return;
+    var c = h == null || h > 12 ? ['#8fbfe8', '#e6f0f7', '#e6eef4'] : h > 0 ? ['#7fa6d4', '#ffd9a8', '#f3e2cf'] : h > -8 ? ['#2f3f73', '#d98a63', '#7d7690'] : ['#070c26', '#16204a', '#121a3c'];
+    gl.setSky(Object.assign({}, style().sky, { 'sky-color': c[0], 'horizon-color': c[1], 'fog-color': c[2] }));
+  }
+  // ---------- Survol d'un parcours : la caméra glisse vers la vue demandée, sans à-coups ----------
+  function vol(ll, cap, zoom, pente, dt) {
+    if (!actif()) return;
+    var c = gl.getCenter(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1), dc = ((cap - gl.getBearing() + 540) % 360) - 180;
+    gl.jumpTo({ center: [c.lng + (ll[1] - c.lng) * k, c.lat + (ll[0] - c.lat) * k], bearing: gl.getBearing() + dc * kc, zoom: gl.getZoom() + (zoom - gl.getZoom()) * kc, pitch: gl.getPitch() + (pente - gl.getPitch()) * kc });
+  }
+
   function toggle() { auto = false; if (etat === 'non') open(); else close(); }
   if (btn) btn.addEventListener('click', toggle);
 
@@ -408,6 +444,7 @@
   }
 
   window.SM3D = {
+    voile: voile, ciel: ciel, vol: vol,
     open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
     cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
     gl: null

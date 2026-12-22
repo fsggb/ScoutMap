@@ -3,6 +3,14 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.13.0 — 22 décembre 2026
+
+- **Survol de l'itinéraire en 3D** (menu Outils, ou clic droit sur le tracé) : la caméra suit le parcours, vue du ciel. Toucher la carte met en pause.
+- **Ce qu'on voit d'ici** (clic droit, ou appui long, sur la carte) : en orange, tout ce qu'on voit debout à cet endroit, jusqu'à 5 km, arbres et bâtiments compris là où le LiDAR existe. Glissez l'œil pour regarder d'ailleurs, touchez-le pour effacer.
+- **Soleil en direct** (« Fonds et infos », onglet Informations) : les ombres des montagnes, des arbres et des bâtiments, telles qu'elles sont en ce moment, avec l'heure du coucher ou du lever.
+- En 3D, aller d'un coup vers un lieu de montagne (recherche, recadrage) n'affiche plus une carte vide.
+- Le relief se charge plus régulièrement : quand le serveur d'altitudes tarde à répondre, la demande est refaite aussitôt.
+
 ## 2.12.1 — 22 décembre 2026
 
 - **Fond LiDAR aux couleurs naturelles.** Le laser ne voit pas les couleurs : elles étaient jusqu'ici choisies par type d'objet (toits rouges, arbres verts). Elles viennent maintenant de la photo aérienne de l'IGN, posée sur les arbres et les bâtiments mesurés par le LiDAR.

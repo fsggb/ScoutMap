@@ -212,6 +212,7 @@
     $('#layer-thumb').src = thumbUrl(S.base); if (S.base === 'scan25' && SCAN25.cfg && SCAN25.cfg.hub) s25Thumb($('#layer-thumb'));
     renderDates(); hkRefresh(); wtRefresh();
     if (window.SM3D) SM3D.fondChange();
+    if (window.SMLumiere) SMLumiere.soleilChange();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }

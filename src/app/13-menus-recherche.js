@@ -64,6 +64,7 @@
       { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p); } },
       { t: 'Inverser le sens', i: 'swap', a: reverseRoute },
       { t: 'Simulation du parcours…', i: 'play', a: simOpen },
+      { t: 'Survol en 3D', i: 'mountain', a: survol },
       { t: 'Feuille de route en PDF…', i: 'printer', a: function () { openPdf('simple'); } }
     ].concat(commonPt(p));
   }
@@ -90,7 +91,9 @@
     else if (S.mode === 'game' && window.SM && SM.game) m = [
       { t: 'Texte ici', i: 'g-text', a: function () { SM.game.addAt('text', p); } },
       { t: 'Croix ici', i: 'g-cross', a: function () { SM.game.addAt('cross', p); } }];
-    return m.concat(m.length ? [CSEP] : []).concat(commonPt(p).slice(1)).concat([CSEP,
+    var vue = window.SMLumiere ? [{ t: 'Ce qu’on voit d’ici', i: 'eye', a: function () { SMLumiere.voirDici(p); } }] : [];
+    if (vue.length && SMLumiere.vueAffichee()) vue.push({ t: 'Effacer « ce qu’on voit d’ici »', i: 'x', a: SMLumiere.effacerVue });
+    return m.concat(m.length ? [CSEP] : []).concat(vue).concat(commonPt(p).slice(1)).concat([CSEP,
       { t: 'Annuler', i: 'undo', k: 'Ctrl+Z', dis: function () { return !H.undo.length; }, a: undoAction },
       { t: 'Rétablir', i: 'redo', k: 'Ctrl+Y', dis: function () { return !H.redo.length; }, a: redoAction }
     ]);

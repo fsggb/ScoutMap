@@ -164,6 +164,7 @@
     lidar: { ign: true, label: 'Relief LiDAR HD', icon: 'mountain', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, o: { opacity: 0.55 } },
     slope: { ign: true, label: 'Pentes', icon: 'slope', l: 'ELEVATION.SLOPES', f: 'jpeg', n: 14, o: { minZoom: 6, opacity: 0.5 } },
     cadastre: { ign: true, label: 'Cadastre', icon: 'parcel', l: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS', f: 'png', n: 19, o: { minZoom: 12, opacity: 0.85 } },
+    soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
@@ -708,6 +709,7 @@
     $('#layer-thumb').src = thumbUrl(S.base); if (S.base === 'scan25' && SCAN25.cfg && SCAN25.cfg.hub) s25Thumb($('#layer-thumb'));
     renderDates(); hkRefresh(); wtRefresh();
     if (window.SM3D) SM3D.fondChange();
+    if (window.SMLumiere) SMLumiere.soleilChange();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }
@@ -3203,6 +3205,7 @@
       { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p); } },
       { t: 'Inverser le sens', i: 'swap', a: reverseRoute },
       { t: 'Simulation du parcours…', i: 'play', a: simOpen },
+      { t: 'Survol en 3D', i: 'mountain', a: survol },
       { t: 'Feuille de route en PDF…', i: 'printer', a: function () { openPdf('simple'); } }
     ].concat(commonPt(p));
   }
@@ -3229,7 +3232,9 @@
     else if (S.mode === 'game' && window.SM && SM.game) m = [
       { t: 'Texte ici', i: 'g-text', a: function () { SM.game.addAt('text', p); } },
       { t: 'Croix ici', i: 'g-cross', a: function () { SM.game.addAt('cross', p); } }];
-    return m.concat(m.length ? [CSEP] : []).concat(commonPt(p).slice(1)).concat([CSEP,
+    var vue = window.SMLumiere ? [{ t: 'Ce qu’on voit d’ici', i: 'eye', a: function () { SMLumiere.voirDici(p); } }] : [];
+    if (vue.length && SMLumiere.vueAffichee()) vue.push({ t: 'Effacer « ce qu’on voit d’ici »', i: 'x', a: SMLumiere.effacerVue });
+    return m.concat(m.length ? [CSEP] : []).concat(vue).concat(commonPt(p).slice(1)).concat([CSEP,
       { t: 'Annuler', i: 'undo', k: 'Ctrl+Z', dis: function () { return !H.undo.length; }, a: undoAction },
       { t: 'Rétablir', i: 'redo', k: 'Ctrl+Y', dis: function () { return !H.redo.length; }, a: redoAction }
     ]);
@@ -3388,7 +3393,8 @@
     if (!SIM.marker) SIM.marker = L.marker(ll0, { interactive: false, zIndexOffset: 3000, icon: L.divIcon({ className: 'sim-wrap', html: '<div class="sim-dot"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(gCursor);
     SIM.marker.setLatLng(ll0);
     var trail = p.slice(0, r.i + 1).map(function (q) { return [q.lat, q.lon]; }).concat([[r.lat, r.lon]]);
-    if (!SIM.trail) SIM.trail = L.polyline(trail, { color: '#c6a24e', weight: 6, opacity: 0.95, interactive: false, lineCap: 'round' }).addTo(gCursor); else SIM.trail.setLatLngs(trail);
+    if (SIM.vol && SIM.playing && SIM.trail && performance.now() - (SIM.tTrail || 0) < 400) trail = null; else SIM.tTrail = performance.now();   // en survol, le tracé parcouru est redessiné moins souvent
+    if (!trail) { /* plus tard */ } else if (!SIM.trail) SIM.trail = L.polyline(trail, { color: '#c6a24e', weight: 6, opacity: 0.95, interactive: false, lineCap: 'round' }).addTo(gCursor); else SIM.trail.setLatLngs(trail);
     var svg = $('#profile'), g = svg._geom;
     if (g && S.dockOpen) {
       var c = svg.querySelector('.cur');
@@ -3397,19 +3403,21 @@
     $('#sim-slider').value = Math.round(SIM.pos / SIM.tot * 1000);
     $('#ss-d').textContent = G.fmtDist(r.d); $('#ss-z').textContent = Math.round(r.z) + ' m';
     $('#ss-s').textContent = (r.slope >= 0 ? '+' : '') + r.slope.toFixed(0) + ' %'; $('#ss-t').textContent = G.fmtDur(SIM.pos);
-    if (follow && SIM.follow && !SIM.rec) map.panTo(ll0, { animate: false });
+    if (follow && SIM.follow && !SIM.rec && !SIM.vol) map.panTo(ll0, { animate: false });
   }
   function simFrame(ts) {
     if (!SIM.playing) return;
     var dt = Math.min(0.1, (ts - SIM.last) / 1000); SIM.last = ts;
-    SIM.pos = Math.min(SIM.tot, SIM.pos + dt * SIM.tot / SIM.dur); simRender(true);
-    if (SIM.pos >= SIM.tot) { SIM.playing = false; simBtn(); return; }
+    if (SIM.vol && !(window.SM3D && SM3D.actif())) SIM.vol = false;
+    SIM.pos = Math.min(SIM.tot, SIM.pos + dt * SIM.tot / (SIM.vol ? volDuree() : SIM.dur)); if (SIM.vol) volCamera(dt); simRender(true);
+    if (SIM.pos >= SIM.tot) { SIM.playing = false; simBtn(); if (SIM.vol) toast('Survol terminé.', { kind: 'info', action: { label: 'Revoir', fn: survol } }); return; }
     SIM.raf = requestAnimationFrame(simFrame);
   }
   function simBtn() { $('#sim-play').innerHTML = ic(SIM.playing ? 'pause' : 'play'); $('#sim-play').title = SIM.playing ? 'Pause' : 'Lecture'; }
   function simPlay() {
     if (SIM.playing) { SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); return; }
     if (SIM.pos >= SIM.tot) SIM.pos = 0;
+    SIM.vol = !!(window.SM3D && SM3D.actif());   // en relief, la caméra survole le parcours
     SIM.playing = true; SIM.last = performance.now(); simBtn(); SIM.raf = requestAnimationFrame(simFrame);
   }
   function simOpen() {
@@ -3420,6 +3428,44 @@
     var b = L.latLngBounds(currentProfile.pts.map(function (q) { return [q.lat, q.lon]; })); if (!map.getBounds().contains(b)) fit(b, { padding: [90, 90], maxZoom: 16 });
     simRender(false);
   }
+  // ---------- Survol en 3D : la simulation, vue du ciel, caméra tournée vers la suite du parcours ----------
+  function volDuree() { var p = SIM.prof.pts; return Math.max(15, Math.min(120, p[p.length - 1].d / 130)); }   // environ 130 m par seconde
+  function volPoint(d) {   // lieu à d mètres du départ
+    var p = SIM.prof.pts, a = 0, b = p.length - 1; d = Math.max(0, Math.min(p[b].d, d));
+    while (b - a > 1) { var m = (a + b) >> 1; if (p[m].d <= d) a = m; else b = m; }
+    var f = p[b].d > p[a].d ? (d - p[a].d) / (p[b].d - p[a].d) : 0; return [p[a].lat + (p[b].lat - p[a].lat) * f, p[a].lon + (p[b].lon - p[a].lon) * f];
+  }
+  function volCamera(dt) {
+    var d = simAt(SIM.pos).d, lat = 0, lon = 0, k;
+    for (k = -3; k <= 3; k++) { var q = volPoint(d + k * 60); lat += q[0] / 7; lon += q[1] / 7; }   // les petits lacets ne font pas tourner la tête
+    var a = volPoint(d - 150), b = volPoint(d + 500), cap = Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI;
+    if (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) < 1e-6) cap = SM3D.gl.getBearing();
+    SM3D.vol([lat, lon], cap, 14.7, 62, dt);
+  }
+  function survol() {
+    if (!currentProfile) { toast('Tracez d’abord un itinéraire (ou des azimuts) pour le survoler.'); return; }
+    if (!window.SM3D) return;
+    var partir = function () {
+      showHome(false); if (!SIM.open) simOpen(); if (!SIM.open || SIM.playing) return;
+      if (window.innerWidth <= 760 && S.panelOpen) togglePanel();   // sur téléphone, toute la place pour la vue
+      SIM.pos = 0; volCamera(99); simRender(false);                 // on se place au départ, et on attend que le paysage soit là
+      var prof = SIM.prof, gl = SM3D.gl, fait = false;
+      var go = function () {
+        if (fait) return; fait = true;
+        if (!SIM.open || SIM.playing || SIM.prof !== prof || !SM3D.actif()) return;
+        simPlay(); toast('Survol en cours : touchez la carte pour mettre en pause.', { kind: 'info' });
+      };
+      gl.once('idle', go); setTimeout(go, 7000);
+    };
+    if (SM3D.actif()) { partir(); return; }
+    var essais = 0; SM3D.open();
+    (function attendre() { if (SM3D.actif()) setTimeout(partir, 950); else if (essais++ < 150) setTimeout(attendre, 200); })();
+  }
+  map.getContainer().addEventListener('pointerdown', function (e) {
+    if (!SIM.playing || !SIM.vol || (e.target.closest && e.target.closest('button,a,input,.toast'))) return;
+    simPlay(); toast('Survol en pause : regardez autour de vous.', { kind: 'info', action: { label: 'Reprendre', fn: function () { if (SIM.open && !SIM.playing) simPlay(); } } });
+  }, true);
+  map.getContainer().addEventListener('wheel', function () { if (SIM.playing && SIM.vol) simPlay(); }, { capture: true, passive: true });
   function simClose(keepRail) {
     SIM.open = false; SIM.playing = false; cancelAnimationFrame(SIM.raf);
     if (SIM.marker) { gCursor.removeLayer(SIM.marker); SIM.marker = null; } if (SIM.trail) { gCursor.removeLayer(SIM.trail); SIM.trail = null; }
@@ -3639,6 +3685,7 @@
     ],
     create: [
       { t: 'Simulation du parcours…', i: 'play', a: simOpen, dis: function () { return !currentProfile; } },
+      { t: 'Survol de l’itinéraire en 3D', i: 'mountain', a: survol, dis: function () { return !currentProfile; } },
       { t: 'Hors connexion et application…', i: 'download', a: function () { togglePop('off-pop', true); } }
     ],
     view: [
@@ -4372,7 +4419,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.12.1', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.13.0', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,

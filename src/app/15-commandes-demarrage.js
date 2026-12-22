@@ -56,6 +56,7 @@
     ],
     create: [
       { t: 'Simulation du parcours…', i: 'play', a: simOpen, dis: function () { return !currentProfile; } },
+      { t: 'Survol de l’itinéraire en 3D', i: 'mountain', a: survol, dis: function () { return !currentProfile; } },
       { t: 'Hors connexion et application…', i: 'download', a: function () { togglePop('off-pop', true); } }
     ],
     view: [

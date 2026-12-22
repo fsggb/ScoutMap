@@ -20,7 +20,8 @@
     if (!SIM.marker) SIM.marker = L.marker(ll0, { interactive: false, zIndexOffset: 3000, icon: L.divIcon({ className: 'sim-wrap', html: '<div class="sim-dot"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(gCursor);
     SIM.marker.setLatLng(ll0);
     var trail = p.slice(0, r.i + 1).map(function (q) { return [q.lat, q.lon]; }).concat([[r.lat, r.lon]]);
-    if (!SIM.trail) SIM.trail = L.polyline(trail, { color: '#c6a24e', weight: 6, opacity: 0.95, interactive: false, lineCap: 'round' }).addTo(gCursor); else SIM.trail.setLatLngs(trail);
+    if (SIM.vol && SIM.playing && SIM.trail && performance.now() - (SIM.tTrail || 0) < 400) trail = null; else SIM.tTrail = performance.now();   // en survol, le tracé parcouru est redessiné moins souvent
+    if (!trail) { /* plus tard */ } else if (!SIM.trail) SIM.trail = L.polyline(trail, { color: '#c6a24e', weight: 6, opacity: 0.95, interactive: false, lineCap: 'round' }).addTo(gCursor); else SIM.trail.setLatLngs(trail);
     var svg = $('#profile'), g = svg._geom;
     if (g && S.dockOpen) {
       var c = svg.querySelector('.cur');
@@ -29,19 +30,21 @@
     $('#sim-slider').value = Math.round(SIM.pos / SIM.tot * 1000);
     $('#ss-d').textContent = G.fmtDist(r.d); $('#ss-z').textContent = Math.round(r.z) + ' m';
     $('#ss-s').textContent = (r.slope >= 0 ? '+' : '') + r.slope.toFixed(0) + ' %'; $('#ss-t').textContent = G.fmtDur(SIM.pos);
-    if (follow && SIM.follow && !SIM.rec) map.panTo(ll0, { animate: false });
+    if (follow && SIM.follow && !SIM.rec && !SIM.vol) map.panTo(ll0, { animate: false });
   }
   function simFrame(ts) {
     if (!SIM.playing) return;
     var dt = Math.min(0.1, (ts - SIM.last) / 1000); SIM.last = ts;
-    SIM.pos = Math.min(SIM.tot, SIM.pos + dt * SIM.tot / SIM.dur); simRender(true);
-    if (SIM.pos >= SIM.tot) { SIM.playing = false; simBtn(); return; }
+    if (SIM.vol && !(window.SM3D && SM3D.actif())) SIM.vol = false;
+    SIM.pos = Math.min(SIM.tot, SIM.pos + dt * SIM.tot / (SIM.vol ? volDuree() : SIM.dur)); if (SIM.vol) volCamera(dt); simRender(true);
+    if (SIM.pos >= SIM.tot) { SIM.playing = false; simBtn(); if (SIM.vol) toast('Survol terminé.', { kind: 'info', action: { label: 'Revoir', fn: survol } }); return; }
     SIM.raf = requestAnimationFrame(simFrame);
   }
   function simBtn() { $('#sim-play').innerHTML = ic(SIM.playing ? 'pause' : 'play'); $('#sim-play').title = SIM.playing ? 'Pause' : 'Lecture'; }
   function simPlay() {
     if (SIM.playing) { SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); return; }
     if (SIM.pos >= SIM.tot) SIM.pos = 0;
+    SIM.vol = !!(window.SM3D && SM3D.actif());   // en relief, la caméra survole le parcours
     SIM.playing = true; SIM.last = performance.now(); simBtn(); SIM.raf = requestAnimationFrame(simFrame);
   }
   function simOpen() {
@@ -52,6 +55,44 @@
     var b = L.latLngBounds(currentProfile.pts.map(function (q) { return [q.lat, q.lon]; })); if (!map.getBounds().contains(b)) fit(b, { padding: [90, 90], maxZoom: 16 });
     simRender(false);
   }
+  // ---------- Survol en 3D : la simulation, vue du ciel, caméra tournée vers la suite du parcours ----------
+  function volDuree() { var p = SIM.prof.pts; return Math.max(15, Math.min(120, p[p.length - 1].d / 130)); }   // environ 130 m par seconde
+  function volPoint(d) {   // lieu à d mètres du départ
+    var p = SIM.prof.pts, a = 0, b = p.length - 1; d = Math.max(0, Math.min(p[b].d, d));
+    while (b - a > 1) { var m = (a + b) >> 1; if (p[m].d <= d) a = m; else b = m; }
+    var f = p[b].d > p[a].d ? (d - p[a].d) / (p[b].d - p[a].d) : 0; return [p[a].lat + (p[b].lat - p[a].lat) * f, p[a].lon + (p[b].lon - p[a].lon) * f];
+  }
+  function volCamera(dt) {
+    var d = simAt(SIM.pos).d, lat = 0, lon = 0, k;
+    for (k = -3; k <= 3; k++) { var q = volPoint(d + k * 60); lat += q[0] / 7; lon += q[1] / 7; }   // les petits lacets ne font pas tourner la tête
+    var a = volPoint(d - 150), b = volPoint(d + 500), cap = Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI;
+    if (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) < 1e-6) cap = SM3D.gl.getBearing();
+    SM3D.vol([lat, lon], cap, 14.7, 62, dt);
+  }
+  function survol() {
+    if (!currentProfile) { toast('Tracez d’abord un itinéraire (ou des azimuts) pour le survoler.'); return; }
+    if (!window.SM3D) return;
+    var partir = function () {
+      showHome(false); if (!SIM.open) simOpen(); if (!SIM.open || SIM.playing) return;
+      if (window.innerWidth <= 760 && S.panelOpen) togglePanel();   // sur téléphone, toute la place pour la vue
+      SIM.pos = 0; volCamera(99); simRender(false);                 // on se place au départ, et on attend que le paysage soit là
+      var prof = SIM.prof, gl = SM3D.gl, fait = false;
+      var go = function () {
+        if (fait) return; fait = true;
+        if (!SIM.open || SIM.playing || SIM.prof !== prof || !SM3D.actif()) return;
+        simPlay(); toast('Survol en cours : touchez la carte pour mettre en pause.', { kind: 'info' });
+      };
+      gl.once('idle', go); setTimeout(go, 7000);
+    };
+    if (SM3D.actif()) { partir(); return; }
+    var essais = 0; SM3D.open();
+    (function attendre() { if (SM3D.actif()) setTimeout(partir, 950); else if (essais++ < 150) setTimeout(attendre, 200); })();
+  }
+  map.getContainer().addEventListener('pointerdown', function (e) {
+    if (!SIM.playing || !SIM.vol || (e.target.closest && e.target.closest('button,a,input,.toast'))) return;
+    simPlay(); toast('Survol en pause : regardez autour de vous.', { kind: 'info', action: { label: 'Reprendre', fn: function () { if (SIM.open && !SIM.playing) simPlay(); } } });
+  }, true);
+  map.getContainer().addEventListener('wheel', function () { if (SIM.playing && SIM.vol) simPlay(); }, { capture: true, passive: true });
   function simClose(keepRail) {
     SIM.open = false; SIM.playing = false; cancelAnimationFrame(SIM.raf);
     if (SIM.marker) { gCursor.removeLayer(SIM.marker); SIM.marker = null; } if (SIM.trail) { gCursor.removeLayer(SIM.trail); SIM.trail = null; }
