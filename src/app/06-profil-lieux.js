@@ -67,9 +67,9 @@
     layersList().forEach(function (l) {
       if (!l.vis || l.empty) return;
       var line = l.type === 'route' ? (l.res && l.res.line) : l.type === 'az' ? l.data.pts : (l.data.mode === 'dist' ? l.data.pts : null);
-      if (line && line.length > 1) out.push({ id: l.key, label: l.name, line: line });
+      if (line && line.length > 1) out.push({ id: l.key, label: l.name, line: line, color: l.type === 'route' && l.key === 'route' ? routeColor() : l.color });
     });
-    if (S.mode === 'route') S.tracks.forEach(function (t) { if (t.show !== false) out.push({ id: 't' + t.id, label: t.name, line: t.coords, ele: t.ele }); });
+    if (S.mode === 'route') S.tracks.forEach(function (t) { if (t.show !== false) out.push({ id: 't' + t.id, label: t.name, line: t.coords, ele: t.ele, color: t.color }); });
     return out;
   }
   var profToken = 0, profHas = false;

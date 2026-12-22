@@ -417,6 +417,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <div><span>Pente</span><b id="ss-s">–</b></div><div><span>Temps de marche</span><b id="ss-t">–</b></div>
       </div>
       <label class="field"><span>Durée de la simulation : <b id="sim-dur-v">6 s</b></span><input type="range" id="sim-dur" min="3" max="10" step="1" value="6" aria-label="Durée de la simulation en secondes"></label>
+      <label class="field" id="sim-haut-f" hidden><span>Hauteur de la caméra : <b id="sim-haut-v">400 m</b></span><input type="range" id="sim-haut" min="0" max="100" step="1" value="45" aria-label="Hauteur de la caméra au-dessus du parcours"></label>
       <label class="check"><input type="checkbox" id="sim-follow" checked> La carte suit le curseur</label>
       <button type="button" class="btn-primary block" id="sim-video"><svg class="ic"><use href="#i-download"/></svg>Exporter en vidéo…</button>
       <p class="note">La vidéo recadre d’abord la carte sur tout le parcours, puis enregistre la simulation. Vous choisissez ensuite de l’enregistrer ou non.</p>

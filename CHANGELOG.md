@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.14.0 — 22 décembre 2026
+
+- **Survol : le parcours se dessine au passage.** Une seule ligne, qui avance avec le curseur ; le tracé complet est caché pendant le survol et revient en quittant.
+- **Survol : hauteur de la caméra réglable**, de 60 à 4 000 m, sans arrêter le vol : molette, deux doigts, boutons + et −, flèches, ou réglette du panneau. Le réglage est retenu.
+- **Le passage en 3D se voit** : la caméra se penche et tourne autour du lieu, puis revient face au nord. Le survol commence par une descente vers le départ.
+- La simulation (carte à plat et vidéo) suit exactement le tracé : elle ne coupe plus les virages.
+
 ## 2.13.0 — 22 décembre 2026
 
 - **Survol de l'itinéraire en 3D** (menu Outils, ou clic droit sur le tracé) : la caméra suit le parcours, vue du ciel. Toucher la carte met en pause.

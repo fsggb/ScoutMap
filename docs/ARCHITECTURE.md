@@ -64,7 +64,7 @@ Géoplateforme IGN (`data.geopf.fr` : tuiles WMTS, itinéraire, altimétrie, gé
 - **Gestes** (`gestes.js`, calculs purs et testés) : une seule intention à la fois (zoomer, tourner ou incliner), les petits mouvements parasites sont ignorés. Tous les seuils sont réunis dans `REGLAGES`.
 - **Jamais sous le terrain** : `auDessus()` redresse la vue avant chaque image. Au plus près, on est debout sur le sol.
 - `calibrer()` s'appuie sur des noms internes de MapLibre (`_touchZoom`, `_mouseRotate`…) : à revérifier si la bibliothèque est mise à jour.
-- **Survol** (`survol()`, partie 14) : c'est la simulation du parcours, avec une caméra qui la suit (`SM3D.vol`) quand la carte est en relief.
+- **Survol** (`survol()`, partie 14) : c'est la simulation du parcours, avec une caméra qui la suit (`SM3D.vol`) quand la carte est en relief, à la hauteur `VOL.haut`. Le tracé est une ligne à dégradé (`SM3D.trace` / `tracer`) coupée net au curseur ; les autres tracés sont cachés pendant ce temps.
 - **« Ce qu'on voit d'ici » et « Soleil en direct »** (`js/lumiere.js`) : calculs purs et testés (soleil, ombres, zone visible), affichés comme une image transparente, à plat (Leaflet) ou sur le terrain (`SM3D.voile`).
 - Le serveur d'altitudes répond parfois en 10 à 20 s, au hasard : `lancer()` refait la demande en parallèle au bout de 3 s.
 - En ligne uniquement.

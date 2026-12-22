@@ -402,7 +402,7 @@ kbd{display:inline-block;padding:1px 7px;border:1px solid var(--line-2);border-b
 .sim-btn.main{width:60px;height:60px;background:var(--navy);color:#fff}
 .sim-btn.main .ic{width:26px;height:26px}
 .sim-btn:hover{filter:brightness(1.15)}
-#sim-slider,#sim-dur{width:100%;accent-color:var(--navy);margin:2px 0}
+#sim-slider,#sim-dur,#sim-haut{width:100%;accent-color:var(--navy);margin:2px 0}
 .sim-wrap{background:none;border:0}
 .sim-dot{width:24px;height:24px;border-radius:50%;background:var(--gold);border:4px solid #fff;box-shadow:0 0 0 2px var(--navy),0 2px 8px rgba(0,0,0,.5);animation:simpulse 1.2s ease-out infinite}
 @keyframes simpulse{0%{box-shadow:0 0 0 2px var(--navy),0 0 0 0 rgba(198,162,78,.7)}100%{box-shadow:0 0 0 2px var(--navy),0 0 0 16px rgba(198,162,78,0)}}
@@ -786,6 +786,8 @@ body.doc-open .home{display:none!important}
 .maplibregl-control-container{display:none}
 /* en relief, les lignes sont dessinées sur le terrain ; celles de la carte à plat restent là, invisibles, pour recevoir les clics */
 body.relief #map .leaflet-overlay-pane svg{opacity:0}
+/* survol : pas d'étiquettes sur la partie du parcours pas encore dessinée */
+body.survol #map .az-label,body.survol #map .direct-lbl{display:none}
 body.relief-bouge #map canvas:not(.maplibregl-canvas){opacity:0!important}
 /* bouton Panneau : icône seule, en haut du rail (comme le volet latéral de Claude) */
 .rail-toggle{align-self:flex-start;width:38px;height:38px;padding:0;justify-content:center;margin:0 0 2px 3px}

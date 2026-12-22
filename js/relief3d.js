@@ -107,9 +107,10 @@
     return out;
   }
   function figures() {
-    var out = [];
+    var out = [], caches = {};
+    if (parcours) parcours.caches.forEach(function cacher(g) { caches[L.stamp(g)] = 1; if (g.eachLayer) g.eachLayer(cacher); });
     map.eachLayer(function (l) {
-      if (!(l instanceof L.Path)) return;
+      if (!(l instanceof L.Path) || caches[L.stamp(l)]) return;
       var o = l.options, w = o.stroke === false ? 0 : (o.weight || 0), g, surf = false;
       if (l instanceof L.Circle) { g = { type: 'Polygon', coordinates: [cercle(l)] }; surf = true; }
       else if (l instanceof L.CircleMarker) { var c = l.getLatLng(); g = { type: 'Point', coordinates: [c.lng, c.lat] }; }
@@ -144,6 +145,27 @@
     var f = figures();
     f.forEach(function (x) { var p = x.properties, k = p.t + '|' + p.b; if (p.t && !tirets[k]) { tirets[k] = 1; coucheLigne('t-' + k, p.t, p.b); } });
     gl.getSource('traces').setData({ type: 'FeatureCollection', features: f });
+  }
+  // Survol : un seul tracé, dessiné au fur et à mesure du passage. Les autres (groupes) sont cachés pendant ce temps.
+  var parcours = null;
+  function trace(pts, couleur, groupes) {
+    if (gl && gl.getSource('parcours')) { gl.removeLayer('p-ligne'); gl.removeLayer('p-bord'); gl.removeSource('parcours'); }
+    parcours = null; if (!gl) return;
+    if (pts) {
+      var cum = [0], m = pts.map(function (q) { return ML.MercatorCoordinate.fromLngLat([q[1], q[0]]); });
+      for (var i = 1; i < m.length; i++) cum.push(cum[i - 1] + Math.hypot(m[i].x - m[i - 1].x, m[i].y - m[i - 1].y));
+      parcours = { caches: groupes, cum: cum, couleur: couleur, f: -1 };
+      gl.addSource('parcours', { type: 'geojson', lineMetrics: true, maxzoom: 18, tolerance: 0.1, data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(function (q) { return [q[1], q[0]]; }) } } });
+      [['p-bord', 10], ['p-ligne', 6]].forEach(function (x) { gl.addLayer({ id: x[0], type: 'line', source: 'parcours', layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-width': x[1], 'line-gradient': degrade('#fff', 0) } }, 't-point'); });
+    }
+    salir();
+  }
+  function degrade(c, f) { var rien = 'rgba(0,0,0,0)'; return ['step', ['line-progress'], f > 0 ? c : rien, f > 0 && f < 1 ? f : 0.5, f >= 1 ? c : rien]; }
+  function tracer(i, f) {   // dessiné jusqu'au tronçon i, à la fraction f
+    if (!parcours || !gl) return;
+    var c = parcours.cum, t = c[c.length - 1] || 1, v = Math.min(1, (c[i] + ((c[i + 1] || c[i]) - c[i]) * f) / t); if (v > 0.99999) v = 1;
+    if (v === parcours.f) return; parcours.f = v;
+    gl.setPaintProperty('p-bord', 'line-gradient', degrade('#ffffff', v)); gl.setPaintProperty('p-ligne', 'line-gradient', degrade(parcours.couleur, v));
   }
   function salir() { if (sale || !gl) return; sale = true; setTimeout(majTraces, 40); }
   ['redraw', 'setStyle'].forEach(function (n) {
@@ -285,7 +307,7 @@
   }
 
   // ---------- Même vue des deux côtés ----------
-  var interne = false, propre = {}, parent0 = null, glisse = { x: 0, y: 0, moved: false };
+  var direct = false, interne = false, propre = {}, parent0 = null, glisse = { x: 0, y: 0, moved: false };
   var tDeGL = 0;
   function deGLbientot() { clearTimeout(tDeGL); tDeGL = setTimeout(function () { if (actif() && !boucle && !gl.isMoving()) deGL(); }, 60); }   // une fois le mouvement vraiment fini
   function deGL() {   // le relief a bougé → la carte 2D suit
@@ -343,7 +365,22 @@
     gl.on('movestart', function () { document.body.classList.add('relief-bouge'); });
     document.body.classList.add('relief');
     SM.applyLayers(); deGL();
-    gl.easeTo({ pitch: PENTE, duration: 900 });
+    if (!direct) decollage();
+  }
+  // Passage en 3D : la caméra se penche et tourne autour du lieu, puis revient face au nord. Le relief saute aux yeux,
+  // même en plaine. Le moindre geste reprend la main.
+  function decollage() {
+    var cont = map.getContainer(), t0 = 0, fin = false, D = 2600, z0 = gl.getZoom(), ev = ['pointerdown', 'wheel', 'keydown'];
+    function stop() { fin = true; ev.forEach(function (n) { window.removeEventListener(n, stop, true); }); map.off('movestart', bougee); }
+    function bougee() { if (!interne) stop(); }
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) { gl.easeTo({ pitch: PENTE, duration: 900 }); return; }
+    ev.forEach(function (n) { window.addEventListener(n, stop, true); }); map.on('movestart', bougee);
+    requestAnimationFrame(function pas(t) {
+      if (fin || !actif() || !cont.isConnected) { stop(); return; }
+      t0 = t0 || t; var x = Math.min(1, (t - t0) / D), s = function (u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+      gl.jumpTo({ pitch: PENTE * s(x / 0.55), bearing: 38 * Math.sin(Math.PI * s(x)), zoom: z0 + 0.35 * s(x / 0.7) });
+      if (x < 1) requestAnimationFrame(pas); else stop();
+    });
   }
   function tailler() { if (gl) gl.resize(); }
   function debrancher() {
@@ -358,7 +395,7 @@
     cont.removeEventListener('wheel', roulette, true); document.removeEventListener('keydown', touche); document.removeEventListener('keyup', touche); window.removeEventListener('blur', lacher); lacher();
     ['mousedown', 'touchstart'].forEach(function (t) { map.getPane('markerPane').removeEventListener(t, pasLesPoints); });
     parent0.appendChild(pane); document.body.classList.remove('relief', 'relief-bouge');
-    etat = 'non'; cam = null;
+    etat = 'non'; cam = null; parcours = null;
     map.setView([c.lat, c.lng], Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z)), { reset: true });
     SM.applyLayers(); map.fire('smrelief', { on: false });
     // le relief reste visible dessous, le temps que la carte 2D charge ses tuiles : pas d'écran vide
@@ -377,10 +414,12 @@
     if (gl) { try { gl.remove(); } catch (e) { /* déjà arrêté */ } gl = null; } if (boite) { boite.remove(); boite = null; }
     etat = 'non'; auto = false; peindre(); SM.toast(m, { kind: 'warn' });
   }
-  function open() {
+  function open(sansDecollage) {
     if (etat !== 'non') return;
+    direct = sansDecollage === true;
     if (!navigator.onLine) { SM.toast('Le relief a besoin d’internet : la carte reste à plat.', { kind: 'warn' }); return; }
     etat = 'charge'; peindre();
+    setTimeout(function () { if (etat === 'charge') SM.toast('Mise en relief…', { kind: 'info' }); }, 500);
     charger().then(function () {
       if (etat !== 'charge') return;
       var c = map.getCenter();
@@ -406,8 +445,8 @@
     if (etat === 'charge') { etat = 'non'; if (gl) { gl.remove(); gl = null; } if (boite) { boite.remove(); boite = null; } peindre(); return; }
     if (etat !== 'oui') return;
     if (suite === true) { gl.stop(); debrancher(); peindre(); return; }   // tout de suite (export vidéo)
-    gl.easeTo({ pitch: 0, bearing: 0, duration: 450 });
-    etat = 'ferme'; setTimeout(function () { if (etat === 'ferme') { etat = 'oui'; debrancher(); peindre(); } }, 480);
+    gl.easeTo({ pitch: 0, bearing: 0, duration: 900 });
+    etat = 'ferme'; setTimeout(function () { if (etat === 'ferme') { etat = 'oui'; debrancher(); peindre(); } }, 930);
   }
   // ---------- Image transparente posée sur le terrain (js/lumiere.js) ----------
   function voile(id, im) {
@@ -425,10 +464,19 @@
     gl.setSky(Object.assign({}, style().sky, { 'sky-color': c[0], 'horizon-color': c[1], 'fog-color': c[2] }));
   }
   // ---------- Survol d'un parcours : la caméra glisse vers la vue demandée, sans à-coups ----------
-  function vol(ll, cap, zoom, pente, dt) {
+  // haut : mètres au-dessus du sol. De près on regarde devant soi, de haut on plonge davantage.
+  var volSol = null, volT = 0;
+  function vol(ll, cap, haut, dt) {
     if (!actif()) return;
-    var c = gl.getCenter(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1), dc = ((cap - gl.getBearing() + 540) % 360) - 180;
-    gl.jumpTo({ center: [c.lng + (ll[1] - c.lng) * k, c.lat + (ll[0] - c.lat) * k], bearing: gl.getBearing() + dc * kc, zoom: gl.getZoom() + (zoom - gl.getZoom()) * kc, pitch: gl.getPitch() + (pente - gl.getPitch()) * kc });
+    var c = gl.getCenter(), r = Math.PI / 180, t = performance.now(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1);
+    var but = { lng: c.lng + (ll[1] - c.lng) * k, lat: c.lat + (ll[0] - c.lat) * k }, pente = Math.max(48, Math.min(72, 72 - 14 * Math.log(haut / 60) / Math.LN10));
+    var p = gl.getPitch() + (pente - gl.getPitch()) * kc, sol = altitude([but.lng, but.lat]) || 0;
+    if (volSol == null || t - volT > 1000) volSol = sol; volT = t;
+    volSol += (sol - volSol) * (1 - Math.exp(-dt * 0.8));   // la caméra ne tressaute pas à chaque arbre ou talus
+    var h = Math.max(haut * 0.5, haut + volSol - sol), dist = h / Math.cos(p * r);
+    var z = Math.min(20, Math.log(gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(but.lat * r) / (512 * dist)) / Math.LN2), kz = 1 - Math.exp(-dt * 2);
+    var dc = cap == null ? 0 : ((cap - gl.getBearing() + 540) % 360) - 180;
+    gl.jumpTo({ center: [but.lng, but.lat], bearing: gl.getBearing() + dc * kc, zoom: gl.getZoom() + (z - gl.getZoom()) * kz, pitch: p });
   }
 
   function toggle() { auto = false; if (etat === 'non') open(); else close(); }
@@ -444,7 +492,7 @@
   }
 
   window.SM3D = {
-    voile: voile, ciel: ciel, vol: vol,
+    voile: voile, ciel: ciel, vol: vol, trace: trace, tracer: tracer,
     open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
     cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
     gl: null
