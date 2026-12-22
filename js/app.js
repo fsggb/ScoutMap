@@ -1021,7 +1021,7 @@
     if (r !== 'sim' && SIM.open) simClose(true);
     if (TYPES.indexOf(r) >= 0) setMode(r);
     else if (!S.mode) { showHome(true); return; }
-    S.rail = r; S.panelOpen = true; SUB = null;
+    S.rail = r; S.panelOpen = !MOB() || TYPES.indexOf(r) < 0; SUB = null;   // téléphone : on reste sur la carte, les détails s'ouvrent depuis la fiche
     $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== r; });
     $$('.rail-btn[data-rail]').forEach(function (b) { b.classList.toggle('on', b.dataset.rail === 'mode'); });
     $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; });
