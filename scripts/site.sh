@@ -15,6 +15,7 @@ version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 printf '{"version":"%s","build":"%s","date":%s}\n' "$version" "$sha" "$date" > "$out/version.json"
 if [ "${2:-}" = "--appli" ]; then
   mkdir -p "$out/appli"
-  (cd "$out" && zip -q -r -X appli/site.zip . -x 'assets/tuto-*.mp4' 'appli/*')
+  cp android/ScoutMap.apk "$out/ScoutMap.apk"   # l'application signée, à télécharger
+  (cd "$out" && zip -q -r -X appli/site.zip . -x 'assets/tuto-*.mp4' 'appli/*' ScoutMap.apk)
   printf '{"version":"%s","build":"%s","date":%s,"noyau":%s,"sha256":"%s"}\n' "$version" "$sha" "$date" "$(tr -d '[:space:]' < android/noyau.txt)" "$(sha256sum "$out/appli/site.zip" | cut -d' ' -f1)" > "$out/appli/site.json"
 fi

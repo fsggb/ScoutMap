@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.17.1 — 22 décembre 2026
+
+- `ScoutMap.apk` se télécharge depuis le site et accompagne chaque version publiée.
+
 ## 2.17.0 — 22 décembre 2026
 
 - L'application s'appelle maintenant **IGR ScoutMap**, comme sur son logo.

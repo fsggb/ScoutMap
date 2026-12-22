@@ -49,7 +49,7 @@ jobs:
         if: steps.v.outputs.exists == 'false'
         with: { distribution: temurin, java-version: 17 }
       # Application Android : construite et signée si la clé est dans les secrets du dépôt (CLE_APPLI : fichier en base64, CLE_APPLI_MDP : mot de passe).
-      # Sinon, on reprend le dernier ScoutMap.apk publié : il se met à jour tout seul avec le contenu du site.
+      # Sinon, on joint android/ScoutMap.apk, signé à la main : il se met à jour tout seul avec le contenu du site.
       - name: Application Android
         if: steps.v.outputs.exists == 'false'
         env:
@@ -63,7 +63,7 @@ jobs:
             export CLE_FICHIER="$RUNNER_TEMP/cle.p12"; printf '%s' "$CLE_APPLI" | base64 -d > "$CLE_FICHIER"
             scripts/apk.sh apk/ScoutMap.apk; rm -f "$CLE_FICHIER"
           else
-            gh release list --limit 20 --json tagName --jq '.[].tagName' | while read -r t; do gh release download "$t" -p ScoutMap.apk -D apk 2>/dev/null && { echo "ScoutMap.apk repris de $t"; break; }; done || true
+            cp android/ScoutMap.apk apk/ScoutMap.apk
           fi
       - name: Créer l'étiquette et la version GitHub
         if: steps.v.outputs.exists == 'false'

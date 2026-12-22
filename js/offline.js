@@ -15,7 +15,7 @@
   }
 
   // ---------- Installation (bouton « Installer l'application ») ----------
-  var deferred = null, ANDROID = !!window.SCOUTMAP_ANDROID, APK = 'https://github.com/fsggb/ScoutMap/releases/latest/download/ScoutMap.apk', standalone = ANDROID || window.matchMedia && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
+  var deferred = null, ANDROID = !!window.SCOUTMAP_ANDROID, APK = 'https://fsggb.github.io/ScoutMap/ScoutMap.apk', standalone = ANDROID || window.matchMedia && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; render(); if (SM.offRefresh) SM.offRefresh(); });
   window.addEventListener('appinstalled', function () { deferred = null; standalone = true; toast('IGR ScoutMap est installée : retrouvez-la parmi vos applications.'); render(); });

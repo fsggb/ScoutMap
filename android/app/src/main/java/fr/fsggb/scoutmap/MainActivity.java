@@ -35,7 +35,7 @@ import org.json.JSONObject;
 /** ScoutMap pour Android : une vue web plein écran, servie par les fichiers gardés dans l'appareil (Site), et un pont (assets/pont.js). */
 public class MainActivity extends Activity {
     private static final String ORIGINE = "https://fsggb.github.io", HOTE = "fsggb.github.io", DOSSIER = "/ScoutMap/";
-    private static final String APK = "https://github.com/fsggb/ScoutMap/releases/latest/download/ScoutMap.apk", CANAL = "scoutmap";
+    private static final String APK = "https://fsggb.github.io/ScoutMap/ScoutMap.apk", CANAL = "scoutmap";
     private static final int CHOIX_FICHIER = 1;
 
     WebView web;
@@ -131,6 +131,12 @@ public class MainActivity extends Activity {
         if ("blob".equals(u.getScheme()) || "about".equals(u.getScheme()) || "javascript".equals(u.getScheme())) return false;
         lancer(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); return true;
     }
+    /** Ouvre une adresse de ScoutMap dans le navigateur (et pas dans cette application, qui accepte aussi ces liens). */
+    private void navigateur(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
+        catch (ActivityNotFoundException e) { i.setSelector(new Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)); lancer(i); }
+    }
     private void lancer(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(this, "Aucune application pour ouvrir ce lien.", Toast.LENGTH_SHORT).show(); } }
 
     private String adresse(Intent i) {
@@ -183,11 +189,8 @@ public class MainActivity extends Activity {
                 case "fermerNotif": getSystemService(NotificationManager.class).cancel(m.getString("tag"), 1); repondre(r, n, true); break;
                 case "relancer": site.choisir(); web.loadUrl(Site.BASE + "?source=app"); break;
                 case "ancienne": {   // la version web, dans Chrome (l'ancienne appli installée y range aussi ses cartes)
-                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Site.BASE + "?transfert=1")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
-                    catch (ActivityNotFoundException e) { i.setSelector(new Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)); startActivity(i); }
-                    repondre(r, n, true); break; }
-                case "telechargerApk": lancer(new Intent(Intent.ACTION_VIEW, Uri.parse(APK))); repondre(r, n, true); break;
+                    navigateur(Site.BASE + "?transfert=1"); repondre(r, n, true); break; }
+                case "telechargerApk": navigateur(APK); repondre(r, n, true); break;
                 default: refuser(r, n, "demande inconnue");
             }
         } catch (Exception e) { refuser(r, id, String.valueOf(e.getMessage())); }

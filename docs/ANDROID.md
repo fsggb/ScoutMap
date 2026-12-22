@@ -1,7 +1,7 @@
 # Application Android
 
 `ScoutMap.apk` est IGR ScoutMap dans une vraie application Android, sans passer par le Play Store.
-Lien permanent : <https://github.com/fsggb/ScoutMap/releases/latest/download/ScoutMap.apk> (Android 8 ou plus).
+Lien permanent : <https://fsggb.github.io/ScoutMap/ScoutMap.apk> (Android 8 ou plus).
 
 ## Comment elle marche
 
@@ -14,7 +14,7 @@ Lien permanent : <https://github.com/fsggb/ScoutMap/releases/latest/download/Sco
 
 1. **Le contenu** (tout ce qui est hors du dossier `android/`) : chaque envoi sur `main` publie `appli/site.zip` à côté du site. L'application le télécharge seule, le vérifie, et l'utilise au lancement suivant. **Rien à réinstaller.**
 2. **La partie Android** (dossier `android/`) : augmenter le nombre de `android/noyau.txt` et publier une nouvelle version. L'application propose alors de télécharger le nouvel APK.
-3. **Chaque version GitHub** contient `ScoutMap.apk`. Il est reconstruit si la clé de signature est dans les secrets du dépôt, sinon c'est le dernier APK publié qui est repris.
+3. **Chaque version GitHub** contient `ScoutMap.apk`. Il est reconstruit si la clé de signature est dans les secrets du dépôt, sinon c'est `android/ScoutMap.apk` qui est joint. C'est aussi ce fichier que le site propose : le refaire avec `scripts/apk.sh android/ScoutMap.apk` quand la partie Android change.
 
 ## Clé de signature
 
@@ -24,7 +24,7 @@ Pour que GitHub construise l'APK : *Settings › Secrets and variables › Actio
 - `CLE_APPLI` : le fichier de clé en base64 ;
 - `CLE_APPLI_MDP` : son mot de passe.
 
-À la main : `CLE_FICHIER=… CLE_MOT_DE_PASSE=… scripts/apk.sh ScoutMap.apk`.
+À la main : `CLE_FICHIER=… CLE_MOT_DE_PASSE=… scripts/apk.sh android/ScoutMap.apk`.
 
 ## Reprendre les cartes de l'ancienne version
 
