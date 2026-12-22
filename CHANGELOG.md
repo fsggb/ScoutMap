@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.15.0 — 22 décembre 2026
+
+- **Survol : vitesse réglable en km/h** (de 3 à 1 000), avec la durée du vol affichée : réglette du panneau, ou flèches gauche et droite. Elle est constante, en montée comme en descente. Tant qu'on n'y touche pas, elle s'adapte à la hauteur.
+- **Survol : hauteur de 2 m à 2 000 m.** À 2 m, on suit le chemin comme à pied, le regard droit devant.
+
 ## 2.14.0 — 22 décembre 2026
 
 - **Survol : le parcours se dessine au passage.** Une seule ligne, qui avance avec le curseur ; le tracé complet est caché pendant le survol et revient en quittant.
