@@ -3,6 +3,16 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.19.0 — 22 décembre 2026
+
+- **Nouvelle interface sur téléphone.** La carte occupe tout l'écran dès l'ouverture. Une seule fiche en bas dit quoi faire (tracer, terminer, modifier, détails) et quatre onglets fixes : Carte, Mes tracés, Partage, Menu. « Carte » ramène toujours à la carte. Fonctionne aussi téléphone couché. L'interface sur ordinateur ne change pas.
+- Toucher la carte ne pose plus de point par erreur : il faut d'abord toucher « Tracer un itinéraire » ou « Modifier ».
+- **Aucune information ajoutée par défaut** : courbes de niveau, sentiers, eau potable… se choisissent à la main, y compris dans les travaux déjà enregistrés.
+- **Messages plus discrets** : un seul à la fois sur téléphone, il s'efface seul et ne bloque plus la carte. Les alertes du tracé sont signalées dans la fiche.
+- Démarrage plus rapide : l'affichage n'attend plus les polices et les scripts d'autres sites.
+- **Application Android** : elle se met à jour entièrement toute seule (Android 12 et plus), en arrière-plan. Avant Android 12, une confirmation reste obligatoire.
+- La reprise des cartes d'une autre version est retirée.
+
 ## 2.18.0 — 22 décembre 2026
 
 - **Les vidéos sont en MP4 (H.264)**, lisibles dans WhatsApp, sur iPhone et partout ailleurs, en 2D comme en 3D. Un navigateur qui ne sait pas faire de MP4 donne encore un WebM, et le dit.

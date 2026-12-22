@@ -330,7 +330,7 @@
     $('#steps').innerHTML = items.join(''); $('#steps-box').hidden = !items.length;
   }
   function renderRouteStats() {
-    var el = $('#route-stats'), r = RT.route;
+    var el = $('#route-stats'), r = RT.route; mobFiche();
     if (!r) { el.hidden = true; return; }
     var p = (currentProfile && currentProfile.src === 'route') ? currentProfile : (RT.elevCache[lineKey(r.line)] || null);
     var html = '<div class="' + (overMax() ? 'over' : '') + '"><span>Distance</span><b>' + G.fmtDist(r.dist) + '</b></div>';

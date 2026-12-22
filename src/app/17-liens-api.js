@@ -67,7 +67,11 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.18.0', baseThumb: thumbUrl, build: SITE_V,
+    occupe: function () {   // l'application Android attend que ce soit faux pour se mettre à jour
+      var a = document.activeElement;
+      return !!((SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
+    },
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.19.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,

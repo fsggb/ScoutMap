@@ -87,9 +87,9 @@
       var d = ((deg - CMP.rot + 540) % 360) - 180; CMP.rot = CMP.rot + d;   // chemin le plus court (pas de tour complet à 0°/360°)
       rotWrap.style.transform = CMP.rot ? 'rotate(' + CMP.rot + 'deg)' : '';
       map._smRot = CMP.rot;
-      var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + CMP.rot + 'deg)'; nb.classList.toggle('on', CMP.orient); }
+      var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + CMP.rot + 'deg)'; nb.classList.toggle('on', CMP.orient); nb.classList.toggle('droit', !CMP.orient && Math.abs((CMP.rot + 540) % 360 - 180) < 1); }
     }
-    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); } }
+    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); nb.classList.toggle('droit', !CMP.orient && Math.abs((rot + 540) % 360 - 180) < 1); } }
     map.on('smcap', function (e) { CMP.rot = -e.cap; aiguille(CMP.rot); });
     map.on('smrelief', function (e) {
       map._smRot = 0; CMP.rot = 0; if (rotWrap) rotWrap.style.transform = ''; aiguille(0);
@@ -119,7 +119,7 @@
     /* Bouton boussole, toujours visible avec les boutons de la carte (comme Google Maps ou Cartes IGN) :
        carte au nord → un appui oriente la carte dans la direction du téléphone (et démarre la position si besoin) ;
        carte orientée → un appui remet le nord en haut. L'aiguille montre toujours où est le nord. */
-    var nb0 = document.createElement('button'); nb0.type = 'button'; nb0.id = 'north-btn';
+    var nb0 = document.createElement('button'); nb0.type = 'button'; nb0.id = 'north-btn'; nb0.className = 'droit';
     nb0.innerHTML = '<span class="nb-needle"><i></i><b>N</b></span>';
     btn.parentNode.insertBefore(nb0, btn.nextSibling);
     function nbTitle() { nb0.title = CMP.orient ? 'Boussole : remettre le nord en haut' : 'Boussole : orienter la carte dans ma direction'; nb0.setAttribute('aria-label', nb0.title); }

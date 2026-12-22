@@ -8,11 +8,11 @@
   }
   function undoAction() {
     if (!H.undo.length) { toast('Rien à annuler.'); return; }
-    H.redo.push(hSnap()); hRestore(H.undo.pop()); hButtons(); toast('Annulé.');
+    H.redo.push(hSnap()); hRestore(H.undo.pop()); hButtons(); toast('Annulé.', { level: 'discret' });
   }
   function redoAction() {
     if (!H.redo.length) { toast('Rien à rétablir.'); return; }
-    H.undo.push(hSnap()); hRestore(H.redo.pop()); hButtons(); toast('Rétabli.');
+    H.undo.push(hSnap()); hRestore(H.redo.pop()); hButtons(); toast('Rétabli.', { level: 'discret' });
   }
   $('#btn-undo').addEventListener('click', undoAction);
   $('#btn-redo').addEventListener('click', redoAction);

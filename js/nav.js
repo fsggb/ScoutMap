@@ -22,9 +22,11 @@
     // 3. menus et fenêtres flottantes
     var pops = Array.prototype.filter.call(document.querySelectorAll('.pop, #dropdown, #ctxmenu'), visible);
     if (pops.length) { esc(); pops.forEach(function (p) { if (visible(p) && p.classList.contains('pop')) p.hidden = true; }); return true; }
-    // 4. panneau latéral ouvert sur téléphone
+    // 4. téléphone : volet, menu ou tracé en cours refermés, puis on quitte (l'accueil n'existe pas)
+    if (document.getElementById('gwz') && SM.isMobile && SM.isMobile() && SM.game) { SM.game.closeWizard(); return true; }
+    var tel = SM.mobRetour ? SM.mobRetour() : null; if (tel !== null) return tel;
     var app = $('#app');
-    if (app && !app.classList.contains('nopanel') && window.matchMedia && matchMedia('(max-width:860px)').matches) { var pc = $('#panel-close'); if (pc) { pc.click(); return true; } }
+    if (app && !app.classList.contains('nopanel') && SM.isMobile && SM.isMobile()) { var pc = $('#panel-close'); if (pc) { pc.click(); return true; } }
     // 5. un travail ouvert : retour à l'accueil
     var home = $('#home');
     if (home && (home.hidden || document.getElementById('gwz')) && !window.SM_VIEWER) { var hb = $('.rail-btn[data-rail="home"]'); if (hb) { hb.click(); return true; } }

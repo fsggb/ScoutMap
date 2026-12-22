@@ -10,7 +10,7 @@
   if ('serviceWorker' in navigator && (!window.SM_VIEWER || window.SM_LIVE_ROOM) && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     // Une nouvelle version de l'application s'est installée pendant que la page était ouverte : on propose de recharger (sinon l'ancienne reste affichée).
     var avait = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait && !window.SCOUTMAP_ANDROID) { avait = false; toast('Une nouvelle version de ScoutMap est prête.', { kind: 'info', sticky: true, action: { label: 'Actualiser', fn: function () { location.reload(); } } }); } });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait && !window.SCOUTMAP_ANDROID) { avait = false; toast('Une nouvelle version de ScoutMap est prête.', { kind: 'info', action: { label: 'Actualiser', fn: function () { location.reload(); } } }); } });
     navigator.serviceWorker.register('sw.js').then(function () { swOk = true; render(); }, function () { /* sans service worker : fonctionnement normal en ligne */ });
   }
 
@@ -29,7 +29,7 @@
     var n = $('.inst-aide', choix); if (n) n.hidden = !n.hidden;
   }
   choix.addEventListener('click', function (e) {
-    if (e.target === choix || e.target.closest('[data-fermer]') || e.target.closest('[data-transfert]')) choix.close();
+    if (e.target === choix || e.target.closest('[data-fermer]')) choix.close();
     else if (e.target.closest('[data-web]')) installerWeb();
     else if (e.target.closest('[data-apk]')) { choix.close(); telechargerApk(); }
   });
@@ -380,19 +380,15 @@
     'desktop-firefox': ['Firefox sur ordinateur ne sait pas installer d’application web : utilisez <b>Chrome</b> ou <b>Edge</b>, ou gardez simplement ScoutMap en favori (le hors connexion fonctionne aussi dans Firefox).'],
     'mac-safari': ['Menu <b>Fichier</b> de Safari › <b>Ajouter au Dock</b>.']
   };
-  function repriseHtml() {   // dans l'application Android : reprise des cartes de l'autre version
-    return '<p class="ok">✓ Application Android : elle se met à jour toute seule.</p><p>Vos cartes et vos travaux de l’autre version (navigateur) se récupèrent en deux temps : préparez le fichier dans l’autre version, puis choisissez-le ici, dans Téléchargements.</p>' +
-      '<div class="off-transfert"><button type="button" class="btn-ghost sm" data-transfert="ancienne">1. Ouvrir l’autre version</button><button type="button" class="btn-primary sm" data-transfert="choisir">2. Choisir le fichier</button></div>';
-  }
   function choixHtml() {
     var web = '<section class="inst-c"><b>Version multi-appareils</b><small>iPhone, iPad, Android, ordinateur</small><p>Le site, avec son icône et en plein écran. Rien à télécharger.</p>' +
       (standalone ? '<p class="ok">✓ Déjà installée sur cet appareil.</p>' : '<button type="button" class="btn-' + (surAndroid ? 'ghost' : 'primary') + ' sm" data-web>Installer cette version</button><ol class="off-steps inst-aide" hidden>' + (STEPS[platform()] || STEPS.desktop).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>') + '</section>';
     var apk = '<section class="inst-c"><b>Application Android</b><small>Téléphones et tablettes Android seulement</small><p>Démarre sans attendre le réseau ; enregistre, partage et imprime avec le téléphone. Se met à jour toute seule.</p>' +
-      '<div class="off-transfert"><button type="button" class="btn-' + (surAndroid ? 'primary' : 'ghost') + ' sm" data-apk>Télécharger ScoutMap.apk</button>' + (surAndroid ? '<button type="button" class="btn-ghost sm" data-transfert="preparer">Emporter mes cartes et travaux</button>' : '') + '</div></section>';
+      '<div class="off-transfert"><button type="button" class="btn-' + (surAndroid ? 'primary' : 'ghost') + ' sm" data-apk>Télécharger ScoutMap.apk</button>' + '</div></section>';
     return '<h2>Installer IGR ScoutMap</h2><p class="dlg-sub">Les deux versions ont les mêmes outils et les mêmes cartes.</p><div class="inst-l">' + (surAndroid ? apk + web : web + apk) + '</div><div class="dlg-actions"><button type="button" class="btn-ghost" data-fermer>Fermer</button></div>';
   }
   function installHtml() {
-    if (ANDROID) return repriseHtml();
+    if (ANDROID) return '<p class="ok">✓ Application Android : elle se met à jour toute seule.</p>';
     return (standalone ? '<p class="ok">✓ IGR ScoutMap est installée sur cet appareil : elle démarre même sans réseau.</p>' : '<p>Une icône parmi vos applications, le plein écran, et un démarrage même sans réseau. Deux versions au choix : multi-appareils, ou application Android.</p>') +
       (standalone && !surAndroid ? '' : '<button type="button" class="btn-primary sm" data-install>' + (standalone ? 'Passer à l’application Android…' : 'Installer l’application…') + '</button>');
   }
@@ -403,7 +399,7 @@
   }
   SM.offListHtml = function () { return '<div data-off-storage>' + storageHtml() + '</div>' + zoneListHtml(); };
   SM.offInstallHtml = installHtml;
-  SM.offAppReady = appReady;
+  SM.offAppReady = appReady; SM.offBusy = function () { return st.busy; };
   SM.offRemove = function (id, cb) { remove(id); setTimeout(function () { if (cb) cb(); }, 400); };
   SM.offShow = show;
   SM.offRefresh = refreshAll;

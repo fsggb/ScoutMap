@@ -14,7 +14,7 @@ import org.json.JSONObject;
 
 /**
  * Les fichiers de ScoutMap gardés dans l'appareil : ceux livrés avec l'application, puis ceux des mises à jour téléchargées.
- * Une mise à jour est rangée à côté, vérifiée, et ne sert qu'au lancement suivant (ou quand la personne touche « Mettre à jour »).
+ * Une mise à jour est rangée à côté, vérifiée, et ne sert qu'au lancement suivant (ou dès que l'application passe en arrière-plan).
  */
 final class Site {
     static final String BASE = "https://fsggb.github.io/ScoutMap/";
@@ -51,14 +51,23 @@ final class Site {
         catch (IOException e) { return null; }
     }
 
-    interface Suite { void nouvelle(String version); void reinstaller(); }
+    interface Suite { void nouvelle(); void application(File apk); }
 
     /** Regarde s'il existe une version plus récente et la prépare. À appeler hors du fil d'affichage. */
     void mettreAJour(Suite suite) {
         File zip = new File(ctx.getCacheDir(), "site.zip"), tmp = new File(racine(), "encours");
         try {
             JSONObject j; try (InputStream in = lire(BASE + "appli/site.json?t=" + System.currentTimeMillis())) { j = new JSONObject(texte(in)); }
-            if (j.optInt("noyau", 0) > BuildConfig.NOYAU) suite.reinstaller();
+            int noyau = j.optInt("noyau", 0);
+            if (noyau > BuildConfig.NOYAU) {   // la partie Android a changé : on prépare l'application complète
+                File apk = new File(ctx.getCacheDir(), "maj-" + noyau + ".apk"), part = new File(ctx.getCacheDir(), "maj.part");
+                if (!apk.isFile()) {
+                    try (InputStream in = lire(BASE + "ScoutMap.apk?v=" + noyau); OutputStream out = new FileOutputStream(part)) { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); }
+                    android.content.pm.PackageInfo i = ctx.getPackageManager().getPackageArchiveInfo(part.getPath(), 0);
+                    if (i == null || !ctx.getPackageName().equals(i.packageName) || i.versionCode < BuildConfig.VERSION_CODE || !part.renameTo(apk)) { part.delete(); throw new IOException("application incomplète"); }
+                }
+                suite.application(apk);
+            }
             String build = j.getString("build");
             if (!build.matches("[0-9a-f]{6,40}") || j.getLong("date") <= date || build.equals(prefs.getString("dossier", ""))) return;
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -72,7 +81,7 @@ final class Site {
             File d = new File(racine(), build); effacer(d);
             if (!tmp.renameTo(d)) throw new IOException("rangement impossible");
             prefs.edit().putString("dossier", build).commit();
-            suite.nouvelle(j.getString("version"));
+            suite.nouvelle();
         } catch (Exception e) { Log.i("ScoutMap", "pas de mise à jour : " + e); effacer(tmp); }
         finally { zip.delete(); }
     }

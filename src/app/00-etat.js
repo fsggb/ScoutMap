@@ -56,7 +56,7 @@
   var MODE_INFO = { route: { label: 'Itinéraire', icon: 'route' }, az: { label: 'Azimuts', icon: 'compass' }, meas: { label: 'Mesure', icon: 'ruler' }, game: { label: 'Grand jeu', icon: 'flag' } };
   var S = {
     name: '', pid: 0, mode: null, rail: 'route', panelOpen: true,
-    ver: 7, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: false, lidar: false },
+    ver: 8, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: false, lidar: false },
     detail: 'auto', speed: DEF.route.speed, profileSrc: 'route', dockOpen: true, dockH: 230,
     vis: { route: true, az: true, meas: true, game: true }, grid: { type: 'none' },
     route: freshRoute(null, 1), az: freshAz(null, 1), meas: freshMeas(null, 1), game: freshGame(null, 1), layers: [],
@@ -76,7 +76,11 @@
       if ((saved.ver || 0) < 4) { S.base = 'otm'; S.ov.hiking = true; }   // nouveaux réglages par défaut
       if ((saved.ver || 0) < 5) S.base = 'scan25';                        // le SCAN 25 devient le fond par défaut
       if ((saved.ver || 0) < 7) S.ov.hiking = false;                        // les sentiers balisés (GR) ne sont plus affichés par défaut
-      S.ver = 7; if ((saved.ver || 0) < 5) S.layers = [];
+      if ((saved.ver || 0) < 8) {   // aucune information ajoutée par défaut : courbes, sentiers, eau… se choisissent à la main
+        Object.keys(S.ov).forEach(function (k) { S.ov[k] = false; });
+        try { var pl = JSON.parse(localStorage.getItem('scoutmap.projects') || '[]'); pl.forEach(function (e) { if (e.data) e.data.ov = {}; }); localStorage.setItem('scoutmap.projects', JSON.stringify(pl)); } catch (e) { /* ignoré */ }
+      }
+      S.ver = 8; if ((saved.ver || 0) < 5) S.layers = [];
       if (!S.view || !S.view.c) S.view = { c: [46.6, 2.5], z: 5.6 };
       delete S.route.profile;
     }
@@ -95,7 +99,8 @@
   if (TYPES.indexOf(S.rail) >= 0 && S.mode && S.rail !== S.mode) S.rail = S.mode;
   if (!S.game.shapes) S.game.shapes = [];
   S.layers.forEach(function (l) { if (l.type === 'game' && !l.data.shapes) l.data.shapes = []; });
-  function isMobile() { return !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches); }
+  var MQ_TEL = '(max-width:860px),(max-height:520px) and (pointer:coarse)';   // téléphone, debout ou couché (mêmes règles dans css/style.css)
+  function isMobile() { return !!(window.matchMedia && window.matchMedia(MQ_TEL).matches); }
   if (isMobile() && !saved) { S.panelOpen = false; S.dockOpen = false; }
   ['route', 'az', 'meas', 'game'].forEach(function (k) { if (!S[k].id) S[k].id = nid(); });
   S.layers.forEach(function (l) { if (!l.data.id) l.data.id = nid(); });

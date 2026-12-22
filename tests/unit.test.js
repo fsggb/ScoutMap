@@ -232,19 +232,6 @@ test('vidéo : le fichier WebM a sa durée, ses paquets et des repères qui tomb
   assert.ok(Math.abs(b.readDoubleBE(b.indexOf(Buffer.from([0x44, 0x89, 0x88])) + 3) - 4333.33) < 0.01);
 });
 
-test('Transfert : un fichier relu rend les mêmes tuiles, un fichier coupé est refusé, le plus récent gagne', async () => {
-  const win = { Blob, setTimeout }; win.window = win;
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'transfert.js'), 'utf8'), vm.createContext(win));
-  const T = win.SMTransfert, b = (s) => new Blob([s], { type: 'image/jpeg' });
-  const f = T.ecrire({ projets: [{ id: 1, name: 'Été à Vézelay' }], zones: [] }, [{ u: 'https://a/1', b: b('abc') }, { u: 'https://a/2', b: b('défg') }]);
-  const r = await T.lire(f);
-  assert.equal(r.info.projets[0].name, 'Été à Vézelay');
-  assert.equal(await f.slice(r.debut + r.info.tuiles[0][2]).text(), 'défg');
-  await assert.rejects(T.lire(f.slice(0, f.size - 1)), /incomplet/);
-  await assert.rejects(T.lire(b('autre chose, assez long pour un en-tête')), /ne vient pas/);
-  assert.equal(JSON.stringify(T.fusion([{ id: 1, t: 5, n: 'ici' }], [{ id: 1, t: 3, n: 'vieux' }, { id: 2, t: 9 }], 't').map((x) => x.n || x.id)), '[2,"ici"]');
-});
-
 test('vidéo : le fichier MP4 a sa table avant les images, des places justes et garde l\'ordre d\'affichage', () => {
   const M = require('../js/mp4.js'), ims = [], ordre = [0, 3, 1, 2];   // images 1 et 2 comprimées après la 3
   for (let i = 0; i < 68; i++) ims.push({ data: new Uint8Array(100 + i).fill(i), t: (i - i % 4 + ordre[i % 4]) * 1000 / 30, cle: i % 60 === 0 });

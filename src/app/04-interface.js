@@ -7,7 +7,13 @@
   function scaleAt(z, lat) { return MPP0 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z) / PXM; }
   function zoomFor(sc, lat) { return Math.log(MPP0 * Math.cos(lat * Math.PI / 180) / (sc * PXM)) / Math.LN2; }
   function curScale() { var c = map.getCenter(); return scaleAt(map.getZoom(), c.lat); }
-  function fit(bounds, opts) { map.fitBounds(bounds, opts); }
+  function fit(bounds, opts) {
+    if (MOB()) {   // la recherche et la fiche recouvrent la carte : on cadre entre les deux
+      var p = Math.min(30, (opts && opts.padding && opts.padding[0]) || 30), bas = S.panelOpen ? $('#panel').offsetHeight : Math.min(230, ($('#mfiche') || {}).offsetHeight || 110);
+      opts = Object.assign({}, opts, window.innerHeight <= 520 ? { paddingTopLeft: [S.panelOpen ? 440 : 380, 24], paddingBottomRight: [80, 24] } : { paddingTopLeft: [p, p + 60], paddingBottomRight: [p + 34, p + bas] }); delete opts.padding;
+    }
+    map.fitBounds(bounds, opts);
+  }
   function setScale(sc, center) {
     var c = center ? L.latLng(center[0], center[1]) : map.getCenter();
     map.setView(c, Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoomFor(sc, c.lat))), { animate: true });
@@ -80,7 +86,9 @@
     if (same) { clearTimeout(same._t); if (!same._sticky) same._t = setTimeout(function () { ntfStow(same); }, 4200); return; }
     NHIST.unshift({ text: msg, kind: kind, t: Date.now(), level: level }); if (NHIST.length > 40) NHIST.length = 40;
     NUNREAD++; renderNotes();
-    var card = document.createElement('div'); card.className = 'ntf ntf-' + kind + ' ntf-' + level; card.setAttribute('role', level === 'important' ? 'alert' : 'status'); card._msg = msg; card._sticky = !!opt.sticky || level === 'important';
+    var tel = MOB();
+    if (tel && level === 'discret') return;   // sur téléphone, une simple information reste dans « Messages et alertes »
+    var card = document.createElement('div'); card.className = 'ntf ntf-' + kind + ' ntf-' + level; card.setAttribute('role', level === 'important' ? 'alert' : 'status'); card._msg = msg; card._sticky = !tel && (!!opt.sticky || level === 'important');
     card.innerHTML = '<span class="ntf-ic">' + ic(kind === 'ok' ? 'check' : kind === 'info' ? 'bell' : 'alert') + '</span><span class="ntf-t">' + (level === 'important' ? '<b class="ntf-lv">À vérifier</b>' : '') + '<span></span></span>' +
       (opt.action ? '<button type="button" class="ntf-a"></button>' : '') + '<button type="button" class="ntf-x" aria-label="Ranger dans les notifications">' + ic('x') + '</button>';
     card.querySelector('.ntf-t > span').textContent = msg;
@@ -107,10 +115,10 @@
     card.addEventListener('mouseleave', function () { if (!card._sticky) card._t = setTimeout(function () { ntfStow(card); }, 2000); });
     host.appendChild(card);
     requestAnimationFrame(function () { card.classList.add('in'); });
-    // trois cartes au plus à l'écran : la plus ancienne se range
+    // deux cartes au plus à l'écran, une seule sur téléphone : les plus anciennes se rangent
     var live = Array.prototype.filter.call(host.children, function (c) { return !c._gone; });
-    if (live.length > 3) ntfStow(live[0]);
-    if (!card._sticky) card._t = setTimeout(function () { ntfStow(card); }, level === 'discret' ? 2200 : Math.min(9000, 3200 + msg.length * 25));
+    if (live.length > (tel ? 1 : 2)) live.slice(0, live.length - (tel ? 1 : 2)).forEach(ntfStow);
+    if (!card._sticky) card._t = setTimeout(function () { ntfStow(card); }, level === 'discret' ? 2200 : opt.action ? 8000 : Math.min(tel ? 5000 : 9000, 3200 + msg.length * 25));
     return card;
   }
   // Apparence des points (Réglages › Général) : épingle (par défaut), pastille numérotée ou simple point
@@ -232,12 +240,13 @@
     var prev = NOTES[key] && NOTES[key].text;
     if (text) NOTES[key] = { text: text, kind: kind || 'warn', action: action || null }; else delete NOTES[key];
     renderNotes();
-    if (text && !prev && NOTE_LOUD[key]) toast(text, { kind: kind || 'warn', level: 'important' });
+    if (text && !prev && NOTE_LOUD[key] && !MOB()) toast(text, { kind: kind || 'warn', level: 'important' });
   }
   function hhmm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function renderNotes() {
     var ks = Object.keys(NOTES || {}), ul = $('#notes-list'), b = $('#notif-badge');
     if (SUB === 'notif' && S.panelOpen) NUNREAD = 0;
+    mobFiche();   // sur téléphone, les alertes du tracé sont annoncées dans la fiche
     var n = ks.length + NUNREAD;
     if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); }
     if (!ul) return;
@@ -279,6 +288,7 @@
   }
   function applyPanel() {
     $('#app').classList.toggle('nopanel', !S.panelOpen);
+    mobFiche();
     setTimeout(function () { map.invalidateSize(); drawProfile(); }, 220);
   }
   function togglePanel() { S.panelOpen = !S.panelOpen; applyPanel(); persist(); }
@@ -295,11 +305,12 @@
   });
   // bouton Panneau : depuis Notifications, Tracés ou Partage, il ramène d'abord aux outils du travail en cours ; sinon il ouvre ou ferme le panneau
   $('#rail-toggle').addEventListener('click', function () { if (SUB && S.panelOpen) { showSub(null); return; } togglePanel(); });
-  $('#panel-close').addEventListener('click', function () { S.panelOpen = false; applyPanel(); persist(); });
+  $('#panel-close').addEventListener('click', function () { if (MOB()) { mobCarte(); return; } S.panelOpen = false; applyPanel(); persist(); });
 
   // ---------- Accueil : choix du type de travail ----------
   function showHome(show) {
     var h = $('#home'); if (!h) return;
+    if (show && MOB()) { if (MB) mobAller('menu'); return; }   // téléphone : on choisit dans le Menu
     h.hidden = !show;
     if (show) { if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard(); renderHome(); if (SIM.open) simClose(true); closePops(); hideCtx(); map.closePopup(); }
     updateHint(); syncRbar();
@@ -326,7 +337,7 @@
     return 'Cliquez pour poser les sommets · Suppr : retirer le point choisi.';
   }
   function updateHint() {
-    var el = $('#toolhint'), r = S.rail;
+    var el = $('#toolhint'), r = S.rail; mobFiche();
     if (!S.mode || VIEWER || ($('#home') && !$('#home').hidden)) { el.hidden = true; return; }
     el.classList.toggle('is-game', r === 'game');
     if (r === 'game' && window.SM && SM.game) {

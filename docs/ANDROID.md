@@ -26,13 +26,15 @@ Pour que GitHub construise l'APK : *Settings › Secrets and variables › Actio
 
 À la main : `CLE_FICHIER=… CLE_MOT_DE_PASSE=… scripts/apk.sh android/ScoutMap.apk`.
 
-## Reprendre les cartes de l'ancienne version
+## Mise à jour toute seule
 
-Deux applications ne peuvent pas lire la mémoire l'une de l'autre : on passe par un fichier (`js/transfert.js`), qui contient les tuiles, la liste des cartes et les travaux.
-Dans l'ancienne version : **Hors connexion et application › Emporter mes cartes et travaux**. Dans la nouvelle : même endroit, **Choisir le fichier**.
+- **Le contenu** (cartes, outils, interface) : l'application regarde au lancement puis toutes les heures au plus si `appli/site.json` est plus récent, télécharge `appli/site.zip`, le vérifie, et s'en sert dès qu'elle passe en arrière-plan ou au lancement suivant.
+- **La partie Android** (`android/noyau.txt` augmenté) : elle télécharge `ScoutMap.apk` et se remplace elle-même (`Maj.java`). Android 12 et plus : sans rien demander, en arrière-plan. Android 8 à 11 : Android exige une confirmation, un message propose « Installer ».
+- Rien ne se fait pendant un partage, un appel, un suivi de position, un téléchargement, une saisie ou une impression (`SM.occupe`).
+- Le noyau 1 (version 2.17) ne savait pas se remplacer : il faut installer une fois la version suivante à la main, par-dessus.
 
 Le bouton « Installer l’application » du site propose toujours les deux : la version multi-appareils (le site installé) et l’application Android.
 
 ## Essais
 
-`scripts/essai-android.sh` (lancé par `.github/workflows/android.yml` dans un Android simulé) : premier démarrage sans réseau, cartes en ligne, enregistrement, transfert, position, impression, bouton Retour, mise à jour.
+`scripts/essai-android.sh` (lancé par `.github/workflows/android.yml` dans un Android simulé) : premier démarrage sans réseau, cartes en ligne, enregistrement, position, impression, bouton Retour, mise à jour du contenu, puis remplacement de l'application par elle-même.

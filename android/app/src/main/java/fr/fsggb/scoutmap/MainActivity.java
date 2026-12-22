@@ -35,7 +35,7 @@ import org.json.JSONObject;
 /** ScoutMap pour Android : une vue web plein écran, servie par les fichiers gardés dans l'appareil (Site), et un pont (assets/pont.js). */
 public class MainActivity extends Activity {
     private static final String ORIGINE = "https://fsggb.github.io", HOTE = "fsggb.github.io", DOSSIER = "/ScoutMap/";
-    private static final String APK = "https://fsggb.github.io/ScoutMap/ScoutMap.apk", CANAL = "scoutmap";
+    private static final String CANAL = "scoutmap";
     private static final int CHOIX_FICHIER = 1;
 
     WebView web;
@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle etat) {
         super.onCreate(etat);
         site = new Site(this);
+        androidx.core.content.ContextCompat.registerReceiver(this, reponseMaj, new android.content.IntentFilter(Maj.REPONSE), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         cadre = new FrameLayout(this); cadre.setBackgroundColor(0xFF000761); setContentView(cadre);
         // la page s'arrête aux barres du téléphone et au clavier
         ViewCompat.setOnApplyWindowInsetsListener(cadre, (v, w) -> {
@@ -131,12 +132,6 @@ public class MainActivity extends Activity {
         if ("blob".equals(u.getScheme()) || "about".equals(u.getScheme()) || "javascript".equals(u.getScheme())) return false;
         lancer(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); return true;
     }
-    /** Ouvre une adresse de ScoutMap dans le navigateur (et pas dans cette application, qui accepte aussi ces liens). */
-    private void navigateur(String url) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
-        catch (ActivityNotFoundException e) { i.setSelector(new Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)); lancer(i); }
-    }
     private void lancer(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(this, "Aucune application pour ouvrir ce lien.", Toast.LENGTH_SHORT).show(); } }
 
     private String adresse(Intent i) {
@@ -187,10 +182,7 @@ public class MainActivity extends Activity {
                 case "autoriserNotifs": if (Build.VERSION.SDK_INT >= 33) demander(() -> repondre(r, n, notifsPermises() ? "granted" : "denied"), Manifest.permission.POST_NOTIFICATIONS); else repondre(r, n, notifsPermises() ? "granted" : "denied"); break;
                 case "notifier": notifier(m); repondre(r, n, true); break;
                 case "fermerNotif": getSystemService(NotificationManager.class).cancel(m.getString("tag"), 1); repondre(r, n, true); break;
-                case "relancer": site.choisir(); web.loadUrl(Site.BASE + "?source=app"); break;
-                case "ancienne": {   // la version web, dans Chrome (l'ancienne appli installée y range aussi ses cartes)
-                    navigateur(Site.BASE + "?transfert=1"); repondre(r, n, true); break; }
-                case "telechargerApk": navigateur(APK); repondre(r, n, true); break;
+                case "installer": if (apk != null) installer(); repondre(r, n, true); break;
                 default: refuser(r, n, "demande inconnue");
             }
         } catch (Exception e) { refuser(r, id, String.valueOf(e.getMessage())); }
@@ -295,15 +287,39 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume(); web.onResume();
-        if (SystemClock.elapsedRealtime() - derniereVerif > 6 * 3600_000L || derniereVerif == 0) {   // au lancement, puis toutes les 6 heures au plus
+        if (accord) proposer();
+        if (SystemClock.elapsedRealtime() - derniereVerif > 3600_000L || derniereVerif == 0) {   // au lancement, puis toutes les heures au plus
             derniereVerif = SystemClock.elapsedRealtime();
             plusTard.postDelayed(() -> fond.execute(() -> site.mettreAJour(new Site.Suite() {
-                public void nouvelle(String v) { runOnUiThread(() -> dire(json("evenement", "nouvelle", "version", v))); }
-                public void reinstaller() { runOnUiThread(() -> dire(json("evenement", "reinstaller"))); }
+                public void nouvelle() { siteNouveau = true; }
+                public void application(File f) { apk = f; if (!Maj.SEULE) runOnUiThread(() -> proposer()); }
             })), 8000);
         }
     }
+    @Override protected void onStart() { super.onStart(); visible = true; }
+
+    // ---------- Mise à jour toute seule ----------
+    private volatile boolean siteNouveau; private volatile File apk; private boolean visible, accord;
+    /** Quelques secondes après avoir quitté l'application, et seulement si rien n'est en cours (partage, appel, position suivie, saisie…). */
+    private void actualiser() {
+        if (visible || isDestroyed() || veilles > 0 || (apk == null && !siteNouveau)) return;
+        web.evaluateJavascript("!!(window.SM&&SM.occupe&&SM.occupe())", x -> {
+            if (visible || isDestroyed() || "true".equals(x)) return;
+            if (apk != null && Maj.SEULE && !accord) installer();
+            else if (siteNouveau) { siteNouveau = false; site.choisir(); web.loadUrl(Site.BASE + "?source=app"); }
+        });
+    }
+    private void installer() { File f = apk; fond.execute(() -> { try { Maj.installer(this, f); } catch (Exception e) { android.util.Log.w("ScoutMap", "mise à jour impossible", e); f.delete(); } }); }
+    private void proposer() { accord = false; dire(json("evenement", "application")); }
+    private final android.content.BroadcastReceiver reponseMaj = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context c, Intent i) {
+            int s = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, 1);
+            if (s == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {   // Android veut l'accord de la personne
+                if (visible) lancer(((Intent) i.getParcelableExtra(Intent.EXTRA_INTENT)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); else accord = true;
+            } else android.util.Log.i("ScoutMap", "mise à jour : " + s + " " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE));
+        }
+    };
     // On n'arrête pas la page en arrière-plan : le partage de position et les appels en cours continuent tant qu'Android le permet.
-    @Override protected void onStop() { super.onStop(); CookieManager.getInstance().flush(); }
-    @Override protected void onDestroy() { cadre.removeAllViews(); plusTard.removeCallbacksAndMessages(null); page = null; web.destroy(); super.onDestroy(); }
+    @Override protected void onStop() { super.onStop(); visible = false; CookieManager.getInstance().flush(); plusTard.postDelayed(this::actualiser, 15000); }
+    @Override protected void onDestroy() { unregisterReceiver(reponseMaj); cadre.removeAllViews(); plusTard.removeCallbacksAndMessages(null); page = null; web.destroy(); super.onDestroy(); }
 }

@@ -70,7 +70,7 @@
     })();
     if (o.base && LAYERS[o.base] && LAYERS[o.base].base && !LAYERS[o.base].hidden) S.base = o.base;
     S.grid = o.grid && o.grid.type ? { type: o.grid.type } : { type: 'none' }; if (window.SM && SM.grid) SM.grid.apply();
-    if (o.ov) Object.assign(S.ov, o.ov);
+    sansInfos(); if (o.ov) Object.assign(S.ov, o.ov);
     RT.route = o.res && o.res.line ? { line: o.res.line, dist: o.res.dist, dur: o.res.dur, bounds: o.res.bounds, directs: o.res.directs || [], nat: o.res.nat || [], portions: o.res.portions || [], back: { runs: [], total: 0 } } : null;
     var rail = ['route', 'az', 'game'].indexOf(o.rail) >= 0 ? o.rail : (S.route.wps.length ? 'route' : S.az.pts.length ? 'az' : S.game.shapes.length ? 'game' : 'route');
     select(null); applyVis(); applyLayers(); syncRouteUi(); refreshRouteView(); renderAz(); renderTracks(); renderLayerList(); if (window.SM && SM.game) SM.game.render();
@@ -161,7 +161,6 @@
   }
   function openFiles(files) {
     Array.prototype.forEach.call(files, function (f) {
-      if (/\.scoutmap$/i.test(f.name)) { SM.transfert.recevoir(f); return; }   // cartes et travaux d'une autre installation
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { fileToProject(f).then(function (o) { loadProject(o); toast('Travail retrouvé dans le PDF : ' + (o.name || f.name)); }).catch(function (e) { toast(e.message || 'Ouverture impossible.'); }); return; }
       if (/\.(gpx|kml)$/i.test(f.name)) { if (S.mode !== 'route') setRail('route'); showHome(false); importGpx(f); return; }
       var fr = new FileReader();
@@ -178,8 +177,9 @@
       fr.readAsText(f);
     });
   }
+  function sansInfos() { OVERS.forEach(function (k) { S.ov[k] = false; }); }
   function newProject(t) {
-    resetAll(false); S.pid = nid(); showHome(false); setRail(t);
+    sansInfos(); applyLayers(); resetAll(false); S.pid = nid(); showHome(false); setRail(t);
     if (t === 'game' && window.SM && SM.game && SM.game.wizard) SM.game.wizard();
     if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
   }

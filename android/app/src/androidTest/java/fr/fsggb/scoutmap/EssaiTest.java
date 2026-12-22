@@ -42,7 +42,7 @@ public class EssaiTest {
     }
     private static void ouvrir(Intent i) { i.setClass(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); app = (MainActivity) InstrumentationRegistry.getInstrumentation().startActivitySync(i); }
 
-    private static final String PRETE = "!!(window.SM&&SM.map&&SM.openFiles&&SM.transfert&&window.SCOUTMAP_ANDROID&&document.readyState==='complete')";
+    private static final String PRETE = "!!(window.SM&&SM.map&&SM.openFiles&&window.SCOUTMAP_ANDROID&&document.readyState==='complete')";
     @Rule public org.junit.rules.TestName essai = new org.junit.rules.TestName();
     /** L'outil d'essai ferme l'application après chaque étape : on la rouvre. */
     @Before public void rouvrir() throws Exception { if (essai.getMethodName().startsWith("a_")) return; ouvrir(new Intent(Intent.ACTION_MAIN)); attendre("réouverture", PRETE, 60); }
@@ -69,17 +69,6 @@ public class EssaiTest {
     private static long taille(String nom) { try (Cursor c = cherche(nom)) { return c.moveToFirst() ? c.getLong(1) : 0; } }
     private static Cursor cherche(String nom) { return ctx.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[]{"_id", "_size"}, "_display_name=?", new String[]{nom}, "_id DESC"); }
 
-    @Test public void d_recupererLesCartes() throws Exception {
-        js("(window.F=0,caches.open('sm-tiles-v1').then(function(c){return c.put('https://data.geopf.fr/wmts?essai',new Response(new Blob([new Uint8Array(300000)],{type:'image/jpeg'})))}).then(function(){localStorage.setItem('scoutmap.offline',JSON.stringify([{id:42,name:'Camp',b:[45,5,45.1,5.1],zmin:10,zmax:12,layers:['plan'],n:1,mb:1,t:1}]));return SM.transfert.preparer()}).then(function(){F=1}),1)");
-        attendre("fichier préparé", "window.F===1", 30);
-        long n = 0; for (int i = 0; i < 40 && n < 300000; i++) { Thread.sleep(500); n = taille("mes-cartes.scoutmap"); } assertTrue("taille " + n, n > 300000);
-        js("(window.F=0,localStorage.removeItem('scoutmap.offline'),caches.delete('sm-tiles-v1').then(function(){F=1}),1)"); attendre("mémoire vidée", "window.F===1", 10);
-        Uri u; try (Cursor c = cherche("mes-cartes.scoutmap")) { assertTrue(c.moveToFirst()); u = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)); }
-        ctx.startActivity(new Intent(Intent.ACTION_VIEW, u).setClass(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        attendre("cartes récupérées", "(localStorage.getItem('scoutmap.offline')||'').indexOf('Camp')>0", 30);
-        js("(window.F=0,caches.match('https://data.geopf.fr/wmts?essai').then(function(r){return r.blob()}).then(function(b){F=b.size}),1)"); attendre("tuile rendue", "window.F===300000", 10);
-        photo("4-recupere");
-    }
     @Test public void e_position() throws Exception {
         js("(window.F='',navigator.geolocation.getCurrentPosition(function(){F='ok'},function(e){F=e.code+e.message},{timeout:20000}),1)");
         attendre("position", "window.F==='ok'||F.charAt(0)==='3'||F.charAt(0)==='2'", 30); Log.i("ESSAI", "position : " + js("window.F"));   // un téléphone simulé peut ne pas avoir de point GPS, mais pas être refusé
@@ -104,7 +93,7 @@ public class EssaiTest {
     /** La version embarquée pour l'essai porte une vieille date : celle du site en ligne doit être prise. */
     @Test public void h_miseAJour() throws Exception {
         Site s = new Site(ctx); String[] v = new String[1];
-        s.mettreAJour(new Site.Suite() { public void nouvelle(String x) { v[0] = x; } public void reinstaller() { } });
+        s.mettreAJour(new Site.Suite() { public void nouvelle() { v[0] = "prête"; } public void application(File f) { } });
         String d = ctx.getSharedPreferences("site", 0).getString("dossier", null); Log.i("ESSAI", "mise à jour : " + v[0] + " " + d);
         assertNotNull("mise à jour prise en ligne", d);
         Site neuf = new Site(ctx); try (InputStream in = neuf.ouvrir("version.json")) { assertTrue(Site.texte(in).contains(d)); }

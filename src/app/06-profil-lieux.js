@@ -93,6 +93,7 @@
         chip('Altitude', Math.round(p.min) + ' – ' + Math.round(p.max) + ' m');
       drawProfile();
       if (cur.id === 'route') renderRouteStats();
+      mobFiche();
     }).catch(function (e) {
       if (tok !== profToken) return;
       currentProfile = null; $('#pstats').innerHTML = chip('', esc(e.message || 'Profil indisponible.'), 'bad');

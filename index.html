@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="js/vendor/leaflet/leaflet.min.css">
   <link rel="stylesheet" href="css/style.css?v=__V__">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cinzel+Decorative:wght@400;700&family=Lobster&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cinzel+Decorative:wght@400;700&family=Lobster&display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
 
@@ -36,12 +36,13 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
     <a class="link" href="/ScoutHub/">Retour à ScoutHub</a>
   </div>
 </div>
-<script src="/ScoutHub/config.js"></script>
-<script src="/ScoutHub/common.js"></script>
-<script src="js/sso.js?v=__V__"></script>
+<script defer src="/ScoutHub/config.js"></script>
+<script defer src="/ScoutHub/common.js"></script>
+<script defer src="js/sso.js?v=__V__"></script>
 
 <!-- Icônes -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-pan" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></symbol>
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3C9 7 6 10 6 14a6 6 0 0 0 12 0C18 10 15 7 12 3Z"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
@@ -659,7 +660,6 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/calques.js?v=__V__"></script>
 <script src="js/grid.js?v=__V__"></script>
 <script src="js/offline.js?v=__V__"></script>
-<script src="js/transfert.js?v=__V__"></script>
 <script src="js/vendor/qrcode.min.js"></script>
 <script src="js/notif.js?v=__V__"></script>
 <script src="js/live.js?v=__V__"></script>
@@ -672,6 +672,6 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/lumiere.js?v=__V__"></script>
 <script src="js/webm.js?v=__V__"></script>
 <script src="js/mp4.js?v=__V__"></script>
-<script src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
+<script defer src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
 </body>
 </html>
