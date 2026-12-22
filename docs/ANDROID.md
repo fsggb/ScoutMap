@@ -1,6 +1,6 @@
 # Application Android
 
-`ScoutMap.apk` est ScoutMap dans une vraie application Android, sans passer par le Play Store.
+`ScoutMap.apk` est IGR ScoutMap dans une vraie application Android, sans passer par le Play Store.
 Lien permanent : <https://github.com/fsggb/ScoutMap/releases/latest/download/ScoutMap.apk> (Android 8 ou plus).
 
 ## Comment elle marche
@@ -30,6 +30,8 @@ Pour que GitHub construise l'APK : *Settings › Secrets and variables › Actio
 
 Deux applications ne peuvent pas lire la mémoire l'une de l'autre : on passe par un fichier (`js/transfert.js`), qui contient les tuiles, la liste des cartes et les travaux.
 Dans l'ancienne version : **Hors connexion et application › Emporter mes cartes et travaux**. Dans la nouvelle : même endroit, **Choisir le fichier**.
+
+Le bouton « Installer l’application » du site propose toujours les deux : la version multi-appareils (le site installé) et l’application Android.
 
 ## Essais
 

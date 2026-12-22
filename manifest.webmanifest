@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "ScoutMap – FSGGB",
-  "short_name": "ScoutMap",
+  "name": "IGR ScoutMap – FSGGB",
+  "short_name": "IGR ScoutMap",
   "description": "Itinéraires à pied, azimuts et grands jeux sur les cartes IGN, imprimables et utilisables hors connexion.",
   "lang": "fr",
   "dir": "ltr",

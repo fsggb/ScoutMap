@@ -14,7 +14,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
-        android:label="ScoutMap"
+        android:label="IGR ScoutMap"
         android:icon="@mipmap/icone"
         android:theme="@style/Theme.ScoutMap"
         android:allowBackup="true"
@@ -39,7 +39,7 @@
                 <data android:scheme="https" android:host="fsggb.github.io" android:pathPrefix="/ScoutMap" />
             </intent-filter>
             <!-- fichiers ouverts ou partagés vers ScoutMap -->
-            <intent-filter android:label="ScoutMap">
+            <intent-filter android:label="IGR ScoutMap">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
@@ -50,7 +50,7 @@
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="ScoutMap">
+            <intent-filter android:label="IGR ScoutMap">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/gpx+xml" />

@@ -853,7 +853,7 @@
   var printing = false;
   function doPrint(pdf) {
     var h1 = $('.sheet h1'); origTitle = origTitle || document.title;
-    document.title = (h1 && h1.textContent.trim()) || 'ScoutMap';
+    document.title = (h1 && h1.textContent.trim()) || 'IGR ScoutMap';
     if (pdf) SM.toast('Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF » comme imprimante.');
     attachData().then(function () { printing = true; setTimeout(function () { window.print(); }, pdf ? 1400 : 60); });
   }
@@ -861,7 +861,7 @@
   $('#doc-pdf').addEventListener('click', function () { doPrint(true); });
   // la fenêtre d'impression est fermée : retour direct à la carte (plus besoin de « Annuler »)
   window.addEventListener('afterprint', function () {
-    document.title = 'ScoutMap';
+    document.title = 'IGR ScoutMap';
     if (!printing) return; printing = false;
     if (document.body.classList.contains('doc-open')) { BT++; closeDoc(); SM.toast('Impression terminée : retour à la carte. Un PDF enregistré se rouvre dans ScoutMap avec « Ouvrir ».'); }
   });

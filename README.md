@@ -1,4 +1,4 @@
-# ScoutMap
+# IGR ScoutMap
 
 Application web de la **FSGGB** (Fédération des Scouts et Guides Godefroy de Bouillon) pour préparer les sorties sur les cartes IGN : **itinéraires à pied**, **azimuts** de course d'orientation et **grands jeux**, imprimables et utilisables **hors connexion**.
 

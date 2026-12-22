@@ -5,6 +5,8 @@ On retrouve cet historique dans l'application : **Réglages › Version et nouve
 
 ## 2.17.0 — 22 décembre 2026
 
+- L'application s'appelle maintenant **IGR ScoutMap**, comme sur son logo.
+- **Installer l'application** propose un choix : la version multi-appareils (iPhone, iPad, Android, ordinateur) ou la nouvelle application Android.
 - **Application Android** (fichier `ScoutMap.apk`, à télécharger depuis **Hors connexion et application**) : ScoutMap est rangée dans le téléphone et démarre sans attendre le réseau, même la première fois. Enregistrement dans Téléchargements, partage et impression du téléphone, ouverture directe des fichiers GPX, KML et PDF ScoutMap. Elle se met à jour toute seule.
 - **Emporter ses cartes et ses travaux** : un seul fichier contient les cartes hors connexion et la bibliothèque, à ouvrir dans la nouvelle application, sans rien télécharger de nouveau.
 

@@ -1876,3 +1876,4 @@ body[data-pt=epingle] .pin:not(.start):not(.end):not(.az):not(.spot):not(.search
 @keyframes vuecalc{to{opacity:.45}}
 
 .off-transfert{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.off-transfert a{text-decoration:none}
+.inst-l{display:grid;gap:10px}.inst-c{border:1px solid var(--line,#d9dceb);border-radius:12px;padding:12px 14px}.inst-c>b{display:block;color:var(--navy)}.inst-c>small{color:var(--muted)}.inst-c p{margin:6px 0 10px;font-size:14px}
