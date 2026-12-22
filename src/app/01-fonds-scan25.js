@@ -22,6 +22,9 @@
     cassiniroi: { base: true, ign: true, label: 'Cassini, exemplaire du roi', l: 'AN-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', f: 'jpeg', n: 14 },
     carte1950: { base: true, ign: true, label: 'Carte de 1950', l: 'GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', f: 'jpeg', n: 15 },
     photo1950: { base: true, ign: true, label: 'Photos aériennes 1950-65', l: 'ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', f: 'png', n: 18 },
+    // Fonds LiDAR : dessinés sur l'appareil à partir des altitudes (js/altitudes.js), jamais mélangés à une autre carte. « l » : image de secours de l'IGN (hors connexion).
+    lidarsol: { base: true, ign: true, lidar: 'sol', label: 'LiDAR : sol nu', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar-sol.jpg' },
+    lidarsurf: { base: true, ign: true, lidar: 'surf', label: 'LiDAR : arbres et bâtiments', l: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar-surface.jpg' },
     contour: { ign: true, label: 'Courbes de niveau', icon: 'contour', l: 'ELEVATION.CONTOUR.LINE', f: 'png', n: 18, o: { minZoom: 12, opacity: 0.9 } },
     shade: { ign: true, label: 'Ombrage du relief', icon: 'shade', l: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 15, o: { opacity: 0.55 } },
     lidar: { ign: true, label: 'Relief LiDAR HD', icon: 'mountain', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, o: { opacity: 0.55 } },
@@ -246,9 +249,27 @@
     if (c.t === 'wms') return L.tileLayer.wms(c.url, Object.assign({ layers: c.layers, format: c.fmt, version: '1.1.1', transparent: false }, o));
     return L.tileLayer(c.url, Object.assign({ tms: !!c.tms }, o));
   }
+  // Une tuile SCAN 25 pour le relief (js/relief3d.js) : mêmes serveurs que la carte à plat, avec le même secours
+  function scan25Tuile(z, x, y) {
+    var c = SCAN25.cfg || {}, u = c.hub ? s25ProxyUrl(z, x, y) : c.t === 'gas' ? null : scan25TestUrl(c, z, x, y);
+    if (!u) return Promise.reject(new Error('SCAN 25 indisponible en relief avec cette clé'));
+    return fetch(u).then(function (r) { if (r.ok) return r.blob(); var e = new Error('http ' + r.status); e.vide = r.status === 404 || r.status === 400; throw e; }).catch(function (e) {
+      if (e.vide || !c.hub) throw e;
+      return s25Fetch(z, x, y).then(function (d) { return fetch('data:image/jpeg;base64,' + d); }).then(function (r) { return r.blob(); });
+    });
+  }
+  function lidarLayer(d, extra) {
+    var G = L.GridLayer.extend({ createTile: function (co, done) {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      SMAlti.dessin(d.lidar, co.z, co.x, co.y).then(function (im) { cv.getContext('2d').putImageData(im, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
+      return cv;
+    } });
+    return new G(Object.assign({ maxZoom: 19, maxNativeZoom: d.n, attribution: ATTR, keepBuffer: 1 }, extra || {}));
+  }
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
+    if (d.lidar && window.SMAlti && navigator.onLine) return lidarLayer(d, extra);
     var layer = L.tileLayer(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
       maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous',
       subdomains: 'abc'

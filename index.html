@@ -427,10 +427,6 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
   <main class="stage">
     <div class="mapwrap" id="mapwrap">
       <div id="map" aria-label="Carte"></div>
-      <div id="v3d-layer" class="v3d-layer" hidden aria-label="Relief 3D">
-        <div class="v3d-status" id="v3d-status">Chargement du relief…</div>
-        <span class="v3d-badge">en ligne uniquement</span>
-      </div>
       <nav class="gpalette rpalette" id="rbar" aria-label="Outils de l’itinéraire" hidden>
         <div class="gtools">
           <button type="button" data-rt="route" title="Itinéraire : cliquez pour relier chaque point au précédent par les routes et sentiers (re-cliquez ou Échap pour juste déplacer la carte)"><svg class="ic"><use href="#i-route"/></svg><span>Itinéraire</span></button>
@@ -459,6 +455,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <button type="button" id="zoom-out" title="Zoom arrière (échelle inférieure)" aria-label="Zoom arrière"><svg class="ic"><use href="#i-minus"/></svg></button>
         <button type="button" id="fit-all" title="Recadrer la carte sur le tracé" aria-label="Recadrer sur le tracé"><svg class="ic"><use href="#i-fit"/></svg></button>
         <button type="button" id="locate" title="Ma position" aria-label="Ma position"><svg class="ic"><use href="#i-locate"/></svg></button>
+        <button type="button" id="relief-btn" title="Mettre la carte en relief" aria-label="Mettre la carte en relief">3D</button>
       </div>
 
       <div class="bl">
@@ -483,7 +480,6 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <section class="pop-sec" data-tab="base">
           <p class="note first">Le dessin de la carte (un seul à la fois).</p>
           <div class="base-grid" id="base-grid"></div>
-          <div class="base-grid v3d-grid" id="v3d-grid"></div>
         </section>
         <section class="pop-sec" data-tab="grid" hidden>
           <p class="note first">Quadrillage affiché sur la carte et imprimé avec elle. La taille des cases suit l’échelle.</p>
@@ -651,6 +647,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/coords.js?v=__V__"></script>
 <script src="js/fusion.js?v=__V__"></script>
 <script src="js/position.js?v=__V__"></script>
+<script src="js/altitudes.js?v=__V__"></script>
 <script src="js/app.js?v=__V__"></script>
 <script src="js/game.js?v=__V__"></script>
 <script src="js/paginate.js?v=__V__"></script>
@@ -665,7 +662,8 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/appel.js?v=__V__"></script>
 <script src="js/settings.js?v=__V__"></script>
 <script src="js/nav.js?v=__V__"></script>
-<script src="js/vue3d.js?v=__V__"></script>
+<script src="js/gestes.js?v=__V__"></script>
+<script src="js/relief3d.js?v=__V__"></script>
 <script src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
 </body>
 </html>

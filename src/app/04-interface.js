@@ -10,7 +10,6 @@
   function fit(bounds, opts) { map.fitBounds(bounds, opts); }
   function setScale(sc, center) {
     var c = center ? L.latLng(center[0], center[1]) : map.getCenter();
-    if (enV3D()) { SM3D.goTo(c.lat, c.lng, sc); return; }
     map.setView(c, Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoomFor(sc, c.lat))), { animate: true });
   }
   function niceScale(sc) {
@@ -28,10 +27,8 @@
     updateScaleUI();
     { var o = wantOff(); if (o !== curOff) { curOff = o; buildTiles(); } }
   });
-  // En relief 3D (même zone, juste un autre fond : voir vue3d.js), le zoom agit sur la caméra du globe plutôt que sur la carte 2D masquée derrière.
-  function enV3D() { return document.body.classList.contains('v3d-open') && window.SM3D; }
-  $('#zoom-in').addEventListener('click', function () { if (enV3D()) SM3D.zoom(1); else map.zoomIn(); });
-  $('#zoom-out').addEventListener('click', function () { if (enV3D()) SM3D.zoom(-1); else map.zoomOut(); });
+  $('#zoom-in').addEventListener('click', function () { map.zoomIn(); });
+  $('#zoom-out').addEventListener('click', function () { map.zoomOut(); });
   var SCALE_DESC = { 1000: 'Terrain de camp, bâtiment', 2000: 'Grand terrain, domaine', 5000: 'Village, grand domaine', 10000: 'Commune', 25000: 'Secteur, vallée', 50000: 'Grande zone, massif' };
   function sizeIdea(sc) {   // ordre de grandeur : 1 cm sur la carte et surface d'une feuille A4 (zone imprimable 19 × 27,7 cm)
     var cm = sc / 100, w = sc * 0.19, h = sc * 0.277, f = function (m) { return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km'; };

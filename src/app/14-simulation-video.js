@@ -77,7 +77,7 @@
     return new Promise(function (res) {
       var t0 = Date.now();
       (function chk() {
-        var pending = map.getContainer().querySelectorAll('img.leaflet-tile:not(.leaflet-tile-loaded)').length;
+        var pending = map.getContainer().querySelectorAll('.leaflet-tile:not(.leaflet-tile-loaded)').length;
         if (!pending || Date.now() - t0 > ms) setTimeout(res, 250); else setTimeout(chk, 150);
       })();
     });
@@ -92,8 +92,8 @@
     lays.sort(function (a, b) { return (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0); });
     lays.forEach(function (lay) {
       var op = parseFloat(getComputedStyle(lay).opacity); ctx.globalAlpha = isNaN(op) ? 1 : op;
-      [].forEach.call(lay.querySelectorAll('img.leaflet-tile'), function (img) {
-        if (!img.complete || !img.naturalWidth) return;
+      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (LiDAR)
+        if (img.tagName === 'IMG' && (!img.complete || !img.naturalWidth)) return;
         var r = img.getBoundingClientRect();
         ctx.drawImage(img, Math.floor(r.left - mr.left), Math.floor(r.top - mr.top), Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);
       });
@@ -156,6 +156,7 @@
   function exportVideo(strip) {
     if (!SIM.open || !SIM.prof) { toast('Ouvrez d’abord la simulation d’un parcours.'); return; }
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast('Ce navigateur ne sait pas enregistrer de vidéo : essayez Chrome, Edge ou Firefox récent.'); return; }
+    if (window.SM3D && SM3D.actif()) SM3D.close(true);   // la vidéo se fabrique à partir de la carte à plat
     var mapEl = map.getContainer(), W = mapEl.clientWidth - (mapEl.clientWidth % 2), H = mapEl.clientHeight - (mapEl.clientHeight % 2);
     var saveC = map.getCenter(), saveZ = map.getZoom();
     REC.cancel = false; SIM.rec = true; SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); closePops(); map.closePopup();

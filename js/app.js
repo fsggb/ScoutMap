@@ -156,6 +156,9 @@
     cassiniroi: { base: true, ign: true, label: 'Cassini, exemplaire du roi', l: 'AN-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', f: 'jpeg', n: 14 },
     carte1950: { base: true, ign: true, label: 'Carte de 1950', l: 'GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', f: 'jpeg', n: 15 },
     photo1950: { base: true, ign: true, label: 'Photos aériennes 1950-65', l: 'ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', f: 'png', n: 18 },
+    // Fonds LiDAR : dessinés sur l'appareil à partir des altitudes (js/altitudes.js), jamais mélangés à une autre carte. « l » : image de secours de l'IGN (hors connexion).
+    lidarsol: { base: true, ign: true, lidar: 'sol', label: 'LiDAR : sol nu', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar-sol.jpg' },
+    lidarsurf: { base: true, ign: true, lidar: 'surf', label: 'LiDAR : arbres et bâtiments', l: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar-surface.jpg' },
     contour: { ign: true, label: 'Courbes de niveau', icon: 'contour', l: 'ELEVATION.CONTOUR.LINE', f: 'png', n: 18, o: { minZoom: 12, opacity: 0.9 } },
     shade: { ign: true, label: 'Ombrage du relief', icon: 'shade', l: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 15, o: { opacity: 0.55 } },
     lidar: { ign: true, label: 'Relief LiDAR HD', icon: 'mountain', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, o: { opacity: 0.55 } },
@@ -380,9 +383,27 @@
     if (c.t === 'wms') return L.tileLayer.wms(c.url, Object.assign({ layers: c.layers, format: c.fmt, version: '1.1.1', transparent: false }, o));
     return L.tileLayer(c.url, Object.assign({ tms: !!c.tms }, o));
   }
+  // Une tuile SCAN 25 pour le relief (js/relief3d.js) : mêmes serveurs que la carte à plat, avec le même secours
+  function scan25Tuile(z, x, y) {
+    var c = SCAN25.cfg || {}, u = c.hub ? s25ProxyUrl(z, x, y) : c.t === 'gas' ? null : scan25TestUrl(c, z, x, y);
+    if (!u) return Promise.reject(new Error('SCAN 25 indisponible en relief avec cette clé'));
+    return fetch(u).then(function (r) { if (r.ok) return r.blob(); var e = new Error('http ' + r.status); e.vide = r.status === 404 || r.status === 400; throw e; }).catch(function (e) {
+      if (e.vide || !c.hub) throw e;
+      return s25Fetch(z, x, y).then(function (d) { return fetch('data:image/jpeg;base64,' + d); }).then(function (r) { return r.blob(); });
+    });
+  }
+  function lidarLayer(d, extra) {
+    var G = L.GridLayer.extend({ createTile: function (co, done) {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      SMAlti.dessin(d.lidar, co.z, co.x, co.y).then(function (im) { cv.getContext('2d').putImageData(im, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
+      return cv;
+    } });
+    return new G(Object.assign({ maxZoom: 19, maxNativeZoom: d.n, attribution: ATTR, keepBuffer: 1 }, extra || {}));
+  }
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
+    if (d.lidar && window.SMAlti && navigator.onLine) return lidarLayer(d, extra);
     var layer = L.tileLayer(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
       maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous',
       subdomains: 'abc'
@@ -425,7 +446,7 @@
   }
   // ---------- Date de mise à jour des données (catalogue IGN, CSW de la Géoplateforme) ----------
   var DSET = { scan25: 'IGNF_SCAN-25', plan: 'IGNF_PLAN-IGN', ortho: 'IGNF_BD-ORTHO', etat: 'IGNF_SCAN-EM-40K', contour: 'IGNF_COURBES-DE-NIVEAU', shade: 'IGNF_BD-ALTI',
-    lidar: 'IGNF_MNT-LIDAR-HD', slope: 'IGNF_BD-ALTI', cadastre: 'IGNF_PARCELLAIRE-EXPRESS-PCI' };
+    lidar: 'IGNF_MNT-LIDAR-HD', lidarsol: 'IGNF_MNT-LIDAR-HD', lidarsurf: 'IGNF_MNS-LIDAR-HD', slope: 'IGNF_BD-ALTI', cadastre: 'IGNF_PARCELLAIRE-EXPRESS-PCI' };
   var DDATE = {};   // identifiant de jeu de données -> 'AAAA-MM-JJ' (dernière date connue, affichée tout de suite puis revérifiée à chaque ouverture)
   try { var dc = JSON.parse(localStorage.getItem('scoutmap.dates') || '{}'); if (dc && dc.d) DDATE = dc.d; } catch (e) { /* ignore */ }
   function fmtDate(iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -673,17 +694,20 @@
   function ovOn(k) { return !!S.ov[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
+    var relief = window.SM3D && SM3D.actif();
     Object.keys(LAYERS).forEach(function (k) {
       var on = LAYERS[k].base ? k === S.base : ovOn(k);
       if (k === 'hiking' || LAYERS[k].vector) on = false;   // sentiers et points d'eau sont dessinés en vectoriel
+      if (relief) on = false;   // en relief, les fonds sont posés sur le terrain (js/relief3d.js)
       if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k])) map.removeLayer(tiles[k]);
     });
-    tiles[S.base].bringToBack();
+    if (!relief) tiles[S.base].bringToBack();
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';
     $('#layer-thumb').src = thumbUrl(S.base); if (S.base === 'scan25' && SCAN25.cfg && SCAN25.cfg.hub) s25Thumb($('#layer-thumb'));
     renderDates(); hkRefresh(); wtRefresh();
+    if (window.SM3D) SM3D.fondChange();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }
@@ -694,6 +718,7 @@
     $('#data-dates').hidden = tab === 'sharp';
   }
   function thumbUrl(key) {
+    if (LAYERS[key].vignette) return LAYERS[key].vignette;
     if (LAYERS[key].scan) return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect width="200" height="150" fill="#f4efdf"/><path d="M0 110C40 90 70 125 110 100S170 90 200 105V150H0Z" fill="#cfe3b3"/><path d="M20 0C40 60 20 90 60 150" stroke="#e2a24a" stroke-width="5" fill="none"/><path d="M0 40C60 30 120 70 200 40" stroke="#6fa8dc" stroke-width="3" fill="none"/><g fill="none" stroke="#b5651d" stroke-width=".8" opacity=".7"><ellipse cx="140" cy="60" rx="50" ry="22"/><ellipse cx="140" cy="60" rx="34" ry="14"/><ellipse cx="140" cy="60" rx="18" ry="7"/></g><text x="8" y="140" font-family="sans-serif" font-size="13" font-weight="700" fill="#1b2a6b">SCAN 25</text></svg>');
     var z = 10, n = 1 << z, lon = 5.72, lat = 45.19, r = lat * Math.PI / 180;
     return srcUrl(key, z, Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)).replace('{s}', 'a');
@@ -723,7 +748,6 @@
   function fit(bounds, opts) { map.fitBounds(bounds, opts); }
   function setScale(sc, center) {
     var c = center ? L.latLng(center[0], center[1]) : map.getCenter();
-    if (enV3D()) { SM3D.goTo(c.lat, c.lng, sc); return; }
     map.setView(c, Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoomFor(sc, c.lat))), { animate: true });
   }
   function niceScale(sc) {
@@ -741,10 +765,8 @@
     updateScaleUI();
     { var o = wantOff(); if (o !== curOff) { curOff = o; buildTiles(); } }
   });
-  // En relief 3D (même zone, juste un autre fond : voir vue3d.js), le zoom agit sur la caméra du globe plutôt que sur la carte 2D masquée derrière.
-  function enV3D() { return document.body.classList.contains('v3d-open') && window.SM3D; }
-  $('#zoom-in').addEventListener('click', function () { if (enV3D()) SM3D.zoom(1); else map.zoomIn(); });
-  $('#zoom-out').addEventListener('click', function () { if (enV3D()) SM3D.zoom(-1); else map.zoomOut(); });
+  $('#zoom-in').addEventListener('click', function () { map.zoomIn(); });
+  $('#zoom-out').addEventListener('click', function () { map.zoomOut(); });
   var SCALE_DESC = { 1000: 'Terrain de camp, bâtiment', 2000: 'Grand terrain, domaine', 5000: 'Village, grand domaine', 10000: 'Commune', 25000: 'Secteur, vallée', 50000: 'Grande zone, massif' };
   function sizeIdea(sc) {   // ordre de grandeur : 1 cm sur la carte et surface d'une feuille A4 (zone imprimable 19 × 27,7 cm)
     var cm = sc / 100, w = sc * 0.19, h = sc * 0.277, f = function (m) { return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km'; };
@@ -1668,7 +1690,13 @@
     ul.addEventListener('input', function (e) { var i = e.target.closest('.wp-name'); if (!i) return; var q = (S.route.spots || []).filter(function (x) { return String(x.id) === i.dataset.id; })[0]; if (q) { if (i.value.trim()) q.name = i.value.trim().slice(0, 60); else delete q.name; persist(); } });
     ul.addEventListener('click', function (e) { var d = e.target.closest('[data-del]'); if (d) removeSpot(+d.dataset.del); });
   })();
+  var rendreApres = false;
   function renderRouteMarkers() {
+    // un point est tenu (doigt ou souris) : redessiner maintenant le ferait lâcher. On attend qu'il soit posé.
+    if (routeMarkers.some(function (m) { return m.dragging && m.dragging._draggable && m.dragging._draggable === L.Draggable._dragging; })) {
+      if (!rendreApres) { rendreApres = true; window.addEventListener('pointerup', function () { setTimeout(function () { rendreApres = false; renderRouteMarkers(); }, 30); }, { once: true, capture: true }); }
+      return;
+    }
     renderSpots(); renderMask();
     routeMarkers.forEach(function (m) { gRoute.removeLayer(m); }); routeMarkers = [];
     routeLinks.forEach(function (l) { gRoute.removeLayer(l); }); routeLinks = [];
@@ -2937,7 +2965,7 @@
   });
   $('#ov-grid').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.ov[b.dataset.ov] = !S.ov[b.dataset.ov]; applyLayers(); persist(); } });
   // Groupes de fonds : cartes actuelles, photographies, cartes anciennes (du plus récent au plus ancien)
-  var BASEGROUPS = [['Cartes actuelles', ['plan', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
+  var BASEGROUPS = [['Cartes actuelles', ['plan', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Relief LiDAR', ['lidarsol', 'lidarsurf']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
   var BASEYEAR = { carte1950: '≈ 1950', etat: '1820-1866', cassiniroi: 'XVIIIe siècle', cassini: 'XVIIIe siècle', photo1950: '1950-1965' };
   // Un fond est déconseillé quand l'échelle demandée oblige à l'agrandir bien au-delà de sa finesse d'origine
   function baseFit(k, scale, lat) {
@@ -2949,8 +2977,8 @@
   function baseOrdered() { var out = []; BASEGROUPS.forEach(function (g) { g[1].forEach(function (k) { if (LAYERS[k] && !LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); }); BASES.forEach(function (k) { if (!LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); return out; }
   function groupOf(k) { for (var i = 0; i < BASEGROUPS.length; i++) if (BASEGROUPS[i][1].indexOf(k) >= 0) return BASEGROUPS[i][0]; return 'Autres'; }
   window.SM_baseMeta = { groups: BASEGROUPS, year: BASEYEAR, fit: baseFit, ordered: baseOrdered, groupOf: groupOf };
-  // Choix par défaut : SCAN 25, puis photos aériennes récentes ; tous les autres fonds sont dans « Tous les fonds de carte… ».
-  var BASE_MAIN = ['scan25', 'ortho'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
+  // Choix par défaut : SCAN 25, photos aériennes récentes, puis les deux reliefs LiDAR ; tous les autres fonds sont dans « Tous les fonds de carte… ».
+  var BASE_MAIN = ['scan25', 'ortho', 'lidarsol', 'lidarsurf'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
   function baseBtn(k, sc, lat, lbl) {
     var f = baseFit(k, sc, lat), name = lbl || LAYERS[k].label;
     return '<button type="button" data-base="' + k + '" class="' + (f.ok ? '' : 'poor') + '" title="' + esc(LAYERS[k].label + (BASEYEAR[k] ? ' (' + BASEYEAR[k] + ')' : '') + (f.ok ? '' : ' : ' + f.text)) + '"><img alt="" data-src="' + thumbUrl(k) + '"><span>' + esc(name) + '</span>' + (f.ok ? '' : '<i class="bg-w">Déconseillé à cette échelle</i>') + '</button>';
@@ -3417,7 +3445,7 @@
     return new Promise(function (res) {
       var t0 = Date.now();
       (function chk() {
-        var pending = map.getContainer().querySelectorAll('img.leaflet-tile:not(.leaflet-tile-loaded)').length;
+        var pending = map.getContainer().querySelectorAll('.leaflet-tile:not(.leaflet-tile-loaded)').length;
         if (!pending || Date.now() - t0 > ms) setTimeout(res, 250); else setTimeout(chk, 150);
       })();
     });
@@ -3432,8 +3460,8 @@
     lays.sort(function (a, b) { return (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0); });
     lays.forEach(function (lay) {
       var op = parseFloat(getComputedStyle(lay).opacity); ctx.globalAlpha = isNaN(op) ? 1 : op;
-      [].forEach.call(lay.querySelectorAll('img.leaflet-tile'), function (img) {
-        if (!img.complete || !img.naturalWidth) return;
+      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (LiDAR)
+        if (img.tagName === 'IMG' && (!img.complete || !img.naturalWidth)) return;
         var r = img.getBoundingClientRect();
         ctx.drawImage(img, Math.floor(r.left - mr.left), Math.floor(r.top - mr.top), Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);
       });
@@ -3496,6 +3524,7 @@
   function exportVideo(strip) {
     if (!SIM.open || !SIM.prof) { toast('Ouvrez d’abord la simulation d’un parcours.'); return; }
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast('Ce navigateur ne sait pas enregistrer de vidéo : essayez Chrome, Edge ou Firefox récent.'); return; }
+    if (window.SM3D && SM3D.actif()) SM3D.close(true);   // la vidéo se fabrique à partir de la carte à plat
     var mapEl = map.getContainer(), W = mapEl.clientWidth - (mapEl.clientWidth % 2), H = mapEl.clientHeight - (mapEl.clientHeight % 2);
     var saveC = map.getCenter(), saveZ = map.getZoom();
     REC.cancel = false; SIM.rec = true; SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); closePops(); map.closePopup();
@@ -3625,7 +3654,7 @@
       { t: 'Échelle 1 : 50 000', a: function () { setScale(50000); } },
       { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } },
       '-',
-      { t: 'Relief 3D (globe, en ligne)', i: 'layers', a: function () { if (window.SM3D) SM3D.open(); } }
+      { t: 'Carte en relief (3D)', i: 'mountain', chk: function () { return !!(window.SM3D && SM3D.actif()); }, a: function () { if (window.SM3D) SM3D.toggle(); } }
     ],
     help: [
       { t: 'Mettre à jour le site (version ' + SITE_V + ')', i: 'download', a: forceUpdate },
@@ -4162,6 +4191,7 @@
     // rotation de la carte : le calque des tuiles et des tracés tourne autour du centre ; les boutons et l'échelle restent droits
     var rotWrap = null, origC2P = map.mouseEventToContainerPoint, origTPB = L.GridLayer.prototype._getTiledPixelBounds;
     function setRot(deg) {
+      if (window.SM3D && SM3D.actif()) { SM3D.cap(-deg); return; }   // en relief, c'est le terrain qui tourne (voir « smcap »)
       if (!rotWrap) {
         rotWrap = document.createElement('div'); rotWrap.className = 'map-rot';
         var mp = map.getPane('mapPane'); mp.parentNode.insertBefore(rotWrap, mp); rotWrap.appendChild(mp);
@@ -4171,6 +4201,12 @@
       map._smRot = CMP.rot;
       var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + CMP.rot + 'deg)'; nb.classList.toggle('on', CMP.orient); }
     }
+    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); } }
+    map.on('smcap', function (e) { CMP.rot = -e.cap; aiguille(CMP.rot); });
+    map.on('smrelief', function (e) {
+      map._smRot = 0; CMP.rot = 0; if (rotWrap) rotWrap.style.transform = ''; aiguille(0);
+      if (CMP.orient && CMP.h !== null) setRot(-CMP.h);
+    });
     // tuiles : on charge aussi les coins (la vue tournée dépasse le rectangle de la carte)
     L.GridLayer.prototype._getTiledPixelBounds = function (center) {
       var b = origTPB.call(this, center); if (!this._map || !this._map._smRot) return b;
@@ -4201,6 +4237,7 @@
     function nbTitle() { nb0.title = CMP.orient ? 'Boussole : remettre le nord en haut' : 'Boussole : orienter la carte dans ma direction'; nb0.setAttribute('aria-label', nb0.title); }
     nbTitle();
     nb0.addEventListener('click', function () {
+      if (!CMP.orient && window.SM3D && SM3D.actif() && Math.abs(CMP.rot) > 2) { SM3D.nord(); return; }
       if (CMP.orient) { setOrient(false); toast('Carte orientée au nord.', { level: 'discret' }); nbTitle(); return; }
       if (watchId === null) { firstFix = true; follow = true; watchId = SMGeo.subscribe(onFix, onErr); }
       follow = true; CMP.why = false;
@@ -4335,10 +4372,10 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.11.12', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.12.0', baseThumb: thumbUrl, build: SITE_V,
     applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
-    layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl,
+    layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,
     showSub: showSub, subOpen: function () { return SUB; }, version: SITE_V,
     S: S, RT: RT, G: G, map: map, esc: esc, ic: ic, sp: sp, toast: toast, ll: ll, pin: pin, tile: tile, LAYERS: LAYERS, SCALES: SCALES,
     profileFor: profileFor, lineKey: lineKey, renderProfileSvg: renderProfileSvg, stepText: stepText, stepMeta: stepMeta, stepName: stepName,
@@ -4361,9 +4398,7 @@
     wantOff: wantOff, openPdf: null, projLinkFor: projLinkFor, projLink: projLink, selected: function () { return []; },
     persist: persist, gGame: gGame, select: select, renderStored: renderStored, renderLayerList: renderLayerList, showCtx: showCtx, hideCtx: hideCtx,
     copyCoords: copyCoords, openDlg: openDlg, fit: fit, undoAction: undoAction, redoAction: redoAction, nid: nid, setMode: setMode, setRail: setRail, activate: activate,
-    removeLayer: removeLayer, layerBounds: layerBounds, showHome: showHome, ensureVisible: ensureVisible, applyVis: applyVis, BASES: BASES,
-    // pour la vue 3D (js/vue3d.js, hors du module principal) : géométrie actuelle du tracé, telle que dessinée sur la carte
-    routeLineCoords: function () { return (typeof routeLine !== 'undefined' && routeLine) ? routeLine.getLatLngs().map(function (p) { return [p.lat, p.lng]; }) : null; }
+    removeLayer: removeLayer, layerBounds: layerBounds, showHome: showHome, ensureVisible: ensureVisible, applyVis: applyVis, BASES: BASES
   };
   if (SM.game && SM.game.render) SM.game.render();
 })();

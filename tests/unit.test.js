@@ -175,3 +175,23 @@ test('impression : orientation de page unique, contenu pivoté', () => {
   assert.ok(css.includes('.sheet.tile.rot .tile-box{'), 'règle de rotation du contenu');
   assert.ok(css.includes('article.sheet:last-of-type{break-after:auto}'), 'pas de page blanche après la dernière feuille');
 });
+
+test('Gestes : une main tremblante ne déclenche que le mouvement voulu', () => {
+  const G = require('../js/gestes.js');
+  let g = new G.Doigts([150, 400], [250, 400]);                       // écarter, avec un peu de rotation et de glissement
+  for (let i = 1; i <= 10; i++) g.bouge([150 - 6 * i, 400 + i * 1.2], [250 + 6 * i, 400 - i]);
+  assert.deepEqual([g.zoom, g.cap, g.pente], [true, false, false]);
+  g = new G.Doigts([150, 400], [250, 400]);                           // tourner, l'écart varie un peu
+  for (let i = 1; i <= 10; i++) { const a = i * 4 * Math.PI / 180, r = 50 + (i % 3); g.bouge([200 - r * Math.cos(a), 400 - r * Math.sin(a)], [200 + r * Math.cos(a), 400 + r * Math.sin(a)]); }
+  assert.deepEqual([g.zoom, g.cap, g.pente], [false, true, false]);
+  g = new G.Doigts([150, 400], [250, 405]);                           // incliner, doigts pas parfaitement ensemble
+  for (let i = 1; i <= 10; i++) g.bouge([150 + i * 0.5, 400 - 6 * i], [250 - i * 0.4, 405 - 5.3 * i]);
+  assert.deepEqual([g.zoom, g.cap, g.pente], [false, false, true]);
+  g = new G.Doigts([150, 400], [250, 400]).bouge([148, 402], [252, 399]);
+  assert.equal(g.mode, null, 'un tremblement ne fait rien');
+  const s = new G.Souris().bouge(3, 2); assert.equal(s.cap || s.pente, false);
+  s.bouge(60, 12); assert.deepEqual([s.cap, s.pente], [true, false]);
+  const m = new G.Molette();
+  assert.equal(m.garde(0, 3, 1000), false); assert.equal(m.garde(0, 6, 1020), true); assert.equal(m.garde(20, 6, 1040), false);
+  assert.equal(G.penteMax(20), 85); assert.ok(G.penteMax(3) < 25);
+});

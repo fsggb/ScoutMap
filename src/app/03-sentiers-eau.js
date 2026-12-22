@@ -198,17 +198,20 @@
   function ovOn(k) { return !!S.ov[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
+    var relief = window.SM3D && SM3D.actif();
     Object.keys(LAYERS).forEach(function (k) {
       var on = LAYERS[k].base ? k === S.base : ovOn(k);
       if (k === 'hiking' || LAYERS[k].vector) on = false;   // sentiers et points d'eau sont dessinés en vectoriel
+      if (relief) on = false;   // en relief, les fonds sont posés sur le terrain (js/relief3d.js)
       if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k])) map.removeLayer(tiles[k]);
     });
-    tiles[S.base].bringToBack();
+    if (!relief) tiles[S.base].bringToBack();
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';
     $('#layer-thumb').src = thumbUrl(S.base); if (S.base === 'scan25' && SCAN25.cfg && SCAN25.cfg.hub) s25Thumb($('#layer-thumb'));
     renderDates(); hkRefresh(); wtRefresh();
+    if (window.SM3D) SM3D.fondChange();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }
@@ -219,6 +222,7 @@
     $('#data-dates').hidden = tab === 'sharp';
   }
   function thumbUrl(key) {
+    if (LAYERS[key].vignette) return LAYERS[key].vignette;
     if (LAYERS[key].scan) return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect width="200" height="150" fill="#f4efdf"/><path d="M0 110C40 90 70 125 110 100S170 90 200 105V150H0Z" fill="#cfe3b3"/><path d="M20 0C40 60 20 90 60 150" stroke="#e2a24a" stroke-width="5" fill="none"/><path d="M0 40C60 30 120 70 200 40" stroke="#6fa8dc" stroke-width="3" fill="none"/><g fill="none" stroke="#b5651d" stroke-width=".8" opacity=".7"><ellipse cx="140" cy="60" rx="50" ry="22"/><ellipse cx="140" cy="60" rx="34" ry="14"/><ellipse cx="140" cy="60" rx="18" ry="7"/></g><text x="8" y="140" font-family="sans-serif" font-size="13" font-weight="700" fill="#1b2a6b">SCAN 25</text></svg>');
     var z = 10, n = 1 << z, lon = 5.72, lat = 45.19, r = lat * Math.PI / 180;
     return srcUrl(key, z, Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)).replace('{s}', 'a');

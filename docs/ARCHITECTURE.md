@@ -56,9 +56,15 @@ Les modules après `app.js` n'accèdent au moteur que par `window.SM` (état `SM
 
 Géoplateforme IGN (`data.geopf.fr` : tuiles WMTS, itinéraire, altimétrie, géocodage, WFS BD TOPO, catalogue CSW), serveur ScoutHub sur Cloudflare (SCAN 25, partage en direct, relais TURN), Overpass/OpenStreetMap, Waymarked Trails. Toutes les erreurs réseau doivent laisser l'application utilisable (message dans les notifications, pas de blocage).
 
-## Relief 3D (`js/vue3d.js`)
+## Carte en relief (`js/relief3d.js`, `js/altitudes.js`, `js/gestes.js`)
 
-Fond « Relief 3D (globe) » (panneau Fonds et informations) : globe iTowns (bibliothèque de l'IGN, three.js inclus), chargé à la demande depuis un CDN au premier clic — **en ligne uniquement**, contrairement au reste de l'application ; n'a donc pas besoin de fonctionner hors connexion et n'est pas vendorisé. Remplace la zone de la carte (`#v3d-layer`, superposé à `#map`) plutôt que d'ouvrir une fenêtre à part. Relief : SRTM dans le monde, IGN LiDAR HD/RGE ALTI (plus précis) sur la France. Photo : OpenStreetMap dans le monde, orthophoto IGN sur la France. Attention aux noms de `TileMatrixSet` de la Géoplateforme (suffixés par la plage de zoom, ex. `PM_0_19`, `WGS84G_6_14`) : à vérifier par `GetCapabilities` avant d'ajouter une couche, ils ne sont pas les noms courts habituels.
+- **Un seul bouton 2D/3D**, toujours présent. Il met en relief le fond affiché, quel qu'il soit. L'interface ne change jamais : le relief (MapLibre GL, `js/vendor/`, chargé au premier usage) est dessiné *sous* la carte Leaflet, dont on remplace seulement le calcul « lieu ↔ point de l'écran ». Clics, points, menus, recherche et jeu utilisent donc le même code qu'en 2D. Les tracés sont recopiés pour épouser le terrain.
+- **Maillage maison** (`altitudes.js`) : altitudes brutes de l'IGN (WMS, 32 bits), légèrement lissées. Secours : LiDAR → altitudes IGN → altitudes mondiales.
+- **Fonds LiDAR** (`lidarsol`, `lidarsurf`) : dessinés sur l'appareil à partir des mêmes altitudes, colorés par la classification LiDAR. Les choisir met en relief ; en 2D, ils s'affichent ombrés à plat.
+- **Gestes** (`gestes.js`, calculs purs et testés) : une seule intention à la fois (zoomer, tourner ou incliner), les petits mouvements parasites sont ignorés. Tous les seuils sont réunis dans `REGLAGES`.
+- **Jamais sous le terrain** : `auDessus()` redresse la vue avant chaque image. Au plus près, on est debout sur le sol.
+- `calibrer()` s'appuie sur des noms internes de MapLibre (`_touchZoom`, `_mouseRotate`…) : à revérifier si la bibliothèque est mise à jour.
+- En ligne uniquement.
 
 ## Règles de développement
 

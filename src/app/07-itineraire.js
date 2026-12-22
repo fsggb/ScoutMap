@@ -267,7 +267,13 @@
     ul.addEventListener('input', function (e) { var i = e.target.closest('.wp-name'); if (!i) return; var q = (S.route.spots || []).filter(function (x) { return String(x.id) === i.dataset.id; })[0]; if (q) { if (i.value.trim()) q.name = i.value.trim().slice(0, 60); else delete q.name; persist(); } });
     ul.addEventListener('click', function (e) { var d = e.target.closest('[data-del]'); if (d) removeSpot(+d.dataset.del); });
   })();
+  var rendreApres = false;
   function renderRouteMarkers() {
+    // un point est tenu (doigt ou souris) : redessiner maintenant le ferait lâcher. On attend qu'il soit posé.
+    if (routeMarkers.some(function (m) { return m.dragging && m.dragging._draggable && m.dragging._draggable === L.Draggable._dragging; })) {
+      if (!rendreApres) { rendreApres = true; window.addEventListener('pointerup', function () { setTimeout(function () { rendreApres = false; renderRouteMarkers(); }, 30); }, { once: true, capture: true }); }
+      return;
+    }
     renderSpots(); renderMask();
     routeMarkers.forEach(function (m) { gRoute.removeLayer(m); }); routeMarkers = [];
     routeLinks.forEach(function (l) { gRoute.removeLayer(l); }); routeLinks = [];

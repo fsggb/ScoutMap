@@ -79,6 +79,7 @@
     // rotation de la carte : le calque des tuiles et des tracés tourne autour du centre ; les boutons et l'échelle restent droits
     var rotWrap = null, origC2P = map.mouseEventToContainerPoint, origTPB = L.GridLayer.prototype._getTiledPixelBounds;
     function setRot(deg) {
+      if (window.SM3D && SM3D.actif()) { SM3D.cap(-deg); return; }   // en relief, c'est le terrain qui tourne (voir « smcap »)
       if (!rotWrap) {
         rotWrap = document.createElement('div'); rotWrap.className = 'map-rot';
         var mp = map.getPane('mapPane'); mp.parentNode.insertBefore(rotWrap, mp); rotWrap.appendChild(mp);
@@ -88,6 +89,12 @@
       map._smRot = CMP.rot;
       var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + CMP.rot + 'deg)'; nb.classList.toggle('on', CMP.orient); }
     }
+    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); } }
+    map.on('smcap', function (e) { CMP.rot = -e.cap; aiguille(CMP.rot); });
+    map.on('smrelief', function (e) {
+      map._smRot = 0; CMP.rot = 0; if (rotWrap) rotWrap.style.transform = ''; aiguille(0);
+      if (CMP.orient && CMP.h !== null) setRot(-CMP.h);
+    });
     // tuiles : on charge aussi les coins (la vue tournée dépasse le rectangle de la carte)
     L.GridLayer.prototype._getTiledPixelBounds = function (center) {
       var b = origTPB.call(this, center); if (!this._map || !this._map._smRot) return b;
@@ -118,6 +125,7 @@
     function nbTitle() { nb0.title = CMP.orient ? 'Boussole : remettre le nord en haut' : 'Boussole : orienter la carte dans ma direction'; nb0.setAttribute('aria-label', nb0.title); }
     nbTitle();
     nb0.addEventListener('click', function () {
+      if (!CMP.orient && window.SM3D && SM3D.actif() && Math.abs(CMP.rot) > 2) { SM3D.nord(); return; }
       if (CMP.orient) { setOrient(false); toast('Carte orientée au nord.', { level: 'discret' }); nbTitle(); return; }
       if (watchId === null) { firstFix = true; follow = true; watchId = SMGeo.subscribe(onFix, onErr); }
       follow = true; CMP.why = false;

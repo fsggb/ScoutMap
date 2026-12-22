@@ -1,0 +1,416 @@
+'use strict';
+/* Bascule 2D / 3D : met en relief le fond affiché, sur un maillage fabriqué à partir des altitudes (js/altitudes.js).
+   Principe : l'interface ne change pas. Le terrain en relief (MapLibre, js/vendor) se glisse DANS la carte Leaflet, sous
+   les points et les menus ; on remplace seulement les deux fonctions qui passent d'un lieu à un point de l'écran. Clics,
+   points à déplacer, menus, recherche, itinéraire, azimuts, grand jeu… restent donc exactement le code de la carte 2D.
+   Les tracés, eux, sont redessinés par la carte graphique pour épouser le terrain.
+   Zooms : MapLibre compte en tuiles de 512 points, Leaflet en 256 : zoom MapLibre = zoom Leaflet − 1. */
+(function () {
+  var SM = window.SM, map = SM && SM.map; if (!map || !window.SMAlti) return;
+  var LIB = 'js/vendor/maplibre-gl.min.js';
+  var PENTE = 58;                       // inclinaison de départ, en degrés
+  var ML = null, libP = null, gl = null, boite = null;
+  var etat = 'non';                     // non → charge → oui → ferme → non
+  var auto = false, fondVu = null;      // auto : relief ouvert parce qu'un fond LiDAR a été choisi
+  var btn = document.getElementById('relief-btn');
+  var mobile = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+
+  function actif() { return etat === 'oui'; }
+  function fondLidar() { var d = SM.LAYERS[SM.S.base]; return (d && d.lidar) || null; }
+
+  // ---------- Bibliothèque (chargée au premier passage en 3D seulement) ----------
+  function charger() {
+    if (ML) return Promise.resolve(ML);
+    if (libP) return libP;
+    libP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = LIB;
+      s.onload = function () { if (!window.maplibregl) { rej(new Error('fichier incomplet')); return; } ML = window.maplibregl; protocoles(); res(ML); };
+      s.onerror = function () { libP = null; s.remove(); rej(new Error('fichier non chargé')); };
+      document.head.appendChild(s);
+    });
+    return libP;
+  }
+  function protocoles() {
+    function morceaux(u) { var m = /:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/.exec(u); return [m[1], +m[2], +m[3], +m[4]]; }
+    function sert(f) {
+      return function (p, ctl) {
+        var m = morceaux(p.url);
+        return f(m[0], m[1], m[2], m[3], ctl.signal).then(createImageBitmap).then(function (b) { return { data: b }; });
+      };
+    }
+    ML.addProtocol('alti', sert(SMAlti.codee));
+    ML.addProtocol('lidar', sert(SMAlti.dessin));
+    ML.addProtocol('scan', function (p) { var m = morceaux(p.url); return SM.scan25Tuile(m[1], m[2], m[3]).then(createImageBitmap).then(function (b) { return { data: b }; }); });
+  }
+
+  // ---------- Fond et informations affichés (les mêmes que la carte 2D) ----------
+  function source(k) {
+    var d = SM.LAYERS[k], t = d.lidar ? ['lidar://' + d.lidar + '/{z}/{x}/{y}'] : d.scan ? ['scan://s/{z}/{x}/{y}'] : null;
+    if (!t) { var u = SM.srcUrl(k, '{z}', '{x}', '{y}'); t = u.indexOf('{s}') < 0 ? [u] : ['a', 'b', 'c'].map(function (s) { return u.replace('{s}', s); }); }
+    // même netteté que la carte 2D (voir wantOff) ; le LiDAR est déjà calculé à la bonne finesse
+    return { type: 'raster', tiles: t, tileSize: d.lidar || !SM.wantOff() ? 256 : 128, minzoom: d.scan ? 6 : 0, maxzoom: d.n };
+  }
+  var OMBRE = { plan: 1, osm: 1, osmfr: 1, cyclosm: 1 };   // fonds sans ombrage dessiné : le nôtre fait ressortir le relief
+  var vus = {}, terrain = '';
+  function majFonds() {
+    if (!gl) return;
+    var veut = {}, ordre = [SM.S.base];
+    Object.keys(SM.LAYERS).forEach(function (k) { var d = SM.LAYERS[k]; if (!d.base && !d.vector && k !== 'hiking' && SM.ovOn(k)) ordre.push(k); });
+    ordre.forEach(function (k) { veut[k] = k + '/' + SM.wantOff(); });
+    Object.keys(vus).forEach(function (k) { if (vus[k] !== veut[k]) { gl.removeLayer('f-' + k); gl.removeSource('f-' + k); delete vus[k]; } });
+    ordre.forEach(function (k, i) {
+      if (vus[k]) return;
+      var d = SM.LAYERS[k], o = d.o || {};
+      gl.addSource('f-' + k, source(k));
+      gl.addLayer({ id: 'f-' + k, type: 'raster', source: 'f-' + k, minzoom: Math.max(0, (o.minZoom || 0) - 1), paint: { 'raster-opacity': o.opacity == null ? 1 : o.opacity, 'raster-fade-duration': 150 } }, i ? 'reperes' : 'ombre');
+      vus[k] = veut[k];
+    });
+    gl.setLayoutProperty('ombre', 'visibility', OMBRE[SM.S.base] ? 'visible' : 'none');
+    var t = 'alti-' + (fondLidar() || 'alti');
+    if (t !== terrain) { gl.setTerrain({ source: t, exaggeration: 1 }); if (!mobile) gl.terrain.meshSize = 192; terrain = t; }   // maillage plus serré sur ordinateur
+  }
+  function altiSource(sorte, max) { return { type: 'raster-dem', tiles: ['alti://' + sorte + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: max, encoding: 'terrarium' }; }
+  function style() {
+    return {
+      version: 8, projection: { type: 'globe' },
+      sources: {
+        'alti-alti': altiSource('alti', 15), 'alti-sol': altiSource('sol', 18), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
+        traces: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 18, tolerance: 0.2 }
+      },
+      layers: [
+        { id: 'papier', type: 'background', paint: { 'background-color': '#d9d2c0' } },
+        { id: 'ombre', type: 'hillshade', source: 'ombre', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#3c4460', 'hillshade-highlight-color': '#ffffff' } },
+        { id: 'reperes', type: 'background', layout: { visibility: 'none' } }
+      ],
+      sky: { 'sky-color': '#8fbfe8', 'horizon-color': '#e6f0f7', 'fog-color': '#e6eef4', 'fog-ground-blend': 0.75, 'horizon-fog-blend': 0.6, 'sky-horizon-blend': 0.7, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 8, 0] }
+    };
+  }
+
+  // ---------- Tracés : tout ce que la carte 2D dessine en lignes et surfaces, posé sur le terrain ----------
+  var sale = false, tirets = {};
+  function anneau(l) { return l.map(function (q) { return [q.lng, q.lat]; }); }
+  function plat(a) { return !a.length || a[0].lat !== undefined; }
+  function cercle(l) {
+    var c = l.getLatLng(), r = l.getRadius(), k = 180 / Math.PI / 6378137, out = [];
+    for (var i = 0; i <= 64; i++) { var a = i * Math.PI / 32; out.push([c.lng + r * k * Math.sin(a) / Math.cos(c.lat * Math.PI / 180), c.lat + r * k * Math.cos(a)]); }
+    return out;
+  }
+  function figures() {
+    var out = [];
+    map.eachLayer(function (l) {
+      if (!(l instanceof L.Path)) return;
+      var o = l.options, w = o.stroke === false ? 0 : (o.weight || 0), g, surf = false;
+      if (l instanceof L.Circle) { g = { type: 'Polygon', coordinates: [cercle(l)] }; surf = true; }
+      else if (l instanceof L.CircleMarker) { var c = l.getLatLng(); g = { type: 'Point', coordinates: [c.lng, c.lat] }; }
+      else if (l instanceof L.Polygon) {
+        var p = l.getLatLngs(), ferme = function (r) { var a = anneau(r); if (a.length) a.push(a[0]); return a; }; surf = true;
+        if (plat(p)) p = [p];
+        g = plat(p[0]) ? { type: 'Polygon', coordinates: p.map(ferme) } : { type: 'MultiPolygon', coordinates: p.map(function (q) { return q.map(ferme); }) };
+      } else if (l instanceof L.Polyline) {
+        var q = l.getLatLngs(); g = plat(q) ? { type: 'LineString', coordinates: anneau(q) } : { type: 'MultiLineString', coordinates: q.map(anneau) };
+      } else return;
+      var fo = o.fill === false || (!o.fill && !surf && g.type !== 'Point') ? 0 : (o.fillOpacity == null ? 0.2 : o.fillOpacity), so = o.opacity == null ? 1 : o.opacity;
+      if (so < 0.02) w = 0;
+      if (!w && !fo) return;
+      var t = o.dashArray && w ? String(o.dashArray).split(/[\s,]+/).map(function (x) { return Math.max(0.01, +x / w); }).filter(isFinite).join(' ') : '';
+      out.push({ type: 'Feature', geometry: g, properties: { s: surf ? 1 : 0, c: o.color || '#3388ff', w: w, o: so, fc: o.fillColor || o.color || '#3388ff', fo: fo, r: o.radius || 0, t: t, b: o.lineCap === 'butt' ? 1 : 0 } });
+    });
+    return out;
+  }
+  function coucheLigne(id, t, b) {
+    gl.addLayer({ id: id, type: 'line', source: 'traces', filter: ['all', ['!=', ['geometry-type'], 'Point'], ['>', ['get', 'w'], 0], ['==', ['get', 't'], t]].concat(t ? [['==', ['get', 'b'], b]] : []),
+      layout: { 'line-cap': b ? 'butt' : 'round', 'line-join': 'round' },
+      paint: Object.assign({ 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'] }, t ? { 'line-dasharray': t.split(' ').map(Number) } : {}) }, 't-point');
+  }
+  function couchesTraces() {
+    tirets = {};
+    gl.addLayer({ id: 't-surf', type: 'fill', source: 'traces', filter: ['all', ['==', ['get', 's'], 1], ['>', ['get', 'fo'], 0]], paint: { 'fill-color': ['get', 'fc'], 'fill-opacity': ['get', 'fo'], 'fill-antialias': false } });
+    gl.addLayer({ id: 't-point', type: 'circle', source: 'traces', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['get', 'fc'], 'circle-opacity': ['get', 'fo'], 'circle-stroke-width': ['get', 'w'], 'circle-stroke-color': ['get', 'c'], 'circle-stroke-opacity': ['get', 'o'] } });
+    coucheLigne('t-ligne', '', 0);
+  }
+  function majTraces() {
+    sale = false; if (!gl || !gl.getSource('traces')) return;
+    var f = figures();
+    f.forEach(function (x) { var p = x.properties, k = p.t + '|' + p.b; if (p.t && !tirets[k]) { tirets[k] = 1; coucheLigne('t-' + k, p.t, p.b); } });
+    gl.getSource('traces').setData({ type: 'FeatureCollection', features: f });
+  }
+  function salir() { if (sale || !gl) return; sale = true; setTimeout(majTraces, 40); }
+  ['redraw', 'setStyle'].forEach(function (n) {
+    var avant = L.Path.prototype[n];
+    L.Path.prototype[n] = function () { var r = avant.apply(this, arguments); if (gl && this._map === map) salir(); return r; };
+  });
+  map.on('layeradd layerremove', function (e) { if (gl && e.layer instanceof L.Path) salir(); });
+
+  // ---------- D'un lieu à l'écran, et retour : le seul endroit où la carte 2D « sait » qu'elle est en relief ----------
+  var cam = null;
+  // Où est l'œil : au-dessus de quel point, à quelle hauteur du point regardé et à quelle distance (mètres)
+  function camera(c, z, pente, cap) {
+    var r = Math.PI / 180, la = c.lat * r, dist = gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(la) / (512 * Math.pow(2, z)), sol = Math.sin(pente * r) * dist;
+    return { dist: dist, haut: Math.cos(pente * r) * dist, ll: new ML.LngLat(c.lng - Math.sin(cap * r) * sol / (111320 * Math.cos(la)), Math.max(-85, Math.min(85, c.lat - Math.cos(cap * r) * sol / 111320))) };
+  }
+  // Altitude du terrain affiché. (queryTerrainElevation de MapLibre fait pareil, mais refait à chaque appel la liste des tuiles : 100 fois plus lent.)
+  function altitude(ll) {
+    if (!gl || !gl.terrain) return null;
+    return gl.terrain.getElevationForLngLatZoom(ML.LngLat.convert(ll), Math.max(0, Math.min(gl.terrain.tileManager.maxzoom, gl.transform.tileZoom)));
+  }
+  // On ne passe jamais sous le terrain : si l'œil allait y entrer, on redresse la vue jusqu'à repasser au-dessus.
+  // Au plus bas, on est à hauteur d'homme ; de plus loin, la marge grandit (la carte graphique coupe ce qui est trop près de l'œil).
+  // On regarde aussi le terrain juste devant l'œil, pas seulement dessous.
+  function auDessus(n) {
+    var c = n.center, pente = Math.min(n.pitch, SMGestes.penteMax(n.zoom)), z = n.zoom;
+    if (gl && gl.terrain && z > 9) {
+      var base = altitude(c); if (base == null) base = n.elevation || 0;
+      var gene = function (o) {
+        var marge = Math.max(1.7, 0.035 * o.dist);
+        return [0, 0.08, 0.2].some(function (f) {
+          var s = altitude([o.ll.lng + (c.lng - o.ll.lng) * f, o.ll.lat + (c.lat - o.ll.lat) * f]);
+          return s != null && base + o.haut * (1 - f) < s + marge * (1 - f);
+        });
+      };
+      for (var i = 0; i < 45 && pente > 0 && gene(camera(c, z, pente, n.bearing)); i++) pente = Math.max(0, pente - 2);
+    }
+    return pente === n.pitch ? {} : { pitch: pente };
+  }
+  function majCam() {
+    var v = camera(gl.getCenter(), gl.getZoom(), gl.getPitch(), gl.getBearing()), b = gl.getBearing() * Math.PI / 180, p = gl.getPitch() * Math.PI / 180;
+    var c = ML.MercatorCoordinate.fromLngLat(v.ll), u = c.meterInMercatorCoordinateUnits();
+    cam = { x: c.x, y: c.y, dx: Math.sin(b) * Math.sin(p), dy: -Math.cos(b) * Math.sin(p), h: v.haut * u * Math.cos(p), min: 0.02 * v.dist * u };
+  }
+  function versEcran(ll) {
+    ll = L.latLng(ll); if (!cam) majCam();
+    if (gl.getZoom() > 9) {   // derrière nous : hors de l'écran (sinon le point réapparaîtrait à l'envers)
+      var m = ML.MercatorCoordinate.fromLngLat([ll.lng, ll.lat]);
+      if ((m.x - cam.x) * cam.dx + (m.y - cam.y) * cam.dy + cam.h < cam.min) return L.point(-9999, -9999);
+    } else if (gl.transform.isLocationOccluded && gl.transform.isLocationOccluded(new ML.LngLat(ll.lng, ll.lat))) return L.point(-9999, -9999);
+    var q = gl.project([ll.lng, ll.lat]);
+    return L.point(Math.max(-9999, Math.min(9999, q.x)), Math.max(-9999, Math.min(9999, q.y)));
+  }
+  function versLieu(p) {
+    // pendant un mouvement, on se passe du relevé exact sur le terrain (coûteux) : personne ne pose de point à ce moment-là
+    var q = gl.isMoving() ? gl.transform.screenPointToLocation(new ML.Point(p.x, p.y)) : gl.unproject([p.x, p.y]);
+    return L.latLng(q.lat, q.lng);
+  }
+  function posPane() { return L.DomUtil.getPosition(map.getPane('mapPane')) || L.point(0, 0); }
+  function suivre() {   // points, bulles et étiquettes restent accrochés au terrain, image par image
+    if (!actif()) return;
+    majCam();
+    map.eachLayer(function (l) { if ((l instanceof L.Marker && l._icon) || (l instanceof L.DivOverlay && l._container)) l.update ? (l instanceof L.Marker ? l.update() : l._updatePosition()) : 0; });
+  }
+
+  // ---------- Gestes : une intention à la fois (règles dans js/gestes.js) ----------
+  var doigts = null, souris = null, depart = null, molette = new SMGestes.Molette(), apresDeux = null;
+  function xy(t) { return [t.clientX, t.clientY]; }
+  function touches(e) {
+    var t = e.touches;
+    if (e.type === 'touchstart') { if (t.length === 2) { doigts = new SMGestes.Doigts(xy(t[0]), xy(t[1])); apresDeux = null; } }
+    else if (e.type === 'touchmove') { if (t.length === 2 && doigts) doigts.bouge(xy(t[0]), xy(t[1])); }
+    else { if (t.length === 1 && doigts) apresDeux = xy(t[0]); else if (!t.length) apresDeux = null; if (t.length < 2) doigts = null; }
+  }
+  function calibrer() {
+    var z = gl.touchZoomRotate._touchZoom, r = gl.touchZoomRotate._touchRotate, p = gl.touchPitch, pan = gl.dragPan._touchPan;
+    z._move = function (pts, autour) {
+      var avant = this._distance; this._distance = pts[0].dist(pts[1]);
+      if (!doigts || !doigts.zoom) return;
+      this._active = true; return { zoomDelta: Math.log(this._distance / avant) / Math.LN2, pinchAround: autour };
+    };
+    r._move = function (pts, autour) {
+      var avant = this._vector; this._vector = pts[0].sub(pts[1]);
+      if (!doigts || !doigts.cap) return;
+      this._active = true; return { bearingDelta: this._vector.angleWith(avant) * 180 / Math.PI, pinchAround: autour };
+    };
+    p._start = function (pts) { this._lastPoints = pts; };
+    p._move = function (pts) {
+      var dy = (pts[0].y - this._lastPoints[0].y + pts[1].y - this._lastPoints[1].y) / 2; this._lastPoints = pts;
+      if (!doigts || !doigts.pente) return;
+      this._active = true; return { pitchDelta: -0.3 * dy };
+    };
+    // Tant que deux doigts n'ont pas montré leur intention, rien ne glisse ; et le doigt qui se lève en dernier ne déplace pas la carte.
+    pan._clickTolerance = 7;
+    var glisser = pan.touchmove.bind(pan);
+    pan.touchmove = function (e, pts, m) {
+      var x = glisser(e, pts, m);
+      if (m.length === 1 && apresDeux && Math.hypot(m[0].clientX - apresDeux[0], m[0].clientY - apresDeux[1]) > 28) apresDeux = null;
+      if ((m.length > 1 && !(doigts && doigts.mode)) || apresDeux) { pan._active = false; return; }
+      return x;
+    };
+    // Souris, bouton droit : à droite / à gauche on tourne, en haut / en bas on incline.
+    function axe(h, nom, f) {
+      h._moveFunction = function (a, b) {
+        if (!depart) { depart = a; souris = new SMGestes.Souris(); }
+        souris.bouge(b.x - depart.x, b.y - depart.y);
+        return souris[nom] ? f(a, b) : {};
+      };
+    }
+    axe(gl.dragRotate._mouseRotate, 'cap', function (a, b) { return { bearingDelta: (b.x - a.x) * 0.35 }; });
+    axe(gl.dragRotate._mousePitch, 'pente', function (a, b) { return { pitchDelta: (b.y - a.y) * -0.3 }; });
+  }
+  function roulette(e) {
+    if (e.target.closest('.leaflet-popup')) return;
+    var u = e.deltaMode === 1 ? 40 : 1;
+    if (!molette.garde(e.deltaX * u, e.deltaY * u, e.timeStamp, e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); }
+  }
+  // Clavier : flèches = avancer (dans le sens du regard), Maj + flèches = tourner / incliner, + et − = zoomer. Démarre et s'arrête en douceur.
+  var bas = {}, vit = { x: 0, y: 0, cap: 0, pente: 0, z: 0 }, boucle = 0, tPrec = 0;
+  var TOUCHES = { ArrowUp: 'h', ArrowDown: 'b', ArrowLeft: 'g', ArrowRight: 'd', '+': 'p', '=': 'p', '-': 'm' };
+  function touche(e) {
+    var k = TOUCHES[e.key]; if (!k) return;
+    if (e.type === 'keyup') { delete bas[k]; return; }
+    var a = document.activeElement;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || (a && a.closest('input,select,textarea,[contenteditable],[role=menu],[role=listbox],.dropdown'))) return;
+    e.preventDefault(); bas[k] = e.shiftKey ? 2 : 1;
+    if (!boucle) { gl.stop(); tPrec = performance.now(); boucle = requestAnimationFrame(avancer); }
+  }
+  function lacher() { bas = {}; }
+  function avancer(t) {
+    boucle = 0; if (!actif()) { bas = {}; return; }
+    var dt = Math.min(0.05, (t - tPrec) / 1000), f = 1 - Math.exp(-dt * 10), v = function (k, n) { return bas[k] === n ? 1 : 0; }; tPrec = t;
+    var but = { x: v('d', 1) - v('g', 1), y: v('h', 1) - v('b', 1), cap: 55 * (v('d', 2) - v('g', 2)), pente: 35 * (v('h', 2) - v('b', 2)), z: 1.3 * ((bas.p ? 1 : 0) - (bas.m ? 1 : 0)) };
+    var vif = false; Object.keys(vit).forEach(function (k) { vit[k] += (but[k] - vit[k]) * f; if (Math.abs(vit[k]) > 0.02 || but[k]) vif = true; else vit[k] = 0; });
+    if (!vif) { deGLbientot(); return; }
+    var c = gl.getCenter(), b = gl.getBearing() * Math.PI / 180, m = (gl.getZoom() > 18.5 ? 0.25 : 0.55) * camera(c, gl.getZoom(), 0, 0).dist * dt;   // un demi-écran par seconde ; au ras du sol, le pas d'un marcheur pressé
+    gl.jumpTo({ center: [c.lng + (vit.x * Math.cos(b) + vit.y * Math.sin(b)) * m / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + (vit.y * Math.cos(b) - vit.x * Math.sin(b)) * m / 111320],
+      bearing: gl.getBearing() + vit.cap * dt, pitch: Math.max(0, Math.min(85, gl.getPitch() + vit.pente * dt)), zoom: gl.getZoom() + vit.z * dt });
+    boucle = requestAnimationFrame(avancer);
+  }
+
+  // ---------- Même vue des deux côtés ----------
+  var interne = false, propre = {}, parent0 = null, glisse = { x: 0, y: 0, moved: false };
+  var tDeGL = 0;
+  function deGLbientot() { clearTimeout(tDeGL); tDeGL = setTimeout(function () { if (actif() && !boucle && !gl.isMoving()) deGL(); }, 60); }   // une fois le mouvement vraiment fini
+  function deGL() {   // le relief a bougé → la carte 2D suit
+    clearTimeout(tDeGL); if (!actif()) return;
+    var c = gl.getCenter(), z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), gl.getZoom() + 1));
+    interne = true; try { L.Map.prototype.setView.call(map, [c.lat, c.lng], z, { reset: true }); } finally { interne = false; }
+    document.body.classList.remove('relief-bouge'); suivre();
+  }
+  function versGL() {   // l'application a déplacé la carte (recherche, zoom +/-, ma position…) → le relief suit
+    if (interne || !actif()) return;
+    var c = map.getCenter(); gl.easeTo({ center: [c.lng, c.lat], zoom: map.getZoom() - 1, duration: 600 });
+  }
+  function capChange() { map.fire('smcap', { cap: gl.getBearing() }); }
+  var HANDLERS = ['touchZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'];
+  function appui(e) { depart = null; if (e.pointerType === 'mouse' && !e.target.closest('input,textarea,[contenteditable]')) map.getContainer().focus({ preventScroll: true }); glisse.x = e.clientX; glisse.y = e.clientY; glisse.moved = false; if (actif()) gl.doubleClickZoom[SM.RT.tool && SM.RT.tool !== 'pan' ? 'disable' : 'enable'](); }
+  function bouge(e) { if (e.buttons || e.pointerType === 'touch') if (Math.hypot(e.clientX - glisse.x, e.clientY - glisse.y) > (e.pointerType === 'touch' ? 10 : 5)) glisse.moved = true; }
+  // Clic droit : le menu ne s'ouvre qu'au relâchement, et seulement si la souris n'a pas bougé (Mac et Linux l'ouvrent dès l'appui).
+  function menuApresRotation(e) {
+    if (glisse.moved) { e.preventDefault(); e.stopPropagation(); return; }
+    if (!e.isTrusted || !(e.buttons & 2)) return;
+    e.preventDefault(); e.stopPropagation();
+    window.addEventListener('mouseup', function (u) {
+      if (glisse.moved || !actif()) return;
+      var but = document.elementFromPoint(u.clientX, u.clientY) || e.target;
+      but.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: u.clientX, clientY: u.clientY, button: 2 }));
+    }, { once: true });
+  }
+  function pasLesPoints(e) { if (e.target.closest('.leaflet-marker-draggable')) e.stopPropagation(); }   // déplacer un point ne déplace pas la carte
+
+  function brancher() {
+    var pane = map.getPane('mapPane'), cont = map.getContainer(), c = map.getCenter();
+    gl.jumpTo({ center: [c.lng, c.lat], zoom: map.getZoom() - 1, bearing: 0, pitch: 0 });
+    etat = 'oui'; map.fire('smrelief', { on: true });
+    parent0 = pane.parentNode; gl.getCanvasContainer().appendChild(pane);
+    HANDLERS.forEach(function (h) { propre[h] = map[h] && map[h].enabled(); if (propre[h]) map[h].disable(); });
+    var d = map.dragging; propre.drag = d.enabled(); d.disable();
+    d.enable = function () { gl.dragPan.enable(); gl.touchZoomRotate.enable(); return d; };
+    d.disable = function () { gl.dragPan.disable(); return d; };
+    d.enabled = function () { return true; };
+    d.moved = function () { return glisse.moved; };
+    map.latLngToLayerPoint = function (ll) { return versEcran(ll).subtract(posPane()); };
+    map.layerPointToLatLng = function (p) { return versLieu(L.point(p).add(posPane())); };
+    map.setView = function (ll, z, o) { return L.Map.prototype.setView.call(map, ll, z == null ? map.getZoom() : z, { reset: true }); };
+    map.flyTo = map.setView;
+    map.on('moveend', versGL); map.on('resize', tailler);
+    cont.addEventListener('pointerdown', appui, true); cont.addEventListener('pointermove', bouge, true); cont.addEventListener('contextmenu', menuApresRotation, true);
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.addEventListener(t, touches, { capture: true, passive: true }); });
+    cont.addEventListener('wheel', roulette, { capture: true, passive: false }); document.addEventListener('keydown', touche); document.addEventListener('keyup', touche); window.addEventListener('blur', lacher);
+    calibrer();
+    ['mousedown', 'touchstart'].forEach(function (t) { map.getPane('markerPane').addEventListener(t, pasLesPoints); });
+    gl.on('render', suivre); gl.on('moveend', deGLbientot); gl.on('rotate', capChange);
+    gl.on('movestart', function () { document.body.classList.add('relief-bouge'); });
+    document.body.classList.add('relief');
+    SM.applyLayers(); deGL();
+    gl.easeTo({ pitch: PENTE, duration: 900 });
+  }
+  function tailler() { if (gl) gl.resize(); }
+  function debrancher() {
+    var pane = map.getPane('mapPane'), cont = map.getContainer(), d = map.dragging, c = gl.getCenter(), z = gl.getZoom() + 1;
+    map.off('moveend', versGL); map.off('resize', tailler); gl.off('render', suivre); gl.off('moveend', deGLbientot);
+    ['latLngToLayerPoint', 'layerPointToLatLng', 'setView', 'flyTo'].forEach(function (n) { delete map[n]; });
+    ['enable', 'disable', 'enabled', 'moved'].forEach(function (n) { delete d[n]; });
+    if (propre.drag) d.enable();
+    HANDLERS.forEach(function (h) { if (propre[h]) map[h].enable(); });
+    cont.removeEventListener('pointerdown', appui, true); cont.removeEventListener('pointermove', bouge, true); cont.removeEventListener('contextmenu', menuApresRotation, true);
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.removeEventListener(t, touches, true); });
+    cont.removeEventListener('wheel', roulette, true); document.removeEventListener('keydown', touche); document.removeEventListener('keyup', touche); window.removeEventListener('blur', lacher); lacher();
+    ['mousedown', 'touchstart'].forEach(function (t) { map.getPane('markerPane').removeEventListener(t, pasLesPoints); });
+    parent0.appendChild(pane); document.body.classList.remove('relief', 'relief-bouge');
+    etat = 'non'; cam = null;
+    map.setView([c.lat, c.lng], Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z)), { reset: true });
+    SM.applyLayers(); map.fire('smrelief', { on: false });
+    // le relief reste visible dessous, le temps que la carte 2D charge ses tuiles : pas d'écran vide
+    var g = gl, b = boite; gl = null; boite = null; b.style.pointerEvents = 'none';
+    setTimeout(function () { g.remove(); b.remove(); }, 1200);
+  }
+
+  // ---------- Ouvrir / fermer ----------
+  function peindre() {
+    if (!btn) return;
+    var on = etat === 'oui' || etat === 'charge';
+    btn.textContent = on ? '2D' : '3D'; btn.classList.toggle('charge', etat === 'charge');
+    btn.title = on ? 'Revenir à la carte à plat' : 'Mettre la carte en relief'; btn.setAttribute('aria-label', btn.title);
+  }
+  function echec(m) {
+    if (gl) { try { gl.remove(); } catch (e) { /* déjà arrêté */ } gl = null; } if (boite) { boite.remove(); boite = null; }
+    etat = 'non'; auto = false; peindre(); SM.toast(m, { kind: 'warn' });
+  }
+  function open() {
+    if (etat !== 'non') return;
+    if (!navigator.onLine) { SM.toast('Le relief a besoin d’internet : la carte reste à plat.', { kind: 'warn' }); return; }
+    etat = 'charge'; peindre();
+    charger().then(function () {
+      if (etat !== 'charge') return;
+      var c = map.getCenter();
+      boite = document.createElement('div'); boite.className = 'relief-gl'; map.getContainer().insertBefore(boite, map.getContainer().firstChild);
+      vus = {}; terrain = '';
+      gl = new ML.Map({
+        container: boite, style: style(), center: [c.lng, c.lat], zoom: map.getZoom() - 1, attributionControl: false,
+        minZoom: 1, maxZoom: 21.5, maxPitch: 85, pixelRatio: Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2),
+        canvasContextAttributes: { antialias: !mobile, powerPreference: 'high-performance' },
+        fadeDuration: 0, keyboard: false, transformCameraUpdate: auDessus, refreshExpiredTiles: false, maxTileCacheSize: mobile ? 60 : 200, trackResize: false
+      });
+      window.SM3D.gl = gl;
+      gl.on('error', function () { /* une tuile absente n'est pas une panne : le trou est comblé par le niveau au-dessus */ });
+      gl.once('load', function () {
+        if (etat !== 'charge') return;
+        couchesTraces(); majFonds(); majTraces();
+        var fait = false, go = function () { if (fait || etat !== 'charge') return; fait = true; brancher(); peindre(); };
+        gl.once('idle', go); setTimeout(go, 3500);
+      });
+    }).catch(function (e) { echec('Relief indisponible sur cet appareil (' + ((e && e.message) || 'erreur') + ').'); });
+  }
+  function close(suite) {
+    if (etat === 'charge') { etat = 'non'; if (gl) { gl.remove(); gl = null; } if (boite) { boite.remove(); boite = null; } peindre(); return; }
+    if (etat !== 'oui') return;
+    if (suite === true) { gl.stop(); debrancher(); peindre(); return; }   // tout de suite (export vidéo)
+    gl.easeTo({ pitch: 0, bearing: 0, duration: 450 });
+    etat = 'ferme'; setTimeout(function () { if (etat === 'ferme') { etat = 'oui'; debrancher(); peindre(); } }, 480);
+  }
+  function toggle() { auto = false; if (etat === 'non') open(); else close(); }
+  if (btn) btn.addEventListener('click', toggle);
+
+  // Appelé à chaque changement de fond : un fond LiDAR se regarde en relief ; en le quittant, on retrouve la vue d'avant.
+  function fondChange() {
+    var b = SM.S.base;
+    if (actif()) majFonds();
+    if (b === fondVu) return;
+    var d = SM.LAYERS[b]; fondVu = b;
+    if (d && d.lidar) { if (etat === 'non') { auto = true; open(); } } else if (auto) { auto = false; close(); }
+  }
+
+  window.SM3D = {
+    open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
+    cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
+    gl: null
+  };
+  peindre(); fondChange();
+})();

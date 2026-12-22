@@ -3,6 +3,16 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.12.0 — 22 décembre 2026
+
+- **Bouton 2D/3D : n'importe quel fond de carte se met en relief**, avec les vraies altitudes de l'IGN. La carte garde le même endroit, le même fond et les mêmes outils ; en repassant en 2D, on retrouve la vue de dessus au même endroit.
+- **L'interface ne change plus du tout** quand on change de fond ou qu'on passe en 3D : itinéraire, azimuts, points, menus et recherche fonctionnent sur le relief comme à plat.
+- **Deux fonds LiDAR** : « sol nu » (chemins creux, murets, anciens remparts, sans la végétation) et « arbres et bâtiments » (tout ce qui dépasse du sol, en couleurs). Leurs vignettes sont de vraies captures du même lieu, la cité de Carcassonne. L'ancien relief 3D est retiré.
+- **Gestes calibrés pour de vraies mains** (doigts, souris, pavé tactile, clavier) : la carte reconnaît ce que vous voulez faire (zoomer, tourner ou incliner) et ignore les petits mouvements involontaires. Deux doigts : écarter pour zoomer, tourner, ou glisser ensemble vers le haut pour incliner. Souris : clic droit maintenu. Clavier : flèches pour avancer, Maj + flèches pour tourner et incliner, + et − pour zoomer.
+- **On ne traverse plus le sol.** Au plus près, on est comme debout sur place, et on avance au ras du terrain.
+- Une épingle d'itinéraire ne se « lâche » plus toute seule pendant qu'on la déplace.
+- Le relief demande une connexion Internet.
+
 ## 2.11.12 — 21 décembre 2026
 
 - **Le relief 3D est maintenant un fond de carte comme un autre, pas un mode à part.** Avant, l'ouvrir masquait toute la barre d'outils (recherche, itinéraire/azimut, zoom, « Fonds et infos »…) ; ce n'est plus le cas, elle reste affichée et utilisable par-dessus. Le zoom +/- et la recherche de lieu agissent maintenant sur la caméra du globe quand le relief 3D est affiché, au lieu de ne rien faire. Le bouton « 3D » séparé de la barre d'itinéraire/azimut a été retiré (plus besoin : le relief 3D s'ouvre depuis « Fonds et infos », comme les autres fonds) ; le choix du fond 3D (photo/plan/relief) et le retour à la 2D se font maintenant depuis les mêmes boutons de zoom que la carte 2D, repliés quand on quitte le relief.
