@@ -218,3 +218,16 @@ test('Ce qu\'on voit d\'ici : un mur cache ce qui est derrière', () => {
   const v = Lu.visible((x, y) => (x > 50 && x < 60 ? 20 : 0), 1.7, 500, 200), en = (x, y) => v[Math.floor((y + 500) / 5) * 200 + Math.floor((x + 500) / 5)];
   assert.equal(en(-300, 0), 2); assert.equal(en(200, 0), 1); assert.equal(en(30, 0), 2); assert.equal(en(490, 490), 0);
 });
+
+test('vidéo : le fichier WebM a sa durée, ses paquets et des repères qui tombent juste', () => {
+  const W = require('../js/webm.js'), ims = [];
+  for (let i = 0; i < 130; i++) ims.push({ data: new Uint8Array(200 + i).fill(i), t: i * 1000 / 30, cle: i % 60 === 0 });
+  const b = Buffer.concat(W.fichier({ w: 640, h: 360, codec: 'V_VP8', images: ims, duree: 130000 / 30 }));
+  assert.equal(b.readUInt32BE(0), 0x1A45DFA3);
+  const paquets = []; for (let i = -1; (i = b.indexOf(Buffer.from([0x1F, 0x43, 0xB6, 0x75]), i + 1)) >= 0;) paquets.push(i);
+  assert.equal(paquets.length, 3);
+  const seg = b.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67])), l = Math.clz32(b[seg + 4]) - 23, debut = seg + 4 + l, vus = [];
+  for (let i = -1; (i = b.indexOf(Buffer.from([0xF1, 0x86]), i + 1)) >= 0 && i < paquets[0];) vus.push(b.readUIntBE(i + 2, 6) + debut);
+  assert.deepEqual(vus, paquets);
+  assert.ok(Math.abs(b.readDoubleBE(b.indexOf(Buffer.from([0x44, 0x89, 0x88])) + 3) - 4333.33) < 0.01);
+});

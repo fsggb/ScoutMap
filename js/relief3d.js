@@ -471,7 +471,7 @@
     var c = gl.getCenter(), r = Math.PI / 180, t = performance.now(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1);
     var but = { lng: c.lng + (ll[1] - c.lng) * k, lat: c.lat + (ll[0] - c.lat) * k }, pente = haut > 60 ? Math.max(48, 72 - 14 * Math.log(haut / 60) / Math.LN10) : 82 - 10 * Math.log(haut / 2) / Math.log(30);   // à hauteur d'homme : droit devant
     var p = gl.getPitch() + (pente - gl.getPitch()) * kc, sol = altitude([but.lng, but.lat]) || 0;
-    if (volSol == null || t - volT > 1000) volSol = sol; volT = t;
+    if (volSol == null || dt > 5 || t - volT > 8000) volSol = sol; volT = t;
     volSol += (sol - volSol) * (1 - Math.exp(-dt * 0.8));   // la caméra ne tressaute pas à chaque arbre ou talus
     var h = Math.max(1.7, haut * 0.6, Math.min(haut * 1.6, haut + volSol - sol)), dist = h / Math.cos(p * r);
     var z = Math.min(21.5, Math.log(gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(but.lat * r) / (512 * dist)) / Math.LN2), kz = 1 - Math.exp(-dt * 2);

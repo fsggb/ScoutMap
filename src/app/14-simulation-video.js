@@ -98,7 +98,8 @@
     $('#sim-vit').value = glissiere(VOL.vit, VOL.vmin, VOL.vmax);
     $('#sim-vit-v').textContent = rond(VOL.vit) + ' km/h'; volTemps(); volGarde();
   }
-  function volTemps() { var t = SIM.cum && SIM.open ? SIM.cum[SIM.cum.length - 1] / (VOL.vit / 3.6) : 0; $('#sim-vit-t').textContent = t ? ' (' + (t < 90 ? Math.round(t) + ' s' : G.fmtDur(t)) + ' de vol)' : ''; }
+  function duree(t) { return t < 90 ? Math.round(t) + ' s' : G.fmtDur(t); }
+  function volTemps() { $('#sim-vit-t').textContent = SIM.cum && SIM.open ? ' (' + duree(SIM.cum[SIM.cum.length - 1] / (VOL.vit / 3.6)) + ' de vol)' : ''; }
   function volHauteur(h) {
     VOL.haut = borne(h, VOL.min, VOL.max);
     $('#sim-haut').value = glissiere(VOL.haut, VOL.min, VOL.max);
@@ -176,6 +177,7 @@
     volHauteur(VOL.haut * Math.exp(Math.max(-120, Math.min(120, dy)) * (e.ctrlKey ? 0.01 : 0.0018)));
   }, { capture: true, passive: false });
   document.addEventListener('keydown', function (e) {
+    if (SIM.rec && !e.target.closest('.recbar')) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // on ne bouge pas la caméra pendant qu'on filme
     var k = { ArrowUp: 1.12, '-': 1.12, ArrowDown: 1 / 1.12, '+': 1 / 1.12, '=': 1 / 1.12 }[e.key], kv = { ArrowRight: 1.12, ArrowLeft: 1 / 1.12 }[e.key];
     if (!(k || kv) || !enVol() || e.ctrlKey || e.metaKey || e.altKey || (document.activeElement && document.activeElement.closest('input,select,textarea,[contenteditable]'))) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (k) volHauteur(VOL.haut * k); else volVitesse(VOL.vit * kv, true);
@@ -264,8 +266,11 @@
       if (l.type === 'route') l.data.wps.forEach(function (w, i) { dot(P(w.lat, w.lon), 12, { start: '#1a7f37', end: '#b4232c', via: '#000761' }[clsOf(l.data, i)], lblOf(l.data, i)); });
       else if (l.type === 'az') l.data.pts.forEach(function (w, i) { dot(P(w[0], w[1]), 11, '#c6a24e', String(i + 1), '#000761'); });
     });
-    // curseur
-    var q = P(r.lat, r.lon);
+    habillage(ctx, W, H, pos, strip, P(r.lat, r.lon));
+  }
+  // Par-dessus la carte, à plat ou en relief : curseur (au point q), titre, chiffres, profil d'altitude, mentions.
+  function habillage(ctx, W, H, pos, strip, q) {
+    var r = simAt(pos), pts = SIM.prof.pts;
     ctx.beginPath(); ctx.arc(q.x, q.y, 15, 0, 6.2832); ctx.fillStyle = '#000761'; ctx.fill();
     ctx.beginPath(); ctx.arc(q.x, q.y, 12.5, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill();
     ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, 6.2832); ctx.fillStyle = '#c6a24e'; ctx.fill();
@@ -298,8 +303,8 @@
   // Recadre la carte sur le parcours, attend les tuiles, puis enregistre la simulation.
   function exportVideo(strip) {
     if (!SIM.open || !SIM.prof) { toast('Ouvrez d’abord la simulation d’un parcours.'); return; }
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast('Ce navigateur ne sait pas enregistrer de vidéo : essayez Chrome, Edge ou Firefox récent.'); return; }
-    if (window.SM3D && SM3D.actif()) SM3D.close(true);   // la vidéo se fabrique à partir de la carte à plat
+    if ((!window.MediaRecorder && !window.VideoEncoder) || !HTMLCanvasElement.prototype.captureStream) { toast('Ce navigateur ne sait pas enregistrer de vidéo : essayez Chrome, Edge ou Firefox récent.'); return; }
+    if (window.SM3D && SM3D.actif()) { filmerVol(strip); return; }   // en relief, on filme le survol
     var mapEl = map.getContainer(), W = mapEl.clientWidth - (mapEl.clientWidth % 2), H = mapEl.clientHeight - (mapEl.clientHeight % 2);
     var saveC = map.getCenter(), saveZ = map.getZoom();
     REC.cancel = false; SIM.rec = true; SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); closePops(); map.closePopup();
@@ -333,6 +338,100 @@
       })(performance.now());
     });
   }
+  // ---------- Vidéo du survol ----------
+  // Le vol est refait image par image : la caméra avance de 1/30 s, on laisse un instant au paysage pour arriver, on prend l'image.
+  // La vidéo est donc fluide même si l'appareil est lent. Sans VideoEncoder (vieux navigateurs), on enregistre en direct.
+  var IPS = 30;
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function camescope(canvas) {
+    var w = canvas.width, h = canvas.height, debit = Math.round(Math.max(4e6, Math.min(14e6, w * h * IPS * 0.12)));
+    var essai = function (liste) {
+      if (!window.VideoEncoder || !liste.length) return Promise.resolve(null);
+      var c = { codec: liste[0], width: w, height: h, bitrate: debit, framerate: IPS, latencyMode: 'quality' };
+      return VideoEncoder.isConfigSupported(c).then(function (r) { return r.supported ? c : essai(liste.slice(1)); }, function () { return essai(liste.slice(1)); });
+    };
+    return essai(['vp09.00.41.08', 'vp8']).then(function (cfg) {
+      if (cfg) {
+        var images = [], panne = null, n = 0;
+        var enc = new VideoEncoder({ error: function (e) { panne = e; }, output: function (c) { var d = new Uint8Array(c.byteLength); c.copyTo(d); images.push({ data: d, t: c.timestamp / 1000, cle: c.type === 'key' }); } });
+        enc.configure(cfg);
+        return {
+          image: function () {
+            if (panne) throw panne;
+            var f = new VideoFrame(canvas, { timestamp: Math.round(n * 1e6 / IPS), duration: Math.round(1e6 / IPS) }); enc.encode(f, { keyFrame: n % (2 * IPS) === 0 }); f.close(); n++;
+            return (function attendre() { return enc.encodeQueueSize > 5 && !panne ? pause(10).then(attendre) : Promise.resolve(); })();
+          },
+          fin: function () { return enc.flush().then(function () { enc.close(); return new Blob(SMWebm.fichier({ w: w, h: h, codec: cfg.codec === 'vp8' ? 'V_VP8' : 'V_VP9', images: images, duree: n * 1000 / IPS }), { type: 'video/webm' }); }); },
+          jeter: function () { if (enc.state !== 'closed') enc.close(); }
+        };
+      }
+      var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '', bouts = [];
+      var rec = new MediaRecorder(canvas.captureStream(IPS), mime ? { mimeType: mime, videoBitsPerSecond: debit } : {});
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) bouts.push(e.data); }; rec.start(500);
+      return {
+        direct: true, image: function () { return Promise.resolve(); }, jeter: function () { if (rec.state !== 'inactive') rec.stop(); },
+        fin: function () { return new Promise(function (ok) { rec.onstop = function () { ok(new Blob(bouts, { type: rec.mimeType || mime || 'video/webm' })); }; rec.stop(); }); }
+      };
+    });
+  }
+  function reperesVus() {   // épingles visibles à l'écran : ce qui est loin d'abord
+    var out = [];
+    map.eachLayer(function (l) {
+      var e = l instanceof L.Marker && l._icon && l._icon.querySelector('.pin'); if (!e) return;
+      var q = map.latLngToContainerPoint(l.getLatLng()); if (q.x < -900 || q.y < -900) return;
+      var c = getComputedStyle(e); out.push({ x: q.x, y: q.y, t: e.getAttribute('data-l') || '', fond: (c.getPropertyValue('--pc') || '').trim() || c.backgroundColor, encre: c.color });
+    });
+    return out.sort(function (a, b) { return a.y - b.y; });
+  }
+  var EPINGLE = new Path2D('M16 41C16 41 3 26.5 3 15.5 3 8 8.8 2 16 2s13 6 13 13.5C29 26.5 16 41 16 41z');
+  function dessinerVol(ctx, k, W, H, strip) {
+    var g = document.body.getAttribute('data-pt') === 'epingle', r = simAt(SIM.pos);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#cfe0ee'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(SM3D.gl.getCanvas(), 0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    reperesVus().forEach(function (p) {
+      var cy = g ? p.y - 26.5 : p.y;
+      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.fillStyle = p.fond;
+      if (g) { ctx.save(); ctx.translate(p.x - 16, p.y - 42); ctx.stroke(EPINGLE); ctx.fill(EPINGLE); ctx.restore(); }   // même forme qu'à l'écran (css/style.css)
+      else { ctx.beginPath(); ctx.arc(p.x, cy, 13, 0, 6.2832); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = p.encre; ctx.font = '700 12px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.t, p.x, cy + 0.5);
+    });
+    habillage(ctx, W, H, SIM.pos, strip, map.latLngToContainerPoint([r.lat, r.lon]));
+  }
+  function filmerVol(strip) {
+    var gl = SM3D.gl, boite = map.getContainer(), W = boite.clientWidth, H = boite.clientHeight, cv = gl.getCanvas();
+    var k = Math.min(cv.width / W, 1920 / Math.max(W, H)), canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * k / 2) * 2; canvas.height = Math.round(H * k / 2) * 2;
+    var ctx = canvas.getContext('2d'), cam = null, avant = 0, verrou = null;
+    REC.cancel = REC.fin = false; SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); if (VOL.boucle) VOL.stop = true;
+    closePops(); map.closePopup(); hideCtx(); SIM.rec = true; document.body.classList.add('en-rec'); $('#rec-fin').hidden = false;
+    recBar('Préparation du survol…');
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (v) { verrou = v; if (!SIM.rec) v.release(); }, function () { /* refusé */ });
+    function photo() {   // l'image se prend pendant l'affichage : après, le navigateur l'efface
+      return new Promise(function (ok, non) { gl.once('render', function () { try { dessinerVol(ctx, k, W, H, strip); ok(); } catch (e) { non(e); } }); gl.triggerRepaint(); });
+    }
+    function paysage(ms) { var t0 = performance.now(); return (function voir() { return REC.cancel || performance.now() - t0 > ms || (gl.areTilesLoaded() && !gl.isMoving()) ? Promise.resolve() : pause(25).then(voir); })(); }
+    function placer() { volCamera(99); simRender(false); }
+    function fixe(n) { return n <= 0 || REC.cancel ? Promise.resolve() : photo().then(cam.image).then(cam.direct ? function () { return pause(1000 / IPS); } : null).then(function () { return fixe(n - 1); }); }
+    function voler() {
+      if (REC.cancel || REC.fin || SIM.pos >= SIM.tot) return Promise.resolve();
+      var t = performance.now(), dt = cam.direct ? Math.min(1, (t - avant) / 1000) : 1 / IPS; avant = t;
+      SIM.pos = volAvance(dt); volCamera(dt); simRender(false);
+      recBar('Vidéo du survol… ' + Math.floor(simAt(SIM.pos).d / SIM.cum[SIM.cum.length - 1] * 100) + ' %');
+      return (cam.direct ? Promise.resolve() : paysage(200)).then(photo).then(cam.image).then(voler);
+    }
+    function ranger() {
+      SIM.rec = false; document.body.classList.remove('en-rec'); $('#rec-fin').hidden = true; recBar(''); if (verrou) verrou.release();
+      if (SIM.open && SM3D.actif()) { SIM.pos = 0; simRender(false); }
+    }
+    SIM.pos = 0; traceDebut(); placer();
+    pause(300).then(function () { return paysage(9000); }).then(function () { placer(); return paysage(4000); })
+      .then(function () { return camescope(canvas); }).then(function (c) { cam = c; return fixe(20); })
+      .then(function () { avant = performance.now(); return voler(); }).then(function () { return fixe(IPS); })
+      .then(function () { if (REC.cancel) { cam.jeter(); return null; } recBar('Assemblage de la vidéo…'); return cam.fin(); })
+      .then(function (b) { ranger(); if (b) showVideo(b, b.type); else toast('Enregistrement annulé.'); })
+      .catch(function (e) { if (cam) cam.jeter(); ranger(); toast('Enregistrement impossible : ' + ((e && e.message) || e), { kind: 'warn' }); });
+  }
   function showVideo(blob, mime) {
     if (REC.url) URL.revokeObjectURL(REC.url);
     REC.url = URL.createObjectURL(blob);
@@ -344,9 +443,14 @@
     var v = $('#vid-preview'); v.play && v.play().catch(function () { /* lecture automatique refusée */ });
   }
   function closeVideo() { var d = $('#dlg-video-done'); if (d.open) d.close(); $('#vid-preview').removeAttribute('src'); if (REC.url) { URL.revokeObjectURL(REC.url); REC.url = null; } }
-  $('#sim-video').addEventListener('click', function () { $('#vid-dur').textContent = SIM.dur + ' s'; openDlg('dlg-video'); });
+  $('#sim-video').addEventListener('click', function () { 
+    var vol = !!(window.SM3D && SM3D.actif());
+    $('#vid-plat').hidden = vol; $('#vid-vol').hidden = !vol; $('#vid-dur').textContent = SIM.dur + ' s';
+    $('#vid-haut').textContent = $('#sim-haut-v').textContent; $('#vid-vit').textContent = $('#sim-vit-v').textContent; $('#vid-temps').textContent = duree(SIM.cum[SIM.cum.length - 1] / (VOL.vit / 3.6));
+    openDlg('dlg-video'); });
   $('#vid-cancel').addEventListener('click', function () { $('#dlg-video').close(); });
   $('#vid-go').addEventListener('click', function () { $('#dlg-video').close(); exportVideo($('#vid-profile').checked); });
+  $('#rec-fin').addEventListener('click', function () { REC.fin = true; });
   $('#rec-cancel').addEventListener('click', function () { REC.cancel = true; });
   $('#vid-save').addEventListener('click', function () {
     var a = document.createElement('a'); a.href = REC.url; a.download = REC.name; document.body.appendChild(a); a.click(); a.remove();

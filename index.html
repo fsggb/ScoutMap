@@ -421,7 +421,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
       <label class="field" id="sim-vit-f" hidden><span>Vitesse : <b id="sim-vit-v">480 km/h</b><span id="sim-vit-t"></span></span><input type="range" id="sim-vit" min="0" max="100" step="1" value="87" aria-label="Vitesse du survol en kilomètres par heure"></label>
       <label class="check"><input type="checkbox" id="sim-follow" checked> La carte suit le curseur</label>
       <button type="button" class="btn-primary block" id="sim-video"><svg class="ic"><use href="#i-download"/></svg>Exporter en vidéo…</button>
-      <p class="note">La vidéo recadre d’abord la carte sur tout le parcours, puis enregistre la simulation. Vous choisissez ensuite de l’enregistrer ou non.</p>
+      <p class="note">En 2D, la vidéo montre tout le parcours vu de dessus ; en 3D, elle filme le survol. Vous choisissez ensuite de l’enregistrer ou non.</p>
       <button type="button" class="btn-ghost block" id="sim-close">Fermer la simulation</button>
     </section>
 
@@ -505,7 +505,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <p class="note">Le zoom reste libre. Échelle calculée pour un affichage à 96 ppp, identique à l’impression « carte à l’échelle » à 100 %.</p>
       </div>
 
-      <div class="recbar" id="recbar" hidden><i class="rec-dot"></i><span id="rec-txt">Enregistrement…</span><button type="button" class="hint-btn" id="rec-cancel">Annuler</button></div>
+      <div class="recbar" id="recbar" hidden><i class="rec-dot"></i><span id="rec-txt">Enregistrement…</span><button type="button" class="hint-btn" id="rec-fin" title="Arrêter ici et garder ce qui est déjà filmé" hidden>Terminer</button><button type="button" class="hint-btn" id="rec-cancel">Annuler</button></div>
 
       <button type="button" class="coordbox" id="coords" title="Coordonnées WGS 84 au curseur (cliquer pour copier)">—</button>
     </div>
@@ -596,7 +596,8 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 
 <dialog id="dlg-video">
   <h2>Exporter la simulation en vidéo</h2>
-  <p class="dlg-sub">La carte est d’abord recadrée sur l’ensemble du parcours, puis la simulation est enregistrée (<b id="vid-dur">6 s</b>). Rien n’est enregistré sur votre ordinateur sans votre accord.</p>
+  <p class="dlg-sub" id="vid-vol" hidden>Le survol en 3D est filmé tel que vous le voyez : caméra à <b id="vid-haut">400 m</b>, <b id="vid-vit">480 km/h</b>, soit une vidéo de <b id="vid-temps">1 min</b>. La fabrication prend souvent plus de temps que la vidéo elle-même : gardez la page ouverte. Rien n’est enregistré sur votre appareil sans votre accord.</p>
+  <p class="dlg-sub" id="vid-plat">La carte est d’abord recadrée sur l’ensemble du parcours, puis la simulation est enregistrée (<b id="vid-dur">6 s</b>). Rien n’est enregistré sur votre ordinateur sans votre accord.</p>
   <div class="checks"><label><input type="checkbox" id="vid-profile" checked> Afficher le profil d’altitude dans la vidéo</label></div>
   <div class="dlg-actions"><button type="button" class="btn-ghost" id="vid-cancel">Annuler</button><button type="button" class="btn-primary" id="vid-go">Lancer l’enregistrement</button></div>
 </dialog>
@@ -668,6 +669,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/gestes.js?v=__V__"></script>
 <script src="js/relief3d.js?v=__V__"></script>
 <script src="js/lumiere.js?v=__V__"></script>
+<script src="js/webm.js?v=__V__"></script>
 <script src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
 </body>
 </html>

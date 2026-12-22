@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.16.0 — 22 décembre 2026
+
+- **La vidéo exportée en 3D est maintenant celle du survol** : même caméra, même hauteur, même vitesse, même tracé dessiné au passage. Elle est fabriquée image par image, donc fluide même si l'appareil est lent. « Terminer » arrête quand on veut et garde ce qui est déjà filmé.
+- En 2D, la vidéo reste celle de tout le parcours vu de dessus.
+
 ## 2.15.0 — 22 décembre 2026
 
 - **Survol : vitesse réglable en km/h** (de 3 à 1 000), avec la durée du vol affichée : réglette du panneau, ou flèches gauche et droite. Elle est constante, en montée comme en descente. Tant qu'on n'y touche pas, elle s'adapte à la hauteur.
