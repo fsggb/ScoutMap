@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
     private FrameLayout cadre;
     private JavaScriptReplyProxy page;                 // la page affichée, pour lui parler
     private final List<String> aDire = new ArrayList<>();
-    private final ExecutorService fond = Executors.newSingleThreadExecutor();
+    private static final ExecutorService fond = Executors.newSingleThreadExecutor();   // partagé : une mise à jour en cours survit à la fermeture de l'écran
+    private final Handler plusTard = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> choix;
     private int veilles = 0, compte = 100;
     private long derniereVerif = 0;
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
 
     // ---------- Pont avec la page ----------
     static String json(Object... kv) { JSONObject j = new JSONObject(); try { for (int i = 0; i < kv.length; i += 2) j.put((String) kv[i], kv[i + 1]); } catch (org.json.JSONException e) { throw new IllegalArgumentException(e); } return j.toString(); }
-    private void dire(String m) { if (page != null) page.postMessage(m); else aDire.add(m); }
+    private void dire(String m) { if (isDestroyed()) return; if (page != null) page.postMessage(m); else aDire.add(m); }
 
     private void message(String texte, JavaScriptReplyProxy r) {
         page = r; for (String m : aDire) r.postMessage(m); aDire.clear();
@@ -191,8 +192,8 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) { refuser(r, id, String.valueOf(e.getMessage())); }
     }
-    private void repondre(JavaScriptReplyProxy r, int id, Object v) { r.postMessage(json("id", id, "valeur", v)); }
-    private void refuser(JavaScriptReplyProxy r, int id, String m) { r.postMessage(json("id", id, "erreur", m)); }
+    private void repondre(JavaScriptReplyProxy r, int id, Object v) { if (!isDestroyed()) r.postMessage(json("id", id, "valeur", v)); }
+    private void refuser(JavaScriptReplyProxy r, int id, String m) { if (!isDestroyed()) r.postMessage(json("id", id, "erreur", m)); }
     private void ecran() { if (veilles > 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
 
     private int ouvrirFichier(String nom, String mime) throws IOException {
@@ -293,7 +294,7 @@ public class MainActivity extends Activity {
         super.onResume(); web.onResume();
         if (SystemClock.elapsedRealtime() - derniereVerif > 6 * 3600_000L || derniereVerif == 0) {   // au lancement, puis toutes les 6 heures au plus
             derniereVerif = SystemClock.elapsedRealtime();
-            new Handler(Looper.getMainLooper()).postDelayed(() -> fond.execute(() -> site.mettreAJour(new Site.Suite() {
+            plusTard.postDelayed(() -> fond.execute(() -> site.mettreAJour(new Site.Suite() {
                 public void nouvelle(String v) { runOnUiThread(() -> dire(json("evenement", "nouvelle", "version", v))); }
                 public void reinstaller() { runOnUiThread(() -> dire(json("evenement", "reinstaller"))); }
             })), 8000);
@@ -301,5 +302,5 @@ public class MainActivity extends Activity {
     }
     // On n'arrête pas la page en arrière-plan : le partage de position et les appels en cours continuent tant qu'Android le permet.
     @Override protected void onStop() { super.onStop(); CookieManager.getInstance().flush(); }
-    @Override protected void onDestroy() { cadre.removeAllViews(); web.destroy(); fond.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { cadre.removeAllViews(); plusTard.removeCallbacksAndMessages(null); page = null; web.destroy(); super.onDestroy(); }
 }

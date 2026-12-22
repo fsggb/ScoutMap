@@ -55,10 +55,11 @@ public class EssaiTest {
     }
     @Test public void b_carteEnLigneEtRelief() throws Exception {
         reseau(true); attendre("retour du réseau", "navigator.onLine", 40);
-        js("(SM.S.panelOpen=false,document.querySelector('.rail-btn[data-rail=\"route\"]').click(),SM.closePanel(),SM.map.setView([45.3,5.77],13),1)");
+        assertEquals("1", js("(SM.openOffline(),document.getElementById('off-pop').hidden=true,SM.closePanel(),SM.map.setView([45.3,5.77],13),1)"));
         attendre("fond de carte", "[].some.call(document.querySelectorAll('.leaflet-tile-loaded'),function(i){return i.naturalWidth>1})", 60);
         Thread.sleep(4000); photo("2-carte");
         assertEquals("webgl2", "true", js("!!document.createElement('canvas').getContext('webgl2')"));
+        js("[].filter.call(document.querySelectorAll('button'),function(b){return b.textContent.trim()==='3D'&&b.offsetParent})[0].click()"); Thread.sleep(12000); photo("2b-relief");
     }
     @Test public void c_enregistrerUnFichier() throws Exception {
         js("(function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['x'.repeat(2000000)],{type:'text/plain'}));a.download='essai-scoutmap.txt';a.click();return 1})()");
