@@ -37,14 +37,19 @@ public class EssaiTest {
         photo("echec"); fail(quoi + " : " + r);
     }
     private static void photo(String nom) throws Exception {
-        Bitmap b = ui.takeScreenshot(); File d = new File("/sdcard/Android/data/fr.fsggb.scoutmap/files/essai"); d.mkdirs();
+        Bitmap b = ui.takeScreenshot(); File d = ctx.getExternalFilesDir("essai");
         try (OutputStream o = new FileOutputStream(new File(d, nom + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 90, o); }
     }
     private static void ouvrir(Intent i) { i.setClass(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); app = (MainActivity) InstrumentationRegistry.getInstrumentation().startActivitySync(i); }
 
+    private static final String PRETE = "!!(window.SM&&SM.map&&SM.openFiles&&SM.transfert&&window.SCOUTMAP_ANDROID&&document.readyState==='complete')";
+    @Rule public org.junit.rules.TestName essai = new org.junit.rules.TestName();
+    /** L'outil d'essai ferme l'application après chaque étape : on la rouvre. */
+    @Before public void rouvrir() throws Exception { if (essai.getMethodName().startsWith("a_")) return; ouvrir(new Intent(Intent.ACTION_MAIN)); attendre("réouverture", PRETE, 60); }
+
     @Test public void a_premierDemarrageSansReseau() throws Exception {
         reseau(false); long t = SystemClock.elapsedRealtime(); ouvrir(new Intent(Intent.ACTION_MAIN));
-        attendre("démarrage sans réseau", "!!(window.SM&&SM.map&&SM.openFiles&&SM.transfert&&window.SCOUTMAP_ANDROID)", 60);
+        attendre("démarrage sans réseau", PRETE, 60);
         Log.i("ESSAI", "prête sans réseau en " + (SystemClock.elapsedRealtime() - t) + " ms, " + js("navigator.userAgent"));
         assertEquals("false", js("navigator.onLine")); Thread.sleep(3000); photo("1-sans-reseau");
     }
