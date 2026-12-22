@@ -1,0 +1,41 @@
+name: Application Android
+
+# Essaie l'application dans un Android simulé quand sa partie propre change (android/). Le reste est couvert par les tests du site.
+on:
+  push:
+    paths: ['android/**', 'scripts/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    name: Essai sur Android simulé
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Construire (site embarqué daté d'hier, pour essayer la mise à jour)
+        run: |
+          scripts/site.sh android/build/embarque/site
+          rm -f android/build/embarque/site/assets/tuto-*.mp4
+          sed -i 's/"date":[0-9]*/"date":1/' android/build/embarque/site/version.json
+          cd android && ./gradlew -q assembleDebug assembleDebugAndroidTest
+      - name: Accélération de l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: scripts/essai-android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: photos-ecran, path: essai, if-no-files-found: ignore }

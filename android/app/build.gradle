@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+// Le numéro de version est celui de ScoutMap (package.json). « Noyau » : numéro de la partie Android seule (android/noyau.txt),
+// à augmenter quand on touche au dossier android/ : c'est lui qui déclenche la proposition de réinstaller.
+def version = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def n = version.tokenize('.').collect { it as int }
+def noyau = file('../noyau.txt').text.trim() as int
+def cle = System.getenv('CLE_FICHIER')
+
+android {
+    namespace 'fr.fsggb.scoutmap'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'fr.fsggb.scoutmap'
+        minSdk 26
+        targetSdk 35
+        versionCode n[0] * 10000 + n[1] * 100 + n[2]
+        versionName version
+        buildConfigField 'int', 'NOYAU', "$noyau"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (cle) officielle {
+            storeFile file(cle)
+            storePassword System.getenv('CLE_MOT_DE_PASSE')
+            keyAlias 'scoutmap'
+            keyPassword System.getenv('CLE_MOT_DE_PASSE')
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (cle) signingConfig signingConfigs.officielle } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // le site (scripts/site.sh) est embarqué : l'application démarre sans réseau dès la première fois
+    sourceSets.main.assets.srcDirs += '../build/embarque'
+    lint { abortOnError false }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

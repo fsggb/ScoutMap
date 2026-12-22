@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.17.0 — 22 décembre 2026
+
+- **Application Android** (fichier `ScoutMap.apk`, à télécharger depuis **Hors connexion et application**) : ScoutMap est rangée dans le téléphone et démarre sans attendre le réseau, même la première fois. Enregistrement dans Téléchargements, partage et impression du téléphone, ouverture directe des fichiers GPX, KML et PDF ScoutMap. Elle se met à jour toute seule.
+- **Emporter ses cartes et ses travaux** : un seul fichier contient les cartes hors connexion et la bibliothèque, à ouvrir dans la nouvelle application, sans rien télécharger de nouveau.
+
 ## 2.16.0 — 22 décembre 2026
 
 - **La vidéo exportée en 3D est maintenant celle du survol** : même caméra, même hauteur, même vitesse, même tracé dessiné au passage. Elle est fabriquée image par image, donc fluide même si l'appareil est lent. « Terminer » arrête quand on veut et garde ce qui est déjà filmé.

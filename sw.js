@@ -38,6 +38,7 @@ function isTile(url) { return /^https:\/\/(data\.geopf\.fr\/wmts|mapserver\.open
 self.addEventListener('fetch', function (e) {
   const req = e.request; if (req.method !== 'GET') return;
   const url = req.url;
+  if (url.indexOf('/ScoutMap/_recu/') > 0) return;   // fichier donné par l'application Android : jamais gardé
   // 1. tuiles de cartes : d'abord celles enregistrées sur l'appareil, sinon le réseau ; sans réseau, une tuile vide (pas d'erreur rouge)
   if (isTile(url)) {
     e.respondWith((async function () {

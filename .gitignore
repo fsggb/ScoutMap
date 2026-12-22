@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 
 build/
+essai/
+essai.txt
+apk/
+*.p12

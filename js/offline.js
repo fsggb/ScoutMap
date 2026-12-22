@@ -10,12 +10,12 @@
   if ('serviceWorker' in navigator && (!window.SM_VIEWER || window.SM_LIVE_ROOM) && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     // Une nouvelle version de l'application s'est installée pendant que la page était ouverte : on propose de recharger (sinon l'ancienne reste affichée).
     var avait = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait) { avait = false; toast('Une nouvelle version de ScoutMap est prête.', { kind: 'info', sticky: true, action: { label: 'Actualiser', fn: function () { location.reload(); } } }); } });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait && !window.SCOUTMAP_ANDROID) { avait = false; toast('Une nouvelle version de ScoutMap est prête.', { kind: 'info', sticky: true, action: { label: 'Actualiser', fn: function () { location.reload(); } } }); } });
     navigator.serviceWorker.register('sw.js').then(function () { swOk = true; render(); }, function () { /* sans service worker : fonctionnement normal en ligne */ });
   }
 
   // ---------- Installation (bouton « Installer l'application ») ----------
-  var deferred = null, standalone = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
+  var deferred = null, ANDROID = !!window.SCOUTMAP_ANDROID, APK = 'https://github.com/fsggb/ScoutMap/releases/latest/download/ScoutMap.apk', standalone = ANDROID || window.matchMedia && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; render(); if (SM.offRefresh) SM.offRefresh(); });
   window.addEventListener('appinstalled', function () { deferred = null; standalone = true; toast('ScoutMap est installée : retrouvez-la parmi vos applications.'); render(); });
@@ -211,7 +211,7 @@
     if (STORE.used == null) return '<p class="set-hint">Espace de stockage : information indisponible sur ce navigateur.</p>';
     var pct = STORE.quota ? Math.min(100, STORE.used / STORE.quota * 100) : 0;
     return '<div class="off-store"><div class="off-store-bar"><i style="width:' + Math.max(1, pct).toFixed(1) + '%"></i></div><small>' + fmtMb(STORE.used) + ' utilisés' + (STORE.quota ? ' sur ' + fmtMb(STORE.quota) + ' disponibles pour ScoutMap' : '') + '</small>' +
-      (STORE.persisted === true ? '<small class="ok">✓ Protégé : le navigateur ne videra pas ces cartes de lui-même.</small>' : STORE.persisted === false ? '<small class="warn">Non protégé : le navigateur peut effacer ces cartes s’il manque de place. <button type="button" class="linkbtn" data-off-persist>Protéger</button> (installer l’application aide aussi).</small>' : '') + '</div>';
+      (STORE.persisted === true ? '<small class="ok">✓ Protégé : le navigateur ne videra pas ces cartes de lui-même.</small>' : STORE.persisted === false && !ANDROID ? '<small class="warn">Non protégé : le navigateur peut effacer ces cartes s’il manque de place. <button type="button" class="linkbtn" data-off-persist>Protéger</button> (installer l’application aide aussi).</small>' : '') + '</div>';
   }
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-off-persist]') && navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function (ok) { toast(ok ? 'Cartes protégées contre l’effacement automatique.' : 'Le navigateur a refusé : installez l’application pour protéger vos cartes.', { kind: ok ? 'ok' : 'warn' }); renderStorage(); });
@@ -277,7 +277,7 @@
     var box = $('#off-box'); if (!box) return;
     var l = load(), e = estimate(), canInstall = !standalone;
     var h = '';
-    h += '<div class="off-card"><b>Application</b>' + (standalone ? '<p>ScoutMap est installée sur cet appareil.</p>' : '<p>Installez ScoutMap comme une application : une icône sur l’écran d’accueil, plein écran, et un démarrage même sans réseau.</p><button type="button" class="btn-primary sm" id="off-install">Installer l’application</button><p class="off-help" id="off-help" hidden></p>') + '</div>';
+    h += '<div class="off-card"><b>Application</b>' + (ANDROID ? androidHtml() : standalone ? '<p>ScoutMap est installée sur cet appareil.</p>' : '<p>Installez ScoutMap comme une application : une icône sur l’écran d’accueil, plein écran, et un démarrage même sans réseau.</p><button type="button" class="btn-primary sm" id="off-install">Installer l’application</button><p class="off-help" id="off-help" hidden></p>') + (ANDROID ? '' : androidHtml()) + '</div>';
     h += '<div class="off-card"><b>Enregistrer une carte pour l’utiliser sans réseau</b><p>' + (st.fmt === 'ecran' ? 'La zone enregistrée est celle affichée à l’écran.' : 'Le cadre doré sur la carte montre la zone : une feuille ' + st.fmt + ' au 1 : 25 000, avec la meilleure netteté. Déplacez la carte pour recadrer.') + '</p>';
     h += '<div class="off-layers">' + zl().map(function (x) { return '<label class="off-ck"><input type="checkbox" data-ol="' + x[0] + '"' + (st.layers[x[0]] ? ' checked' : '') + '><span class="gcal-box"></span>' + esc(x[1]) + '</label>'; }).join('') + '</div>';
     h += '<div class="off-prec" role="radiogroup" aria-label="Taille de la zone">' + FMT.map(function (f) { return '<button type="button" role="radio" aria-checked="' + (st.fmt === f[0]) + '" class="off-p' + (st.fmt === f[0] ? ' on' : '') + '" data-ofmt="' + f[0] + '"><b>' + (f[1] ? f[0] : 'Écran') + '</b><small>' + (f[1] ? Math.round(f[1] * 25 / 100) / 10 + ' × ' + Math.round(f[2] * 25 / 100) / 10 + ' km' : 'ce qui est affiché') + '</small></button>'; }).join('') + '</div>';
@@ -373,12 +373,20 @@
     'desktop-firefox': ['Firefox sur ordinateur ne sait pas installer d’application web : utilisez <b>Chrome</b> ou <b>Edge</b>, ou gardez simplement ScoutMap en favori (le hors connexion fonctionne aussi dans Firefox).'],
     'mac-safari': ['Menu <b>Fichier</b> de Safari › <b>Ajouter au Dock</b>.']
   };
+  // Application Android (fichier .apk) : lien sur les téléphones Android ; dans l'application, reprise des cartes de l'ancienne version
+  function androidHtml() {
+    if (ANDROID) return '<p class="ok">✓ Application Android : elle se met à jour toute seule.</p><p>Vos cartes et vos travaux de l’ancienne version (navigateur) se récupèrent en deux temps : préparez le fichier dans l’ancienne version, puis choisissez-le ici, dans Téléchargements.</p>' +
+      '<div class="off-transfert"><button type="button" class="btn-ghost sm" data-transfert="ancienne">1. Ouvrir l’ancienne version</button><button type="button" class="btn-primary sm" data-transfert="choisir">2. Choisir le fichier</button></div>';
+    if (!/Android/i.test(navigator.userAgent)) return '';
+    return '<p><b>Application Android</b> : plus rapide à ouvrir, fichiers, partage et impression du téléphone.</p><div class="off-transfert"><a class="btn-primary sm" href="' + APK + '">Télécharger l’application</a><button type="button" class="btn-ghost sm" data-transfert="preparer">Emporter mes cartes et travaux</button></div>';
+  }
   function installHtml() {
-    if (standalone) return '<p class="ok">✓ ScoutMap est installée sur cet appareil : elle démarre même sans réseau.</p>';
+    if (ANDROID) return androidHtml();
+    if (standalone) return '<p class="ok">✓ ScoutMap est installée sur cet appareil : elle démarre même sans réseau.</p>' + androidHtml();
     var pf = platform();
     return '<ol class="off-steps">' + (STEPS[pf] || STEPS.desktop).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
       (deferred ? '<button type="button" class="btn-primary sm" data-install>Installer l’application</button>' : '') +
-      '<p class="set-hint">Installée, ScoutMap a son icône, s’ouvre en plein écran, démarre sans réseau et ses cartes enregistrées sont mieux protégées.</p>';
+      '<p class="set-hint">Installée, ScoutMap a son icône, s’ouvre en plein écran, démarre sans réseau et ses cartes enregistrées sont mieux protégées.</p>' + androidHtml();
   }
   document.addEventListener('click', function (e) { if (e.target.closest('#setpage [data-install], #off-box [data-install]')) install(); });
   function appReady() {   // l'application elle-même est-elle gardée pour un démarrage sans réseau ?

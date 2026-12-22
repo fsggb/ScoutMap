@@ -45,10 +45,30 @@ jobs:
       - name: Notes de version (CHANGELOG.md)
         if: steps.v.outputs.exists == 'false'
         run: awk -v v="${{ steps.v.outputs.version }}" '$0 ~ "^## "v" " {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+      - uses: actions/setup-java@v4
+        if: steps.v.outputs.exists == 'false'
+        with: { distribution: temurin, java-version: 17 }
+      # Application Android : construite et signée si la clé est dans les secrets du dépôt (CLE_APPLI : fichier en base64, CLE_APPLI_MDP : mot de passe).
+      # Sinon, on reprend le dernier ScoutMap.apk publié : il se met à jour tout seul avec le contenu du site.
+      - name: Application Android
+        if: steps.v.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCAN25_KEY: ${{ secrets.SCAN25_KEY }}
+          CLE_APPLI: ${{ secrets.CLE_APPLI }}
+          CLE_MOT_DE_PASSE: ${{ secrets.CLE_APPLI_MDP }}
+        run: |
+          mkdir -p apk
+          if [ -n "$CLE_APPLI" ]; then
+            export CLE_FICHIER="$RUNNER_TEMP/cle.p12"; printf '%s' "$CLE_APPLI" | base64 -d > "$CLE_FICHIER"
+            scripts/apk.sh apk/ScoutMap.apk; rm -f "$CLE_FICHIER"
+          else
+            gh release list --limit 20 --json tagName --jq '.[].tagName' | while read -r t; do gh release download "$t" -p ScoutMap.apk -D apk 2>/dev/null && { echo "ScoutMap.apk repris de $t"; break; }; done || true
+          fi
       - name: Créer l'étiquette et la version GitHub
         if: steps.v.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="v${{ steps.v.outputs.version }}"
-          gh release create "$v" --target "$GITHUB_SHA" --title "ScoutMap $v" --notes-file notes.md --latest
+          gh release create "$v" --target "$GITHUB_SHA" --title "ScoutMap $v" --notes-file notes.md --latest $(ls apk/ScoutMap.apk 2>/dev/null || true)

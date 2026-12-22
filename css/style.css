@@ -1874,3 +1874,5 @@ body[data-pt=epingle] .pin:not(.start):not(.end):not(.az):not(.spot):not(.search
 .vue-dot .ic{width:18px;height:18px}
 .vue-wrap.calcul .vue-dot{animation:vuecalc .8s ease-in-out infinite alternate}
 @keyframes vuecalc{to{opacity:.45}}
+
+.off-transfert{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.off-transfert a{text-decoration:none}

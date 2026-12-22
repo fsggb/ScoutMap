@@ -161,6 +161,7 @@
   }
   function openFiles(files) {
     Array.prototype.forEach.call(files, function (f) {
+      if (/\.scoutmap$/i.test(f.name)) { SM.transfert.recevoir(f); return; }   // cartes et travaux d'une autre installation
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { fileToProject(f).then(function (o) { loadProject(o); toast('Travail retrouvé dans le PDF : ' + (o.name || f.name)); }).catch(function (e) { toast(e.message || 'Ouverture impossible.'); }); return; }
       if (/\.(gpx|kml)$/i.test(f.name)) { if (S.mode !== 'route') setRail('route'); showHome(false); importGpx(f); return; }
       var fr = new FileReader();
