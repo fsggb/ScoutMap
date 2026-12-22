@@ -244,3 +244,17 @@ test('Transfert : un fichier relu rend les mêmes tuiles, un fichier coupé est 
   await assert.rejects(T.lire(b('autre chose, assez long pour un en-tête')), /ne vient pas/);
   assert.equal(JSON.stringify(T.fusion([{ id: 1, t: 5, n: 'ici' }], [{ id: 1, t: 3, n: 'vieux' }, { id: 2, t: 9 }], 't').map((x) => x.n || x.id)), '[2,"ici"]');
 });
+
+test('vidéo : le fichier MP4 a sa table avant les images, des places justes et garde l\'ordre d\'affichage', () => {
+  const M = require('../js/mp4.js'), ims = [], ordre = [0, 3, 1, 2];   // images 1 et 2 comprimées après la 3
+  for (let i = 0; i < 68; i++) ims.push({ data: new Uint8Array(100 + i).fill(i), t: (i - i % 4 + ordre[i % 4]) * 1000 / 30, cle: i % 60 === 0 });
+  const b = Buffer.concat(M.fichier({ w: 640, h: 360, images: ims, duree: 68000 / 30, avcc: new Uint8Array([1, 100, 0, 40]) }));
+  const at = (s) => b.indexOf(s) + 4, lots = b.readUInt32BE(at('stco') + 4), vus = [];
+  for (let p = 0, l = 0; p < b.length; p += l) { l = b.readUInt32BE(p); vus.push(b.toString('latin1', p + 4, p + 8)); }
+  assert.deepEqual(vus, ['ftyp', 'moov', 'mdat']);
+  assert.equal(lots, 3);
+  for (let k = 0; k < lots; k++) { const p = b.readUInt32BE(at('stco') + 8 + 4 * k); assert.equal(b[p], k * 30); assert.equal(b[p - 1], k ? k * 30 - 1 : 't'.charCodeAt(0)); }
+  assert.equal(b.readUInt32BE(at('mvhd') + 16), 204000);
+  const e = [], p = at('ctts'); for (let k = 0; k < b.readUInt32BE(p + 4); k++) for (let j = 0; j < b.readUInt32BE(p + 8 + 8 * k); j++) e.push(b.readUInt32BE(p + 12 + 8 * k));
+  const recul = b.readUInt32BE(at('elst') + 12); e.forEach((x, i) => assert.equal(i * 3000 + x - recul, Math.round(ims[i].t * 90)));
+});

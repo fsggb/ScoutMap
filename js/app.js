@@ -3688,46 +3688,55 @@
     function restore() { SIM.rec = false; map.setView(saveC, saveZ, { animate: false }); SIM.pos = 0; simRender(false); recBar(''); }
     waitTiles(10000).then(function () {
       if (REC.cancel) { restore(); return; }
-      var canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-      var ctx = canvas.getContext('2d'), mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
-      var rec, chunks = [];
-      try { rec = new MediaRecorder(canvas.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : {}); }
-      catch (e) { restore(); toast('Enregistrement impossible : ' + (e.message || e)); return; }
-      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = function () {
-        restore();
-        if (REC.cancel) { toast('Enregistrement annulé.'); return; }
-        showVideo(new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' }), rec.mimeType || mime);
-      };
-      var HOLD0 = 700, RUN = SIM.dur * 1000, HOLD1 = 1000, t0 = null;
-      drawSimFrame(ctx, W, H, 0, strip); rec.start(200);
-      (function loop(ts) {
-        if (REC.cancel) { rec.stop(); return; }
-        if (t0 === null) t0 = ts;
-        var e = ts - t0, f = Math.max(0, Math.min(1, (e - HOLD0) / RUN));
-        drawSimFrame(ctx, W, H, f * SIM.tot, strip);
-        recBar('Enregistrement… ' + Math.min(100, Math.round(Math.max(0, e) / (HOLD0 + RUN + HOLD1) * 100)) + ' %');
-        if (e >= HOLD0 + RUN + HOLD1) { rec.stop(); return; }
-        requestAnimationFrame(loop);
-      })(performance.now());
+      var k = Math.max(1, Math.min(window.devicePixelRatio || 1, 1920 / Math.max(W, H))), canvas = document.createElement('canvas');
+      canvas.width = Math.round(W * k / 2) * 2; canvas.height = Math.round(H * k / 2) * 2;
+      var ctx = canvas.getContext('2d'), HOLD0 = 700, RUN = SIM.dur * 1000, FIN = HOLD0 + RUN + 1000, cam = null, t0 = 0;
+      function dessin(e) {
+        ctx.setTransform(k, 0, 0, k, 0, 0); drawSimFrame(ctx, W, H, Math.max(0, Math.min(1, (e - HOLD0) / RUN)) * SIM.tot, strip);
+        recBar('Enregistrement… ' + Math.min(100, Math.round(e / FIN * 100)) + ' %');
+      }
+      function filmer(n) {   // image par image ; sans compresseur, au rythme de la montre
+        var e = cam.direct ? performance.now() - t0 : n * 1000 / IPS;
+        if (REC.cancel || e >= FIN) return Promise.resolve();
+        dessin(e);
+        return cam.image().then(cam.direct || n % 5 === 0 ? function () { return new Promise(requestAnimationFrame); } : null).then(function () { return filmer(n + 1); });
+      }
+      dessin(0);
+      camescope(canvas).then(function (c) { cam = c; t0 = performance.now(); return filmer(0); })
+        .then(function () { if (REC.cancel) { cam.jeter(); return null; } recBar('Assemblage de la vidéo…'); return cam.fin(); })
+        .then(function (b) { restore(); if (b) showVideo(b, b.type); else toast('Enregistrement annulé.'); })
+        .catch(function (e) { if (cam) cam.jeter(); restore(); toast('Enregistrement impossible : ' + ((e && e.message) || e), { kind: 'warn' }); });
     });
   }
   // ---------- Vidéo du survol ----------
   // Le vol est refait image par image : la caméra avance de 1/30 s, on laisse un instant au paysage pour arriver, on prend l'image.
   // La vidéo est donc fluide même si l'appareil est lent. Sans VideoEncoder (vieux navigateurs), on enregistre en direct.
+  // Même caméscope pour la vidéo de la carte à plat.
   var IPS = 30;
   function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function camescope(canvas) {
     var w = canvas.width, h = canvas.height, debit = Math.round(Math.max(4e6, Math.min(14e6, w * h * IPS * 0.12)));
+    // Un compresseur est retenu après un vrai essai de deux images : certains téléphones annoncent des formats qu'ils ne savent pas faire
     var essai = function (liste) {
       if (!window.VideoEncoder || !liste.length) return Promise.resolve(null);
-      var c = { codec: liste[0], width: w, height: h, bitrate: debit, framerate: IPS, latencyMode: 'quality' };
-      return VideoEncoder.isConfigSupported(c).then(function (r) { return r.supported ? c : essai(liste.slice(1)); }, function () { return essai(liste.slice(1)); });
+      var c = { codec: liste[0], width: w, height: h, bitrate: debit, framerate: IPS, latencyMode: 'quality' }, h264 = /^avc1/.test(c.codec), suite = function () { return essai(liste.slice(1)); };
+      if (h264) c.avc = { format: 'avc' };
+      return VideoEncoder.isConfigSupported(c).then(function (r) {
+        if (!r.supported) return suite();
+        return new Promise(function (ok) {
+          var vues = 0, desc = false, e = new VideoEncoder({ error: function () { ok(false); }, output: function (x, m) { vues++; if (m && m.decoderConfig && m.decoderConfig.description) desc = true; } });
+          e.configure(c);
+          for (var i = 0; i < 2; i++) { var f = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / IPS) }); e.encode(f, { keyFrame: !i }); f.close(); }
+          e.flush().then(function () { e.close(); ok(vues === 2 && (desc || !h264)); }, function () { ok(false); });
+          setTimeout(function () { ok(false); }, 6000);
+        }).then(function (bon) { return bon ? c : suite(); });
+      }).catch(suite);
     };
-    return essai(['vp09.00.41.08', 'vp8']).then(function (cfg) {
+    // H.264 en MP4 d'abord : c'est ce que lisent WhatsApp et l'iPhone
+    return essai(['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42001f', 'vp09.00.41.08', 'vp8']).then(function (cfg) {
       if (cfg) {
-        var images = [], panne = null, n = 0;
-        var enc = new VideoEncoder({ error: function (e) { panne = e; }, output: function (c) { var d = new Uint8Array(c.byteLength); c.copyTo(d); images.push({ data: d, t: c.timestamp / 1000, cle: c.type === 'key' }); } });
+        var images = [], panne = null, n = 0, deco = null;
+        var enc = new VideoEncoder({ error: function (e) { panne = e; }, output: function (c, m) { if (m && m.decoderConfig && !deco) deco = m.decoderConfig; var d = new Uint8Array(c.byteLength); c.copyTo(d); images.push({ data: d, t: c.timestamp / 1000, cle: c.type === 'key' }); } });
         enc.configure(cfg);
         return {
           image: function () {
@@ -3735,11 +3744,11 @@
             var f = new VideoFrame(canvas, { timestamp: Math.round(n * 1e6 / IPS), duration: Math.round(1e6 / IPS) }); enc.encode(f, { keyFrame: n % (2 * IPS) === 0 }); f.close(); n++;
             return (function attendre() { return enc.encodeQueueSize > 5 && !panne ? pause(10).then(attendre) : Promise.resolve(); })();
           },
-          fin: function () { return enc.flush().then(function () { enc.close(); return new Blob(SMWebm.fichier({ w: w, h: h, codec: cfg.codec === 'vp8' ? 'V_VP8' : 'V_VP9', images: images, duree: n * 1000 / IPS }), { type: 'video/webm' }); }); },
+          fin: function () { return enc.flush().then(function () { enc.close(); if (panne) throw panne; if (cfg.avc) { var q = deco.description; return new Blob(SMMp4.fichier({ w: w, h: h, images: images, duree: n * 1000 / IPS, couleurs: deco.colorSpace, avcc: q.buffer ? new Uint8Array(q.buffer, q.byteOffset, q.byteLength) : new Uint8Array(q) }), { type: 'video/mp4' }); } return new Blob(SMWebm.fichier({ w: w, h: h, codec: cfg.codec === 'vp8' ? 'V_VP8' : 'V_VP9', images: images, duree: n * 1000 / IPS }), { type: 'video/webm' }); }); },
           jeter: function () { if (enc.state !== 'closed') enc.close(); }
         };
       }
-      var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '', bouts = [];
+      var mime = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '', bouts = [];
       var rec = new MediaRecorder(canvas.captureStream(IPS), mime ? { mimeType: mime, videoBitsPerSecond: debit } : {});
       rec.ondataavailable = function (e) { if (e.data && e.data.size) bouts.push(e.data); }; rec.start(500);
       return {
@@ -3809,14 +3818,16 @@
   function showVideo(blob, mime) {
     if (REC.url) URL.revokeObjectURL(REC.url);
     REC.url = URL.createObjectURL(blob);
-    var ext = /mp4/.test(mime) ? 'mp4' : 'webm', base = (S.name || SIM.label || 'scoutmap').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scoutmap';
+    var ext = /mp4/.test(mime) ? 'mp4' : 'webm', base = safeName(S.name || SIM.label);
     REC.name = base + '-simulation-' + new Date().toISOString().slice(0, 10) + '.' + ext;
     $('#vid-preview').src = REC.url;
-    $('#vid-info').textContent = REC.name + ' · ' + (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo · format ' + ext.toUpperCase() + (ext === 'webm' ? ' (lisible dans les navigateurs, VLC…)' : '');
+    $('#vid-info').textContent = REC.name + ' · ' + (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo · format ' + ext.toUpperCase() + (ext === 'webm' ? ' : ce navigateur ne sait pas faire de MP4. WhatsApp et l’iPhone peuvent refuser ce fichier : refaites la vidéo avec Chrome, Edge, Safari ou l’application Android.' : ' (WhatsApp, iPhone, ordinateur)');
+    var fic = new File([blob], REC.name, { type: 'video/' + ext }); REC.fichier = fic;
+    $('#vid-share').hidden = !(navigator.canShare && navigator.canShare({ files: [fic] }));
     openDlg('dlg-video-done');
     var v = $('#vid-preview'); v.play && v.play().catch(function () { /* lecture automatique refusée */ });
   }
-  function closeVideo() { var d = $('#dlg-video-done'); if (d.open) d.close(); $('#vid-preview').removeAttribute('src'); if (REC.url) { URL.revokeObjectURL(REC.url); REC.url = null; } }
+  function closeVideo() { var d = $('#dlg-video-done'); if (d.open) d.close(); $('#vid-preview').removeAttribute('src'); if (REC.url) { URL.revokeObjectURL(REC.url); REC.url = null; REC.fichier = null; } }
   $('#sim-video').addEventListener('click', function () { 
     var vol = !!(window.SM3D && SM3D.actif());
     $('#vid-plat').hidden = vol; $('#vid-vol').hidden = !vol; $('#vid-dur').textContent = SIM.dur + ' s';
@@ -3831,6 +3842,7 @@
     toast('Vidéo enregistrée : ' + REC.name);
     $('#dlg-video-done').close(); setTimeout(closeVideo, 3000);
   });
+  $('#vid-share').addEventListener('click', function () { navigator.share({ files: [REC.fichier], title: REC.name }).catch(function (e) { if (e.name !== 'AbortError') toast('Partage impossible : enregistrez la vidéo, puis envoyez-la.', { kind: 'warn' }); }); });
   $('#vid-discard').addEventListener('click', function () { closeVideo(); toast('Vidéo non enregistrée.'); });
   $('#dlg-video-done').addEventListener('close', function () { $('#vid-preview').pause && $('#vid-preview').pause(); });
 
@@ -4626,7 +4638,7 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
-    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.17.1', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.18.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,

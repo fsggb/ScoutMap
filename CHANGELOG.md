@@ -3,6 +3,12 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.18.0 — 22 décembre 2026
+
+- **Les vidéos sont en MP4 (H.264)**, lisibles dans WhatsApp, sur iPhone et partout ailleurs, en 2D comme en 3D. Un navigateur qui ne sait pas faire de MP4 donne encore un WebM, et le dit.
+- Bouton **Partager…** quand la vidéo est prête, pour l'envoyer directement.
+- La vidéo en 2D est plus nette sur téléphone, et toujours fluide.
+
 ## 2.17.1 — 22 décembre 2026
 
 - `ScoutMap.apk` se télécharge depuis le site et accompagne chaque version publiée.

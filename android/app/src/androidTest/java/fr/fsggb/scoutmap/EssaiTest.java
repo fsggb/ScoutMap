@@ -94,6 +94,13 @@ public class EssaiTest {
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); attendre("fenêtre fermée par Retour", "document.getElementById('off-pop').hidden", 10);
         assertTrue(app.hasWindowFocus());
     }
+    @Test public void g_videoMp4() throws Exception {
+        js("(window.F='',(async function(){var c=document.createElement('canvas');c.width=640;c.height=1280;c.getContext('2d').fillRect(0,0,9,9);var im=[],d=null,e=new VideoEncoder({error:function(x){F='refus '+x},output:function(x,m){if(m&&m.decoderConfig&&!d)d=m.decoderConfig;var u=new Uint8Array(x.byteLength);x.copyTo(u);im.push({data:u,t:x.timestamp/1000,cle:x.type==='key'})}});"
+            + "e.configure({codec:'avc1.42e028',width:640,height:1280,bitrate:4e6,framerate:30,avc:{format:'avc'}});for(var i=0;i<30;i++){var f=new VideoFrame(c,{timestamp:Math.round(i*1e6/30)});e.encode(f,{keyFrame:!i});f.close()}await e.flush();"
+            + "var v=document.createElement('video');v.onloadeddata=function(){F='lue '+v.videoWidth+'x'+v.videoHeight+' '+v.duration};v.onerror=function(){F='illisible '+v.error.message};v.muted=true;v.preload='auto';v.src=URL.createObjectURL(new Blob(SMMp4.fichier({w:640,h:1280,images:im,duree:1000,couleurs:d.colorSpace,avcc:new Uint8Array(d.description)}),{type:'video/mp4'}))})().catch(function(x){F='echec '+x}),1)");
+        for (int i = 0; i < 40 && js("window.F").isEmpty(); i++) Thread.sleep(500);
+        Log.i("ESSAI", "vidéo : " + js("window.F")); assertEquals("lue 640x1280 1", js("window.F"));
+    }
     /** La version embarquée pour l'essai porte une vieille date : celle du site en ligne doit être prise. */
     @Test public void h_miseAJour() throws Exception {
         Site s = new Site(ctx); String[] v = new String[1];

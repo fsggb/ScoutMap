@@ -606,7 +606,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
   <h2>Vidéo prête</h2>
   <video id="vid-preview" controls loop muted playsinline></video>
   <p class="dlg-sub" id="vid-info"></p>
-  <div class="dlg-actions"><button type="button" class="btn-ghost" id="vid-discard">Ne pas enregistrer</button><button type="button" class="btn-primary" id="vid-save"><svg class="ic"><use href="#i-download"/></svg>Enregistrer la vidéo</button></div>
+  <div class="dlg-actions"><button type="button" class="btn-ghost" id="vid-discard">Ne pas enregistrer</button><button type="button" class="btn-ghost" id="vid-share" hidden>Partager…</button><button type="button" class="btn-primary" id="vid-save"><svg class="ic"><use href="#i-download"/></svg>Enregistrer la vidéo</button></div>
 </dialog>
 
 <dialog id="dlg-help">
@@ -671,6 +671,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/relief3d.js?v=__V__"></script>
 <script src="js/lumiere.js?v=__V__"></script>
 <script src="js/webm.js?v=__V__"></script>
+<script src="js/mp4.js?v=__V__"></script>
 <script src="/ScoutHub/scouthub-client.js" data-app="ScoutMap"></script>
 </body>
 </html>
