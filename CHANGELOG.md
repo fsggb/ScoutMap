@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.12.1 — 22 décembre 2026
+
+- **Fond LiDAR aux couleurs naturelles.** Le laser ne voit pas les couleurs : elles étaient jusqu'ici choisies par type d'objet (toits rouges, arbres verts). Elles viennent maintenant de la photo aérienne de l'IGN, posée sur les arbres et les bâtiments mesurés par le LiDAR.
+- **Le fond « LiDAR : sol nu » est retiré.** Il ne reste qu'un fond LiDAR. L'information « Relief LiDAR HD », à superposer à une carte, est toujours là.
+
 ## 2.12.0 — 22 décembre 2026
 
 - **Bouton 2D/3D : n'importe quel fond de carte se met en relief**, avec les vraies altitudes de l'IGN. La carte garde le même endroit, le même fond et les mêmes outils ; en repassant en 2D, on retrouve la vue de dessus au même endroit.

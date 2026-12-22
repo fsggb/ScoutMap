@@ -74,7 +74,7 @@
     return {
       version: 8, projection: { type: 'globe' },
       sources: {
-        'alti-alti': altiSource('alti', 15), 'alti-sol': altiSource('sol', 18), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
+        'alti-alti': altiSource('alti', 15), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
         traces: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 18, tolerance: 0.2 }
       },
       layers: [

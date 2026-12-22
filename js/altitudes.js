@@ -1,9 +1,8 @@
 'use strict';
-/* Altitudes du terrain : la matière première du relief (js/relief3d.js) et des fonds « LiDAR ».
+/* Altitudes du terrain : la matière première du relief (js/relief3d.js) et du fond « LiDAR ».
    On demande à la Géoplateforme les altitudes brutes (un nombre par point, pas une image) et on fabrique nous-mêmes
-   le maillage et le dessin. Trois sortes :
+   le maillage et le dessin. Deux sortes :
      alti : RGE ALTI, le sol, partout en France  → met en relief n'importe quel fond de carte
-     sol  : LiDAR HD, le sol nu (sans arbres ni bâtiments)
      surf : LiDAR HD, la surface vue du ciel (arbres et bâtiments compris)
    Là où une source n'a rien (étranger, zone pas encore survolée), on complète avec la suivante. */
 (function () {
@@ -11,11 +10,10 @@
   var T = 256, M = 2, N = T + 2 * M;   // chaque tuile déborde de deux points de chaque côté : pas de couture dans l'ombrage
   var COUCHE = {
     alti: 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES',
-    sol: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G',
     surf: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G',
     monde: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SRTM3'
   };
-  var SECOURS = { surf: 'alti', sol: 'alti', alti: 'monde' };
+  var SECOURS = { surf: 'alti', alti: 'monde' };
   // France métropolitaine, puis Antilles-Guyane, La Réunion et Mayotte (ouest, sud, est, nord)
   var FRANCE = [[-5.5, 41.2, 9.8, 51.3], [-63.3, 2, -51, 18.3], [44.9, -21.5, 56, -12.5]];
 
@@ -103,27 +101,18 @@
     });
   }
 
-  // ---------- Dessin des fonds LiDAR : uniquement les données du LiDAR, éclairées par nos soins ----------
-  // Sol nu : couleur selon l'altitude. Surface : couleur selon ce que le laser a touché (sol, végétation, bâtiment, eau).
+  // ---------- Dessin du fond LiDAR ----------
+  // Le laser ne mesure que des distances, il ne voit pas les couleurs : on prend celles de la photo aérienne de l'IGN,
+  // éclairées selon les formes mesurées par le LiDAR. Sans photo : une teinte selon l'altitude.
   var RAMPE = [[0, 206, 190, 158], [250, 219, 198, 160], [700, 224, 192, 148], [1300, 208, 170, 130], [2000, 190, 165, 148], [2700, 214, 210, 208], [3600, 250, 251, 253]];
   function teinte(a, o) {
     var i = 1; while (i < RAMPE.length - 1 && a > RAMPE[i][0]) i++;
     var p = RAMPE[i - 1], q = RAMPE[i], t = Math.max(0, Math.min(1, (a - p[0]) / (q[0] - p[0])));
     o[0] = p[1] + (q[1] - p[1]) * t; o[1] = p[2] + (q[2] - p[2]) * t; o[2] = p[3] + (q[3] - p[3]) * t;
   }
-  var CLASSES = { sol: [214, 200, 168], herbe: [168, 186, 118], arbre: [92, 134, 74], bati: [196, 104, 82], eau: [108, 158, 196] };
-  function classe(r, v, b) {   // couleurs de la couche de classification de l'IGN → les nôtres, plus douces
-    // Ces couleurs sont déjà ombrées par l'IGN : seule la teinte compte, pas la clarté.
-    var m = Math.max(r, v, b); if (m < 24) return CLASSES.sol;
-    if (b === m && b > r * 1.25) return CLASSES.eau;
-    if (r === m && v < r * 0.4) return CLASSES.bati;
-    if (v === m && v > r * 1.45) return CLASSES.arbre;
-    if (v === m && v > r * 1.1) return CLASSES.herbe;
-    return CLASSES.sol;
-  }
-  function pixelsClasses(z, x, y) {
-    if (z < 11) return Promise.resolve(null);
-    return fetch(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNF_LIDAR-HD_CLASS&STYLE=cartes-classes-p&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x)
+  var CLAIR = new Float32Array(256).map(function (v, i) { return 255 * Math.pow(i / 255, 0.86); });   // éclaircit les sous-bois sans brûler la neige
+  function photo(z, x, y) {
+    return fetch(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x)
       .then(function (r) { if (!r.ok) throw new Error('vide'); return r.blob(); }).then(createImageBitmap).then(function (bm) {
         var c = document.createElement('canvas'); c.width = c.height = T;
         var ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(bm, 0, 0, T, T);
@@ -131,8 +120,8 @@
       }).catch(function () { return null; });
   }
   function dessin(sorte, z, x, y, signal) {
-    return Promise.all([grille(sorte, z, x, y, signal), sorte === 'surf' ? pixelsClasses(z, x, y) : null]).then(function (r) {
-      var g = lisser(r[0]), cl = r[1], im = new ImageData(T, T), d = im.data, c = [0, 0, 0], k = 0;
+    return Promise.all([grille(sorte, z, x, y, signal), photo(z, x, y)]).then(function (r) {
+      var g = lisser(r[0]), ph = r[1], im = new ImageData(T, T), d = im.data, c = [0, 0, 0], k = 0;
       var pas = 2 * 2 * R / Math.pow(2, z) / T * Math.cos(latDe(y + 0.5, z) * Math.PI / 180);
       var force = z < 12 ? 1.6 : 1;   // vu de loin, le relief paraît plat : on l'accentue un peu
       for (var j = 0; j < T; j++) for (var i = 0; i < T; i++, k += 4) {
@@ -141,7 +130,8 @@
         // soleil au nord-ouest (convention des cartes), plus une lumière d'appoint pour garder du détail dans les ombres
         var soleil = Math.max(0, (0.5 * dx + 0.5 * dy + 0.707) * l), appoint = Math.max(0, (-0.6 * dx + 0.2 * dy + 0.77) * l);
         var lum = 0.3 + 0.78 * soleil + 0.22 * appoint;
-        if (cl && cl[k + 3] > 100) { var q = classe(cl[k], cl[k + 1], cl[k + 2]); c[0] = q[0]; c[1] = q[1]; c[2] = q[2]; } else teinte(g[o], c);
+        if (ph) { c[0] = CLAIR[ph[k]]; c[1] = CLAIR[ph[k + 1]]; c[2] = CLAIR[ph[k + 2]]; lum = 0.44 + 0.53 * lum; }   // la photo a déjà ses ombres : on n'ajoute qu'un léger modelé
+        else teinte(g[o], c);
         d[k] = c[0] * lum; d[k + 1] = c[1] * lum; d[k + 2] = c[2] * lum; d[k + 3] = 255;
       }
       return im;
