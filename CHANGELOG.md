@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.23.0 (23 décembre 2026)
+
+- **Nouvelle vidéo courte** : « Survol en 3D », à côté de « Itinéraire et azimuts ».
+- La voix de « Itinéraire et azimuts » est refaite : elle ne prononce plus les points.
+
 ## 2.22.0 (23 décembre 2026)
 
 - **Nouvelle vidéo courte, avec une voix** : « Itinéraire et azimuts », pour débuter. Elle s'ouvre depuis l'accueil et le menu Aide, et remplace les trois anciennes (global, itinéraire, azimuts). D'autres suivront, une par sujet.

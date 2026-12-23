@@ -5,8 +5,8 @@ Des vidéos courtes (3 minutes au plus), une par sujet, avec voix et sous-titres
 | Sujet | Scénario | Vidéo |
 |---|---|---|
 | Itinéraire et azimuts, pour débuter | `itineraire.js` | `assets/tuto-route.mp4` |
-| Survol en 3D | `survol.js` | `assets/tuto-vol.mp4` (à venir) |
-| Ciel et météo | `ciel.js` | `assets/tuto-ciel.mp4` (à venir) |
+| Survol en 3D | `survol.js` | `assets/tuto-vol.mp4` |
+| Ciel et météo | `ciel.js` | à refaire avec le nouvel écran météo |
 | Grand jeu (ancienne méthode, `video.js`) | `video.js` | `assets/tuto-game.mp4` |
 
 ## Refaire une vidéo, ou en ajouter une

@@ -79,6 +79,7 @@
       { t: 'Mettre à jour le site (version ' + SITE_V + ')', i: 'download', a: forceUpdate },
       '-',
       { t: 'Tutoriel itinéraire et azimuts', i: 'route', a: function () { openTuto('route'); } },
+      { t: 'Tutoriel survol en 3D', i: 'play', a: function () { openTuto('vol'); } },
       { t: 'Tutoriel grand jeu', i: 'flag', a: function () { openTuto('game'); } },
       '-',
       { t: 'Contacter le service informatique : service-informatique@fsggb.fr', i: 'file', a: function () { window.location.href = 'mailto:service-informatique@fsggb.fr?subject=' + encodeURIComponent('ScoutMap'); } },
