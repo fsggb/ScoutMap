@@ -72,6 +72,7 @@ def duree(w):
     with wave.open(w) as f: return f.getnframes() / f.getframerate()
 
 pcm = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{L}x{H}', '-r', str(IPS), '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', f'{D}/muet.mp4'], stdin=subprocess.PIPE)
+SOUS_TITRES = os.environ.get('SOUS_TITRES') == '1'   # non par défaut : YouTube les ajoute tout seul
 total = 0; voix = []; derniere = None; chap = []; srt = []
 def ecrire(im):
     global total, derniere
@@ -97,9 +98,9 @@ def plan(e):
         elif q == 'lache':
             fin = next((x['t'] for x in ev[i:] if x['quoi'] == 'pret'), j['t'] + 300); r.append((('fondu', a(j['t']), a(fin)), pos, None)); r += [(a(fin), pos, None)] * 10
         elif q == 'suite':
-            cu = j.get('curseur')
+            cu = j.get('curseur'); p0, p1 = e.get('plage', [435, 1095])   # minutes de la journée au début et à la fin
             for k in range(j['n']):
-                p = (cu['x'] + 13 + (cu['width'] - 26) * (435 + 660 * k / (j['n'] - 1)) / 1435, cu['y'] + cu['height'] / 2) if cu else pos
+                p = (cu['x'] + 13 + (cu['width'] - 26) * (p0 + (p1 - p0) * k / (j['n'] - 1)) / 1435, cu['y'] + cu['height'] / 2) if cu else pos
                 r += [(f"{j['prefixe']}{k:04d}.jpg", p, None)] * (IPS // j['ips'])
             pos = p
         i += 1
@@ -111,7 +112,7 @@ for e in S:
     w = f"{D}/voix/narration-{e['cle']}.wav"; dv = duree(w); nv = round(dv * IPS); ent = 5; att = 8 if not e.get('carton') else 14   # silence avant et après la phrase
     chap.append((total / IPS, e['cle'])); voix.append((total / IPS + ent / IPS, w))
     morceaux = decoupe(e['dire']); lt = sum(map(len, morceaux)); st = []; u = 0
-    for m in morceaux: st.append((ent + nv * u / lt, ent + nv * (u + len(m)) / lt, None if e.get('carton') else sous_titre(m), m)); u += len(m)
+    for m in morceaux: st.append((ent + nv * u / lt, ent + nv * (u + len(m)) / lt, None if e.get('carton') or not SOUS_TITRES else sous_titre(m), m)); u += len(m)
     for x in st: srt.append((total / IPS + x[0] / IPS, total / IPS + x[1] / IPS, x[3]))
     avant = derniere
     if e.get('carton'): fr = [(carton(*e['carton']), None, None)]; delai = 0
@@ -144,6 +145,6 @@ for i, (t, w) in enumerate(voix): ent += ['-i', w]; fil += f'[{i + 1}:a]aresampl
 fil += ''.join(f'[a{i}]' for i in range(len(voix))) + f'amix=inputs={len(voix)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[a]'
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{D}/muet.mp4', *ent, '-filter_complex', fil, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-t', str(total / IPS), '-movflags', '+faststart', SORTIE], check=True)
 h = lambda t: f'{int(t // 3600):02d}:{int(t // 60) % 60:02d}:{int(t) % 60:02d},{int(t * 1000) % 1000:03d}'
-open(os.path.splitext(SORTIE)[0] + '.srt', 'w').write('\n'.join(f'{i + 1}\n{h(x)} --> {h(y)}\n{m}\n' for i, (x, y, m) in enumerate(srt)))
+if SOUS_TITRES: open(os.path.splitext(SORTIE)[0] + '.srt', 'w').write('\n'.join(f'{i + 1}\n{h(x)} --> {h(y)}\n{m}\n' for i, (x, y, m) in enumerate(srt)))
 json.dump(chap, open(f'{D}/chapitres.json', 'w')); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', '1', '-i', SORTIE, '-frames:v', '1', '-vf', 'scale=1280:-1', AFFICHE], check=True)
 print('durée', round(total / IPS, 1), 's')

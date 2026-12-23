@@ -3,7 +3,7 @@
      node docs/tutoriel/film.js repere itineraire <dossier>    répétition : clique partout une fois, note où est chaque bouton et le temps de chargement
      node docs/tutoriel/film.js tourne itineraire <dossier>    tournage : filme sans interruption ; avant chaque clic, attend que TOUT soit chargé
    Le tournage écrit images/*.jpg (chacune datée) et journal.json : chaque action, à la milliseconde. montage.py s'en sert pour couper
-   les attentes, dessiner la souris, et poser la voix et les sous-titres. Aucune coupe ne se fait donc au jugé. */
+   les attentes, dessiner la souris, et poser la voix. Aucune coupe ne se fait donc au jugé. */
 const fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright');
 const [, , passe, nom, dossier, seul] = process.argv, S = require('./' + nom + '.js'), RACINE = path.join(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
