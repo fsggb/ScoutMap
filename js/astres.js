@@ -117,14 +117,15 @@
       rayon(t, tr, Math.pow(j / (LY - 1), 2) * Math.PI / 2, Math.pow(i / (LX - 1), 1.5) * Math.PI, hs, v);
       im[o++] = v[0]; im[o++] = v[1]; im[o++] = v[2]; im[o++] = 1; if (i > 12) som += 0.25 * v[0] + 0.6 * v[1] + 0.15 * v[2];
     }
-    som /= LY * (LX - 13); var ex = -Math.log(1 - borne(cible, 0.001, 0.9)) / Math.max(som, 1e-9), moy = function (j) { var s = [0, 0, 0]; for (var i = 0; i < LX; i++) for (var k = 0; k < 3; k++) s[k] += im[(j * LX + i) * 4 + k] / LX; return s; };
-    // l'œil et les photos rendent le ciel plus vif que la simple addition des lumières
-    var bas = 1 - borne(Math.abs(hs / RAD - 2) / 10, 0, 1);
-    for (o = 0; o < im.length; o += 4) { var gr = 0.25 * im[o] + 0.6 * im[o + 1] + 0.15 * im[o + 2], e2 = 1.4 * ex / (1 + 0.6 * gr * ex); for (k = 0; k < 3; k++) v[k] = 1 - Math.exp(-Math.max(gr * 0.05, gr + (im[o + k] - gr) * 1.3) * e2); var pl = 1 - Math.exp(-gr * e2), bl = pl * pl * pl * 0.7; v[1] *= 1 - 0.09 * bas * pl; v[2] *= 1 + 0.12 * bas * pl; for (k = 0; k < 3; k++) im[o + k] = v[k] + (pl * [1.02, 0.97, 0.86][k] - v[k]) * bl; }   // très lumineux, tout tend vers un blanc chaud
-    // en plein jour, l'horizon est blanchi par toutes les lumières qui s'y croisent
-    var blanc = borne((hs / RAD - 1) / 14, 0, 1) * 0.8;
-    for (j = 0, o = 0; j < LY; j++) { var f = blanc * Math.exp(-7 * Math.pow(j / (LY - 1), 2) * Math.PI / 2); for (i = 0; i < LX; i++, o += 4) { var g = 0.3 * im[o] + 0.55 * im[o + 1] + 0.15 * im[o + 2] + 0.05; im[o] += (g * 0.95 - im[o]) * f; im[o + 1] += (g * 1.02 - im[o + 1]) * f; im[o + 2] += (g * 1.1 - im[o + 2]) * f; } }
-    return { im: im, l: LX, h: LY, zenith: moy(LY - 1), horizon: moy(1), soleil: [0, 1, 2].map(function (k) { return reste(t, 0.3, Math.sin(hs), k); }) };
+    som /= LY * (LX - 13); var ex = -(0.62 + 0.3 * (1 - borne(Math.abs(hs / RAD) / 6, 0, 1))) * Math.log(1 - borne(cible, 0.001, 0.9)) / Math.max(som, 1e-9), moy = function (j) { var s = [0, 0, 0]; for (var i = 0; i < LX; i++) for (var k = 0; k < 3; k++) s[k] += im[(j * LX + i) * 4 + k] / LX; return s; };
+    // Rendu réglé sur de vraies photos (caméras de montagne, matin, midi et couchant) : teinte de la lumière du jour, couleurs un peu ravivées, pellicule
+    var ras = 1 - borne(Math.abs(hs / RAD) / 6, 0, 1);   // soleil au ras de l'horizon : la bande du bas tire vers l'orangé, tout autour
+    for (o = 0; o < im.length; o += 4) { var ch = ras * Math.exp(-6 * Math.pow(Math.floor(o / 4 / LX) / (LY - 1), 2) * Math.PI / 2), rv = [im[o] * 0.743 * (1 + 0.12 * ch), im[o + 1], im[o + 2] * 1.503 * (1 - 0.4 * ch)], gr = 0.25 * rv[0] + 0.6 * rv[1] + 0.15 * rv[2]; // tout près du soleil, la pellicule sature en douceur, vers un blanc doré
+      var f = gr * ex, vive = borne((f - 1.1) / 3, 0, 1), sat = 1.34 - 0.75 * vive, red = f > 1.1 ? (1.1 + (f - 1.1) / (1 + (f - 1.1) / 1.3)) / f : 1, dore = [1 + 0.1 * ras * vive, 1 - 0.12 * ras, 1];
+      for (k = 0; k < 3; k++) { var q = Math.pow(1 - Math.exp(-Math.max(gr * 0.04, gr + (rv[k] - gr) * sat) * ex * red * dore[k]), 1 / 1.904), sable = borne((tr - 0.35) / 0.5, 0, 1) * 0.6 * borne(hs / RAD / 10, 0, 1); im[o + k] = q; if (sable) { var l = Math.pow(1 - Math.exp(-f * red), 1 / 1.904) * 0.96; im[o + k] = q + (l * [1.04, 0.95, 0.8][k] - q) * sable; } } }
+    return { im: im, l: LX, h: LY, zenith: moy(LY - 1), horizon: moy(1), soleil: [0, 1, 2].map(function (k) { return reste(t, 0.3, Math.sin(hs), k); }),
+      // au couchant, les nuages d'altitude voient encore le soleil quand le sol ne le voit plus
+      nues: [[1.5, 1.2], [4, 2], [9, 3]].map(function (n) { return [0, 1, 2].map(function (k) { return hs / RAD + n[1] < -0.5 ? 0 : reste(t, n[0], Math.sin(hs + n[1] * RAD), k); }); }) };
   }
 
   var A = { lune: lune, phase: phase, planetes: planetes, place: place, passages: passages, POLE: POLE, ciel: ciel };

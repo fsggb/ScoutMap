@@ -270,7 +270,7 @@
     if (window.SCOUTHUB_API) return Promise.resolve(window.SCOUTHUB_API);
     if (HUB_P) return HUB_P;
     function load(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.onload = function () { window.SCOUTHUB_API ? res(window.SCOUTHUB_API) : rej(new Error('adresse du serveur absente')); }; sc.onerror = function () { rej(new Error('config ScoutHub introuvable')); }; document.head.appendChild(sc); }); }
-    HUB_P = load('/ScoutHub/config.js').catch(function () { return load('https://fsggb.github.io/ScoutHub/config.js'); }).catch(function (e) { HUB_P = null; throw new Error('ScoutHub injoignable (' + (e && e.message) + ')'); });
+    HUB_P = ['/intranet/config.js', 'https://fsggb.github.io/ScoutHub/config.js', 'https://fsggb.github.io/intranet/config.js'].reduce(function (p, u) { return p.catch(function () { return load(u); }); }, load('/ScoutHub/config.js')).catch(function (e) { HUB_P = null; throw new Error('ScoutHub injoignable (' + (e && e.message) + ')'); });
     return HUB_P;
   }
   // ---- Tuiles SCAN 25 par lots : une seule requête au serveur pour jusqu'à 16 tuiles (le serveur les demande à l'IGN en parallèle) + mémoire durable sur l'appareil.
@@ -2842,7 +2842,7 @@
       var jobs = [];
       html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)(\?[^"]*)?">/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@CSS' + k + '@@'; });
       html = html.replace(/<script src="(js\/[^"?]+)(\?[^"]*)?"><\/script>/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@JS' + k + '@@'; });
-      html = html.replace(/<script src="\/ScoutHub[^>]*><\/script>/g, '');
+      html = html.replace(/<script[^>]* src="\/ScoutHub[^>]*><\/script>/g, '');
       var logo = get(dir + 'assets/fsggb.png', true).then(dataUri);
       // un grand jeu emporte sa bibliothèque d'icônes (sinon les éléments ne s'afficheraient pas dans la page seule)
       var needLib = !!(data.game && data.game.shapes && data.game.shapes.length), lib = needLib ? [get(dir + 'js/themes.js'), get(dir + 'js/themes-art.js').catch(function () { return ''; })] : [];
@@ -4852,7 +4852,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.25.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.26.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,

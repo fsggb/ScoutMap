@@ -9,7 +9,7 @@
   function base(temp, rosee) { return borne(125 * (temp - rosee), 80, 2600); }
   // Visibilité estimée (mètres) quand le service ne la donne pas : brouillard, pluie ou neige, humidité de l'air
   function visibilite(hum, pluie, brouillard, temp) {
-    var v = hum < 60 ? 45000 : 45000 * Math.pow(0.08, (hum - 60) / 40);
+    var v = Math.max(8000, 60000 * Math.min(1, Math.pow(Math.max(0.5, 100 - hum) / 50, 0.7)));   // les poussières gonflent dans l'air humide
     if (pluie > 0) v = Math.min(v, (temp < 1 ? 2500 : 12000) / Math.pow(Math.max(0.3, pluie), 0.7));
     if (brouillard > 50) v = Math.min(v, 1500 - 13 * brouillard);
     return Math.max(100, v);

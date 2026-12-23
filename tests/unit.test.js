@@ -270,7 +270,7 @@ test('couleur du ciel : bleu à midi, roux du côté du soleil couchant, plus p�
   const A = require('../js/astres.js'), R = Math.PI / 180, vif = (c) => (c[2] - c[0]) / c[2];
   const midi = A.ciel(50 * R, 0.1, 0.5), soir = A.ciel(2 * R, 0.1, 0.45), sale = A.ciel(50 * R, 0.6, 0.5);
   assert.ok(midi.zenith[2] > 1.8 * midi.zenith[0], 'bleu : ' + midi.zenith); assert.ok(vif(midi.zenith) > vif(sale.zenith));
-  assert.ok(soir.im[40 * 4] > 1.3 * soir.im[40 * 4 + 2], 'roux au couchant'); assert.ok(midi.im.every((v) => v >= 0 && v <= 1.0001));
+  assert.ok(soir.im[40 * 4] > 1.15 * soir.im[40 * 4 + 2], 'roux au couchant'); assert.ok(midi.im.every((v) => v >= 0 && v <= 1.0001));
   const p = A.passages((t) => Math.sin(t / 86400000 * 2 * Math.PI), 0, 0); assert.ok(Math.abs(p.coucher - 43200000) < 60000 && p.lever == null);
 });
 
@@ -294,4 +294,31 @@ test('étoiles : l’étoile polaire est au nord, à la hauteur de la latitude',
   const M = require('../js/meteo.js'), v = M.voute(Date.UTC(2026, 6, 1, 22), 45, 5), d = M.etoile(37.95, 89.26);
   const p = [0, 1, 2].map((i) => v[i] * d[0] + v[3 + i] * d[1] + v[6 + i] * d[2]);
   assert.ok(Math.abs(Math.asin(p[2]) * 57.2958 - 45) < 0.8); assert.ok(p[1] > 0 && Math.abs(p[0]) < 0.02);
+});
+
+test('neige au sol : la limite sépare le sol nu du sol blanc, et descend quand il a neigé', () => {
+  const N = require('../js/neige.js'), pts = [];
+  for (let z = 200; z < 3000; z += 10) pts.push([z, z > 1400], [z, z > 1450]);
+  const l = N.limite(pts); assert.ok(l >= 1350 && l <= 1500, 'limite : ' + l);
+  assert.equal(N.limite(pts.map((p) => [p[0], false])), Infinity); assert.equal(N.limite(pts.map((p) => [p[0], true])), -1000); assert.equal(N.limite([]), null);
+  const h = (pluie, temp) => [0, 1, 2, 3].map((i) => ({ t: i * 3600000, pluie, temp }));
+  assert.ok(N.fraiche(1400, h(2, -2), 0, 4 * 3600000, 600) < 600, 'il neige jusqu’au village'); assert.equal(N.fraiche(1400, h(2, 12), 0, 4 * 3600000, 600), 1400); assert.equal(N.fraiche(1400, h(0, -5), 0, 4 * 3600000, 600), 1400);
+});
+
+test('mer de nuages : vallées couvertes et hauteurs dégagées, sinon rien', () => {
+  const N = require('../js/neige.js'), pts = [];
+  for (let i = 0; i < 1000; i++) { const z = 400 + (i * 7919) % 2000; pts.push([z, z > 900]); }
+  const m = N.mer(pts); assert.ok(m > 700 && m < 950, 'dessus : ' + m);
+  assert.equal(N.mer(pts.map((p, i) => [p[0], i % 2 === 0])), null, 'nuages quelconques'); assert.equal(N.mer(pts.map((p) => [p[0], true])), null);
+});
+
+test('webcams : liste valable, sans caméra à adresse chiffrée', () => {
+  const l = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/webcams.json'), 'utf8'));
+  assert.ok(l.length > 300); l.forEach((c) => { assert.ok(c[0] > 41 && c[0] < 52 && c[1] > -6 && c[1] < 10); assert.match(c[3], /^https?:\/\/[^/]*[a-z]/i); });
+});
+
+test('changement de nom de ScoutHub : les deux adresses sont prévues partout', () => {
+  const lit = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = lit('index.html');
+  (html.match(/<script[^>]*src="\/ScoutHub[^>]*>/g) || []).forEach((s) => assert.match(s, /onerror="hubAutre\(this\)"/));
+  assert.match(html, /function hubAutre/); assert.match(lit('sw.js'), /\(ScoutHub\|intranet\)/); assert.match(lit('src/app/01-fonds-scan25.js'), /\/intranet\/config\.js/);
 });

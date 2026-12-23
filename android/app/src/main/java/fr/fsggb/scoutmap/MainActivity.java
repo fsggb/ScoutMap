@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
 
     /** Un lien qui sort de ScoutMap s'ouvre dans le navigateur (ou le téléphone, le courriel…). */
     private boolean dehors(Uri u) {
-        if ("https".equals(u.getScheme()) && HOTE.equals(u.getHost()) && u.getPath() != null && (u.getPath().startsWith("/ScoutMap") || u.getPath().startsWith("/ScoutHub"))) return false;
+        if ("https".equals(u.getScheme()) && HOTE.equals(u.getHost()) && u.getPath() != null && (u.getPath().startsWith("/ScoutMap") || u.getPath().startsWith("/ScoutHub") || u.getPath().startsWith("/intranet"))) return false;
         if ("blob".equals(u.getScheme()) || "about".equals(u.getScheme()) || "javascript".equals(u.getScheme())) return false;
         lancer(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); return true;
     }

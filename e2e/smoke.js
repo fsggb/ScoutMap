@@ -57,6 +57,7 @@ srv.listen(0, async () => {
     await t.tap('#meteo-btn'); await t.waitForTimeout(400); await t.tap('#ciel [data-c=details]'); ok(await vu('#ci-panneau .ci-astres') && /lune|quartier|croissant|gibbeuse/i.test(await t.textContent('.ci-astres')), 'ciel et météo : le soleil et la lune dans les détails');
     ok(await t.evaluate(() => SM.navCloseTop() && !!document.querySelector('#ciel')), 'ciel et météo : Retour ferme d’abord les détails'); await t.tap('#meteo-btn'); await t.waitForTimeout(200);
     ok(await t.evaluate(() => !SM3D.enCours() && !SM.ovOn('soleil')), 'ciel et météo : la 3D et le soleil s’éteignent en sortant');
+    await t.waitForTimeout(1100); await t.tap('#meteo-btn'); await t.waitForTimeout(60); await t.tap('#meteo-btn'); await t.waitForTimeout(1500); ok(await t.evaluate(() => !SM3D.enCours() && !document.querySelector('#ciel')), 'ciel et météo : fermée pendant le chargement, la 3D ne revient pas');
     ok(!(await vu('#ciel')) && await vu('#mfiche') && await t.getAttribute('#meteo-btn', 'aria-pressed') === 'false', 'ciel et météo : un deuxième appui ramène à la carte');
     await c.close();
   } finally {

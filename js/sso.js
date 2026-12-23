@@ -14,7 +14,7 @@
   if (window.SM_LIVE_ROOM) return;
   const inviter = () => { const el = document.getElementById("sso-invite"); if (el) el.hidden = false; };
   const retour = encodeURIComponent(location.pathname + location.search);
-  const lien = "/ScoutHub/index.html?connexion=1&next=" + retour;
+  const lien = (window.HUB_BASE || "/ScoutHub/") + "index.html?connexion=1&next=" + retour;
   const bouton = document.getElementById("sso-login"); if (bouton) bouton.href = lien;
   // common.js de ScoutHub n'a pas pu se charger (blocage réseau, extension, ScoutHub indisponible...) : pas de
   // moyen de vérifier une session, donc pas d'accès — jamais l'inverse (fermé par défaut, pas ouvert par défaut).

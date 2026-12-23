@@ -65,7 +65,7 @@
       gl.addLayer({ id: 'f-' + k, type: 'raster', source: 'f-' + k, minzoom: Math.max(0, (o.minZoom || 0) - 1), paint: { 'raster-opacity': o.opacity == null ? 1 : o.opacity, 'raster-fade-duration': 150 } }, i ? 'reperes' : 'ombre');
       vus[k] = veut[k];
     });
-    gl.setLayoutProperty('ombre', 'visibility', OMBRE[SM.S.base] ? 'visible' : 'none');
+    gl.setLayoutProperty('ombre', 'visibility', OMBRE[SM.S.base] ? 'visible' : 'none'); neige();
     var t = 'alti-' + (fondLidar() || 'alti');
     if (t !== terrain) { gl.setTerrain({ source: t, exaggeration: 1 }); if (!mobile) gl.terrain.meshSize = 192; altitudeSure(gl.terrain); terrain = t; }   // maillage plus serré sur ordinateur
   }
@@ -81,6 +81,14 @@
     };
   }
   function altiSource(sorte, max) { return { type: 'raster-dem', tiles: ['alti://' + sorte + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: max, encoding: 'terrarium' }; }
+  // Neige au sol pendant la météo (js/ciel.js) : blanche au-dessus de « ligne » mètres, sur les photos seulement, pour ne pas cacher les cartes dessinées
+  var blanc = null;
+  function neige(ligne) {
+    if (ligne !== undefined) blanc = ligne; if (!gl || !gl.getLayer('reperes')) return; var oui = blanc != null && blanc < 4800 && /^ortho/.test(SM.S.base), c = 'rgba(244,248,253,';
+    if (!oui) { if (gl.getLayer('neige')) gl.removeLayer('neige'); return; }
+    var couleurs = ['interpolate', ['linear'], ['elevation'], blanc - 220, c + '0)', blanc - 40, c + '.35)', blanc + 160, c + '.52)', blanc + 900, c + '.7)'];
+    if (gl.getLayer('neige')) gl.setPaintProperty('neige', 'color-relief-color', couleurs); else gl.addLayer({ id: 'neige', type: 'color-relief', source: 'ombre', paint: { 'color-relief-color': couleurs } }, 'reperes');
+  }
   function style() {
     return {
       version: 8, projection: { type: 'globe' },
@@ -576,7 +584,7 @@
 
   window.SM3D = {
     pret: pret, prevoir: prevoir, photo: photo, figer: figer, manuel: manuel,
-    voile: voile, ciel: ciel, transparent: transparent, altitude: function (ll) { return actif() ? altitude(ll) : null; }, enCours: function () { return etat === 'charge' || etat === 'oui'; }, vol: vol, trace: trace, tracer: tracer,
+    voile: voile, ciel: ciel, transparent: transparent, neige: neige, altitude: function (ll) { return actif() ? altitude(ll) : null; }, enCours: function () { return etat === 'charge' || etat === 'oui'; }, vol: vol, trace: trace, tracer: tracer,
     open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
     cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
     gl: null

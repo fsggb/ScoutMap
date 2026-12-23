@@ -91,7 +91,7 @@
       var jobs = [];
       html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)(\?[^"]*)?">/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@CSS' + k + '@@'; });
       html = html.replace(/<script src="(js\/[^"?]+)(\?[^"]*)?"><\/script>/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@JS' + k + '@@'; });
-      html = html.replace(/<script src="\/ScoutHub[^>]*><\/script>/g, '');
+      html = html.replace(/<script[^>]* src="\/ScoutHub[^>]*><\/script>/g, '');
       var logo = get(dir + 'assets/fsggb.png', true).then(dataUri);
       // un grand jeu emporte sa bibliothèque d'icônes (sinon les éléments ne s'afficheraient pas dans la page seule)
       var needLib = !!(data.game && data.game.shapes && data.game.shapes.length), lib = needLib ? [get(dir + 'js/themes.js'), get(dir + 'js/themes-art.js').catch(function () { return ''; })] : [];

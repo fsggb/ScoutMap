@@ -3,6 +3,17 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.26.0 (23 décembre 2026)
+
+- **Ciel et paysages plus proches de la réalité** : couleurs, brume et nuages réglés en comparant l'image calculée à de vraies photos de webcams de montagne, à la même minute. Les montagnes portent leur ombre, et les nuages rosissent au couchant.
+- **La neige au sol** suit les images des satellites de la NASA, puis ce qui est tombé depuis. Sur les photos aériennes, elle blanchit les sommets à la bonne hauteur.
+- **La mer de nuages** remplit les vallées quand le satellite la voit.
+- **Pluie et neige mieux visibles**, en bleu sur la barre des heures. S'il ne pleut pas, la case « Pluie » annonce la prochaine averse des deux jours à venir.
+- **Webcams proches** : jusqu'à trois liens vers de vraies webcams autour du lieu, dans la météo et sous les photos au sol.
+- **Panneau de la météo plus court** : les jours sur une seule ligne qui défile, le soleil et la lune côte à côte.
+- Corrigé : la 3D pouvait rester allumée si on fermait la météo pendant son chargement. De faux pics en mer, le long des côtes, ont aussi disparu.
+- L'application accepte déjà la future adresse de ScoutHub.
+
 ## 2.25.0 (23 décembre 2026)
 
 - **La météo s'affiche sur la carte elle-même** : on se déplace, on zoome et on tourne comme d'habitude, avec le fond de carte de son choix. La 3D et les ombres du soleil s'allument toutes seules, à l'heure choisie. Quand on ferme la météo, elles s'éteignent si elles n'étaient pas allumées avant.

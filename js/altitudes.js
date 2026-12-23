@@ -65,6 +65,16 @@
     });
   }
   function vide(a) { return !(a > -450 && a < 9000); }
+  // Points sans mesure : remplacés par le secours s. Autour d'eux, le service de l'IGN invente des pics (en mer, au bord des côtes) : on les écarte aussi.
+  function reparer(g, s, n) {
+    var i, j, a, b, trous = []; for (i = 0; i < g.length; i++) if (vide(g[i])) { trous.push(i); g[i] = s ? s[i] : 0; }
+    trous.forEach(function (o) {
+      var x = o % n, y = o / n | 0; if (x && x < n - 1 && y && y < n - 1 && vide2(o - 1) && vide2(o + 1) && vide2(o - n) && vide2(o + n)) return;
+      for (b = Math.max(0, y - 4); b <= Math.min(n - 1, y + 4); b++) for (a = Math.max(0, x - 4); a <= Math.min(n - 1, x + 4); a++) { j = b * n + a; if (Math.abs(g[j] - (s ? s[j] : 0)) > 60) g[j] = s ? s[j] : 0; }
+    });
+    function vide2(o) { return g[o] === (s ? s[o] : 0); }
+    return g;
+  }
   function grille(sorte, z, x, y, signal) {
     var n = Math.pow(2, z); x = ((x % n) + n) % n;
     if (z < 9 || (sorte !== 'monde' && !enFrance(z, x, y))) sorte = 'monde';
@@ -79,7 +89,7 @@
       var suite = SECOURS[sorte];
       return (suite ? grille(suite, z, x, y).catch(function () { return null; }) : Promise.resolve(null)).then(function (s) {
         g.troue = true;   // en partie complétée par une source moins précise
-        for (i = 0; i < g.length; i++) if (vide(g[i])) g[i] = s ? s[i] : 0;
+        reparer(g, s, N);
         return sorte === 'surf' ? degager(g, z, x, y) : g;
       });
     });
