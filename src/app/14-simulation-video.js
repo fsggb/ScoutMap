@@ -408,34 +408,45 @@
     habillage(ctx, W, H, SIM.pos, strip, map.latLngToContainerPoint([r.lat, r.lon]));
   }
   function filmerVol(strip) {
+    SM3D.figer(true);
     var gl = SM3D.gl, boite = map.getContainer(), W = boite.clientWidth, H = boite.clientHeight, cv = gl.getCanvas();
     var k = Math.min(cv.width / W, 1920 / Math.max(W, H)), canvas = document.createElement('canvas');
     canvas.width = Math.round(W * k / 2) * 2; canvas.height = Math.round(H * k / 2) * 2;
-    var ctx = canvas.getContext('2d'), cam = null, avant = 0, verrou = null;
+    var ctx = canvas.getContext('2d'), cam = null, avant = 0, verrou = null, n = 0;
     REC.cancel = REC.fin = false; SIM.playing = false; cancelAnimationFrame(SIM.raf); simBtn(); if (VOL.boucle) VOL.stop = true;
     closePops(); map.closePopup(); hideCtx(); SIM.rec = true; document.body.classList.add('en-rec'); $('#rec-fin').hidden = false;
     recBar('Préparation du survol…');
     if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (v) { verrou = v; if (!SIM.rec) v.release(); }, function () { /* refusé */ });
     function photo() {   // l'image se prend pendant l'affichage : après, le navigateur l'efface
-      return new Promise(function (ok, non) { gl.once('render', function () { try { dessinerVol(ctx, k, W, H, strip); ok(); } catch (e) { non(e); } }); gl.triggerRepaint(); });
+      return new Promise(function (ok, non) { gl.once('render', function () { try { dessinerVol(ctx, k, W, H, strip); ok(); } catch (e) { non(e); } }); if (cam && cam.direct) gl.triggerRepaint(); else SM3D.photo(); });
     }
-    function paysage(ms) { var t0 = performance.now(); return (function voir() { return REC.cancel || performance.now() - t0 > ms || (gl.areTilesLoaded() && !gl.isMoving()) ? Promise.resolve() : pause(25).then(voir); })(); }
+    // Le paysage des trois prochaines secondes de film se charge pendant qu'on dessine les images d'avant.
+    function prevoir() {
+      var d = simAt(SIM.pos).d, c = gl.getCenter(), ici = surTrace(d), v = VOL.vit / 3.6;
+      SM3D.prevoir([0.5, 1.2, 2, 3].map(function (s) {
+        var q = surTrace(d + v * s), a = surTrace(d + v * s - 20), b = surTrace(d + v * s + Math.max(12, VOL.haut, v * 2));
+        return { lng: c.lng + q.lon - ici.lon, lat: c.lat + q.lat - ici.lat, cap: Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI };
+      }));
+    }
+    function paysage(ms) { var t0 = performance.now(); return (function voir() { return REC.cancel || performance.now() - t0 > ms || SM3D.pret() ? Promise.resolve() : pause(25).then(voir); })(); }
     function placer() { volCamera(99); simRender(false); }
     function fixe(n) { return n <= 0 || REC.cancel ? Promise.resolve() : photo().then(cam.image).then(cam.direct ? function () { return pause(1000 / IPS); } : null).then(function () { return fixe(n - 1); }); }
+    var canal = new MessageChannel();   // entre deux images, on laisse la main au navigateur (tuiles qui arrivent, bouton Annuler), sans perdre de temps
+    function souffle() { return new Promise(function (ok) { canal.port1.onmessage = ok; canal.port2.postMessage(0); }); }
     function voler() {
       if (REC.cancel || REC.fin || SIM.pos >= SIM.tot) return Promise.resolve();
       var t = performance.now(), dt = cam.direct ? Math.min(1, (t - avant) / 1000) : 1 / IPS; avant = t;
       SIM.pos = volAvance(dt); volCamera(dt); simRender(false);
       recBar('Vidéo du survol… ' + Math.floor(simAt(SIM.pos).d / SIM.cum[SIM.cum.length - 1] * 100) + ' %');
-      return (cam.direct ? Promise.resolve() : paysage(200)).then(photo).then(cam.image).then(voler);
+      return Promise.resolve(cam.direct || n++ % 12 ? null : prevoir()).then(function () { return paysage(150); }).then(photo).then(cam.image).then(souffle).then(voler);
     }
     function ranger() {
-      SIM.rec = false; document.body.classList.remove('en-rec'); $('#rec-fin').hidden = true; recBar(''); if (verrou) verrou.release();
+      SIM.rec = false; SM3D.manuel(false); SM3D.figer(false); document.body.classList.remove('en-rec'); $('#rec-fin').hidden = true; recBar(''); if (verrou) verrou.release();
       if (SIM.open && SM3D.actif()) { SIM.pos = 0; simRender(false); }
     }
-    SIM.pos = 0; traceDebut(); placer();
-    pause(300).then(function () { return paysage(9000); }).then(function () { placer(); return paysage(4000); })
-      .then(function () { return camescope(canvas); }).then(function (c) { cam = c; return fixe(20); })
+    SIM.pos = 0; traceDebut(); placer(); prevoir();
+    pause(150).then(function () { return paysage(6000); }).then(function () { placer(); return paysage(2500); })
+      .then(function () { return camescope(canvas); }).then(function (c) { cam = c; if (!c.direct) SM3D.manuel(true); return fixe(20); })
       .then(function () { avant = performance.now(); return voler(); }).then(function () { return fixe(IPS); })
       .then(function () { if (REC.cancel) { cam.jeter(); return null; } recBar('Assemblage de la vidéo…'); return cam.fin(); })
       .then(function (b) { ranger(); if (b) showVideo(b, b.type); else toast('Enregistrement annulé.'); })
