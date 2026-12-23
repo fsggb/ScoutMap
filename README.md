@@ -50,6 +50,10 @@ npm run e2e        # essai complet dans Chromium (npm i puis npx playwright inst
 - **ScoutHub** : script optionnel `/ScoutHub/scouthub-client.js` (enregistrement dans l'espace personnel) ; ScoutMap fonctionne sans.
 - **ChatGDB** : fiche [CHATGDB.md](CHATGDB.md) et liens d'action (`?lieu=`, `?itineraire=`, `?nouveau=`…).
 
+## Licence
+
+© FSGGB, tous droits réservés. Le code peut être lu, mais **pas copié, modifié ni réutilisé sans accord écrit** : voir [LICENSE.md](LICENSE.md).
+
 ## Contact
 
 Service informatique de la FSGGB : adresse dans le menu **Aide** de l'application.
