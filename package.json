@@ -3,7 +3,7 @@
   "version": "2.24.0",
   "private": true,
   "description": "ScoutMap : cartes IGN, itinéraires à pied, azimuts, grand jeu et impression pour les scouts (FSGGB).",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "node scripts/build.js",
     "check": "node scripts/build.js --check",

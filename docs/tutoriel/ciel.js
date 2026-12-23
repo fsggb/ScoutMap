@@ -9,12 +9,13 @@ module.exports = {
     await p.waitForTimeout(4000); await p.evaluate(() => SM.map.setView([45.3445, 5.831], 14, { animate: false }));
   },
   etapes: [
-    { cle: 'titre', carton: ['Ciel et météo', 'IGR ScoutMap'], dire: 'Quel temps fera-t-il sur votre parcours ? IGR ScoutMap vous montre le ciel, à l’endroit et à l’heure de votre choix.' },
-    { cle: 'ciel', dire: 'Faites un clic droit sur la carte, puis choisissez Ciel et météo ici.', avant: 0.3, faire: async (f) => { await f.carte([45.3452, 5.8425], { droit: true }); await f.clic('#ctxmenu button:has-text("Ciel et météo ici")'); } },
-    { cle: 'jour', dire: 'Choisissez le jour.', avant: 0.2, faire: (f) => f.clic('.ci-jours button:has-text("Demain")') },
-    { cle: 'heure', haut: true, dire: 'Puis l’heure, avec le curseur. Le soleil, les nuages, le vent et la visibilité suivent la prévision. Un message dit si elle est fiable.', images: { ips: 15, n: 165, prepare: (p) => p.evaluate(() => { SMCiel.etat().k.vue({ cap: 160, haut: 13, champ: 62, alt: 60 }); }), pas: (p, t) => p.evaluate((t) => { const i = document.querySelector('.ci-piste input'); i.value = 435 + 660 * t; i.dispatchEvent(new Event('input')); SMCiel.etat().k.vue({ cap: 125 + 105 * t }); SMCiel.etat().k.dessiner(); }, t), curseur: '.ci-piste input' } },
-    { cle: 'nuit', dire: 'La nuit, il montre les étoiles et les constellations.', images: { ips: 15, n: 60, prepare: (p) => p.evaluate(() => { const i = document.querySelector('.ci-piste input'); i.value = 1320; i.dispatchEvent(new Event('input')); }), pas: (p, t) => p.evaluate((t) => { SMCiel.etat().k.vue({ cap: 100 + 28 * t, haut: 36, champ: 66 }); SMCiel.etat().k.dessiner(); }, t) } },
-    { cle: 'retour', dire: 'Pour revenir à votre parcours, cliquez sur le bouton Carte.', avant: 0.2, faire: (f) => f.clic('#ciel [data-c=fermer]') },
+    { cle: 'titre', carton: ['Ciel et météo', 'IGR ScoutMap, la météo'], dire: 'Quel temps fera-t-il sur votre parcours ? IGR ScoutMap vous montre le ciel, à l’endroit et à l’heure de votre choix.' },
+    { cle: 'ciel', dire: 'À droite de la carte, cliquez sur le bouton Météo.', avant: 0.45, faire: (f) => f.clic('#meteo-btn') },
+    { cle: 'jour', dire: 'À gauche, choisissez le jour.', avant: 0.35, faire: (f) => f.clic('.ci-jours button:has-text("Demain")') },
+    { cle: 'heure', haut: true, dire: 'Puis l’heure, avec le curseur. La lumière, les nuages, le vent et la visibilité suivent la prévision. Un message dit si elle est fiable.', images: { ips: 15, n: 150, prepare: (p) => p.evaluate(() => { SMCiel.etat().k.vue({ cap: 125, haut: 11, champ: 62, alt: 60 }); }), pas: (p, t) => p.evaluate((t) => { const i = document.querySelector('.ci-piste input'); i.value = 440 + 610 * t; i.dispatchEvent(new Event('input')); SMCiel.etat().k.vue({ cap: 125 + 105 * t }); SMCiel.etat().k.dessiner(); }, t), curseur: '.ci-piste input' } },
+    { cle: 'nuit', dire: 'La nuit, les étoiles et les planètes sont à leur vraie place.', images: { ips: 15, n: 66, prepare: (p) => p.evaluate(() => { const i = document.querySelector('.ci-piste input'); i.value = 1320; i.dispatchEvent(new Event('input')); }), pas: (p, t) => p.evaluate((t) => { SMCiel.etat().k.vue({ cap: 130 + 25 * t, haut: 36, champ: 64 }); SMCiel.etat().k.dessiner(); }, t) } },
+    { cle: 'lune', dire: 'Cliquez sur la lune, dans le panneau, pour la voir de près. Vous avez aussi ses heures de lever et de coucher.', avant: 0.12, faire: async (f) => { await f.clic('.ci-astres button[data-n=Lune]'); await f.pause(1500); } },
+    { cle: 'retour', dire: 'Un deuxième clic sur le bouton Météo, et vous retrouvez la carte.', avant: 0.35, faire: (f) => f.clic('#meteo-btn') },
     { cle: 'fin', carton: ['Bon camp !', 'Au-delà de cinq jours, ce n’est qu’une tendance.'], dire: 'Attention : au-delà de cinq jours, ce n’est qu’une tendance. La veille du départ, vérifiez toujours la météo.' }
   ]
 };
