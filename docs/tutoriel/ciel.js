@@ -1,0 +1,20 @@
+'use strict';
+/* Vidéo 3 : le ciel et la météo. Une étape = une phrase dite (dire), et ce qu'on fait pendant (faire). Voir film.js.
+   avant : part de la phrase écoulée avant que l'action commence (0 à 1). */
+const A = [45.34024, 5.8155], B = [45.35194, 5.83432], C = [45.33928, 5.84644];
+module.exports = {
+  cle: 'ciel', titre: 'Ciel et météo', fichier: 'tuto-ciel',
+  prepare: async (p) => {   // un parcours déjà tracé
+    await p.evaluate((w) => SM.loadProject({ app: 'ScoutMap', v: 1, name: '', rail: 'route', route: { name: 'Tour de Chartreuse', wps: w.map((q) => ({ lat: q[0], lon: q[1] })) } }), [A, B, C]);
+    await p.waitForTimeout(4000); await p.evaluate(() => SM.map.setView([45.3445, 5.831], 14, { animate: false }));
+  },
+  etapes: [
+    { cle: 'titre', carton: ['Ciel et météo', 'IGR ScoutMap'], dire: 'Quel temps fera-t-il sur votre parcours ? IGR ScoutMap vous montre le ciel, à l’endroit et à l’heure de votre choix.' },
+    { cle: 'ciel', dire: 'Faites un clic droit sur la carte, puis choisissez Ciel et météo ici.', avant: 0.3, faire: async (f) => { await f.carte([45.3452, 5.8425], { droit: true }); await f.clic('#ctxmenu button:has-text("Ciel et météo ici")'); } },
+    { cle: 'jour', dire: 'Choisissez le jour.', avant: 0.2, faire: (f) => f.clic('.ci-jours button:has-text("Demain")') },
+    { cle: 'heure', dire: 'Puis l’heure, avec le curseur. Le soleil, les nuages, le vent et la visibilité suivent la prévision. Un message dit si elle est fiable.', images: { ips: 15, n: 165, prepare: (p) => p.evaluate(() => { SMCiel.etat().k.vue({ cap: 160, haut: 13, champ: 62, alt: 60 }); }), pas: (p, t) => p.evaluate((t) => { const i = document.querySelector('.ci-piste input'); i.value = 435 + 660 * t; i.dispatchEvent(new Event('input')); SMCiel.etat().k.vue({ cap: 125 + 105 * t }); SMCiel.etat().k.dessiner(); }, t), curseur: '.ci-piste input' } },
+    { cle: 'nuit', dire: 'La nuit, il montre les étoiles et les constellations.', images: { ips: 15, n: 60, prepare: (p) => p.evaluate(() => { const i = document.querySelector('.ci-piste input'); i.value = 1320; i.dispatchEvent(new Event('input')); }), pas: (p, t) => p.evaluate((t) => { SMCiel.etat().k.vue({ cap: 100 + 28 * t, haut: 36, champ: 66 }); SMCiel.etat().k.dessiner(); }, t) } },
+    { cle: 'retour', dire: 'Le bouton Carte revient à votre tracé.', avant: 0.2, faire: (f) => f.clic('#ciel [data-c=fermer]') },
+    { cle: 'fin', carton: ['Bon camp !', 'Au-delà de cinq jours, ce n’est qu’une tendance.'], dire: 'Attention : au-delà de cinq jours, ce n’est qu’une tendance. Vérifiez toujours la météo la veille du départ.' }
+  ]
+};

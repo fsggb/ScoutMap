@@ -132,7 +132,7 @@ details.opts[open]{padding-bottom:6px}
 details.opts summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--navy)}
 .status{min-height:18px;margin:8px 0 0;font-size:13px;color:#4d5069}.status.error{color:var(--danger)}
 
-.wps{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.wps{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.wps li>*{min-width:0}
 .wps li{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .wps li.ret{background:#fafbfe;color:var(--muted);font-size:12.5px}
 .wps input.wp-name{flex:1;min-width:0;padding:5px 7px;border:1px solid transparent;border-radius:7px;background:none;font-size:13.5px}

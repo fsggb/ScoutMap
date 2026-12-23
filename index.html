@@ -555,9 +555,7 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
       <button type="button" class="home-card" data-start="game"><span class="hc-ic"><svg class="ic"><use href="#i-flag"/></svg></span><b>Créer un grand jeu</b><small>Zones, flèches, croix et textes de couleur sur la carte.</small></button>
     </div>
     <div class="home-tutos"><span>Tutoriels vidéo</span>
-      <button class="tuto-chip" data-tuto="global" type="button"><svg class="ic"><use href="#i-play"/></svg>Global</button>
-      <button class="tuto-chip" data-tuto="route" type="button"><svg class="ic"><use href="#i-play"/></svg>Itinéraire</button>
-      <button class="tuto-chip" data-tuto="az" type="button"><svg class="ic"><use href="#i-play"/></svg>Azimuts</button>
+      <button class="tuto-chip" data-tuto="route" type="button"><svg class="ic"><use href="#i-play"/></svg>Itinéraire et azimuts</button>
       <button class="tuto-chip" data-tuto="game" type="button"><svg class="ic"><use href="#i-play"/></svg>Grand jeu</button>
     </div>
     <div class="home-tutos home-app"><span>Sur téléphone</span>
@@ -574,13 +572,13 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
   <button class="dlg-x" id="tuto-close" type="button" aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
   <h2>Tutoriels vidéo</h2>
   <div class="tuto-tabs" id="tuto-tabs">
-    <button type="button" data-t="global" class="on">Tutoriel global</button><button type="button" data-t="route">Itinéraire</button><button type="button" data-t="az">Azimuts</button><button type="button" data-t="game">Grand jeu</button>
+    <button type="button" data-t="route" class="on">Itinéraire et azimuts</button><button type="button" data-t="game">Grand jeu</button>
   </div>
-  <video id="tuto-video" controls preload="none" playsinline poster="assets/tuto-poster-global.png"></video>
+  <video id="tuto-video" controls preload="none" playsinline poster="assets/tuto-poster-route.png"></video>
   <div class="tuto-info">
-    <p class="tuto-desc">Quelques minutes pour découvrir ScoutMap : itinéraire, azimuts, grand jeu, enregistrement et impression.</p>
+    <p class="tuto-desc">Une vidéo courte par sujet. Pour débuter, commencez par « Itinéraire et azimuts ».</p>
     <div class="tuto-row">
-      <a class="btn-ghost" id="tuto-newtab" href="assets/tuto-global.mp4" target="_blank" rel="noopener"><svg class="ic"><use href="#i-export"/></svg>Ouvrir dans un nouvel onglet</a>
+      <a class="btn-ghost" id="tuto-newtab" href="assets/tuto-route.mp4" target="_blank" rel="noopener"><svg class="ic"><use href="#i-export"/></svg>Ouvrir dans un nouvel onglet</a>
       <div class="tuto-contact"><span>Une question, un problème, une idée d’amélioration ?</span><a href="mailto:service-informatique@fsggb.fr">service-informatique@fsggb.fr</a></div>
     </div>
   </div>

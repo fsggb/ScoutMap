@@ -7,7 +7,7 @@
   if (!window.history || !history.pushState) return;
   var SM = window.SM || {};
   function $(s) { return document.querySelector(s); }
-  function visible(el) { return !!el && !el.hidden && el.offsetParent !== null; }
+  function visible(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }   // et pas offsetParent, toujours nul pour une fenêtre fixée à l'écran
   function esc() { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }
 
   // Ce qu'un retour ferme, du plus au-dessus au plus en dessous. Renvoie true si quelque chose a été fermé.

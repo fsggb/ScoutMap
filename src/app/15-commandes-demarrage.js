@@ -23,7 +23,7 @@
     if (S.rail === 'route') $('#route-undo').click(); else if (S.rail === 'az') $('#az-undo').click(); else if (S.rail === 'meas') $('#meas-undo').click();
   }
   function openTuto(key) {
-    if (typeof key !== 'string') key = ($('#home') && !$('#home').hidden) ? 'global' : (S.mode || 'global');
+    if (typeof key !== 'string') key = S.mode === 'game' && $('#home').hidden ? 'game' : 'route';
     var v = $('#tuto-video'); v.pause();
     v.setAttribute('poster', 'assets/tuto-poster-' + key + '.png'); v.setAttribute('src', 'assets/tuto-' + key + '.mp4'); v.load();
     $('#tuto-newtab').href = 'assets/tuto-' + key + '.mp4';
@@ -78,9 +78,7 @@
     help: [
       { t: 'Mettre à jour le site (version ' + SITE_V + ')', i: 'download', a: forceUpdate },
       '-',
-      { t: 'Tutoriel global', i: 'play', a: function () { openTuto('global'); } },
-      { t: 'Tutoriel itinéraire', i: 'route', a: function () { openTuto('route'); } },
-      { t: 'Tutoriel azimuts', i: 'compass', a: function () { openTuto('az'); } },
+      { t: 'Tutoriel itinéraire et azimuts', i: 'route', a: function () { openTuto('route'); } },
       { t: 'Tutoriel grand jeu', i: 'flag', a: function () { openTuto('game'); } },
       '-',
       { t: 'Contacter le service informatique : service-informatique@fsggb.fr', i: 'file', a: function () { window.location.href = 'mailto:service-informatique@fsggb.fr?subject=' + encodeURIComponent('ScoutMap'); } },

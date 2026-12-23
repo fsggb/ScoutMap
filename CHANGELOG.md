@@ -3,6 +3,12 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.22.0 (23 décembre 2026)
+
+- **Nouvelle vidéo courte, avec une voix** : « Itinéraire et azimuts », pour débuter. Elle s'ouvre depuis l'accueil et le menu Aide, et remplace les trois anciennes (global, itinéraire, azimuts). D'autres suivront, une par sujet.
+- **Panneau Itinéraire plus simple sur ordinateur** : les réglages rarement utiles sont repliés dans « Options du parcours », et la croix qui retire un point n'est plus coupée.
+- **Téléphone** : « Retour » dans « Cartes hors connexion » ferme la fenêtre sans quitter l'application.
+
 ## 2.21.0 (23 décembre 2026)
 
 - **Ciel et météo, la nuit** : les vraies étoiles, les constellations et leur nom, à leur place exacte pour le lieu et l’heure, avec l’étoile polaire repérée.
