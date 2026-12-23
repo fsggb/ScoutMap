@@ -285,7 +285,7 @@
       file = 0; if (morte) return;
       var dt = t - avant; avant = t;
       if (performance.now() - bouge < 250 && dt < 400) { lent += (dt - lent) * 0.15; if (lent > 42 && qualite > 0.22) { qualite *= 0.85; lent = 30; } else if (lent < 19 && qualite < 1) { qualite *= 1.03; } }
-      dessiner(performance.now() - bouge > 250);
+      dessiner(performance.now() - bouge > 250); if (api.dessine && performance.now() - bouge > 250) api.dessine();
       clearTimeout(tFin); if (performance.now() - bouge <= 250) tFin = setTimeout(demander, 280);
       if (M && M.o.pluie >= 0.1 && qualite > 0.3 && !matchMedia('(prefers-reduced-motion:reduce)').matches) { clearTimeout(tFin); tFin = setTimeout(demander, 45); }
     }
@@ -299,7 +299,7 @@
     function base() { var c = V.cap * RAD, h = V.haut * RAD, f = vers(c, h), r = [Math.cos(c), -Math.sin(c), 0], u = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; return { f: f, r: r, u: u }; }
     function dessiner(posee) {
       if (!pano && (!M || !tBruit)) return;
-      var ratio = Math.min(devicePixelRatio || 1, mobile ? [1.1, 1.6, 2.5][niv] : [1, 2, 3][niv]) * (posee || qualite > 0.4 ? 1 : 0.7), W = Math.max(2, Math.round(canvas.clientWidth * ratio)), H = Math.max(2, Math.round(canvas.clientHeight * ratio));
+      var ratio = Math.min(devicePixelRatio || 1, mobile ? [1.1, 1.6, 2.5][niv] : [1, 2, 3][niv]) * (V.libre || posee || qualite > 0.4 ? 1 : 0.7), W = Math.max(2, Math.round(canvas.clientWidth * ratio)), H = Math.max(2, Math.round(canvas.clientHeight * ratio));
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       var o = M && M.o, b = base(), ty = Math.tan(V.champ * RAD / 2), tx = ty * W / H; if (tx > ty * 1.9 && !V.libre) { tx = ty * 1.9; ty = tx * H / W; }
       if (V.libre && !pano && V.haut + V.champ / 2 < -2) return;   // derrière la carte, le ciel n'est pas dans l'image

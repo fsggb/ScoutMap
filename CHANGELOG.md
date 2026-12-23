@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.26.1 (23 décembre 2026)
+
+- Corrigé : pendant un déplacement avec la météo, le ciel devenait blanc un instant. Il reste maintenant en place, et la météo affichée ne s'efface plus avant l'arrivée de la nouvelle.
+
 ## 2.26.0 (23 décembre 2026)
 
 - **Ciel et paysages plus proches de la réalité** : couleurs, brume et nuages réglés en comparant l'image calculée à de vraies photos de webcams de montagne, à la même minute. Les montagnes portent leur ombre, et les nuages rosissent au couchant.

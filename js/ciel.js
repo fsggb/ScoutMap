@@ -49,10 +49,10 @@
     jours(); lieuChange(ll, true);
   }
   function lieuChange(ll, debut) {   // un nouveau lieu : son nom, son air, sa météo
-    var moi = E; E.ll = ll; E.cleP = null; E.tsat = undefined; E.nei = undefined; E.tne = null; nommer(ll);
+    var moi = E; E.ll = ll; E.cleP = null; E.tsat = undefined; E.tne = null; nommer(ll);
     if (E.mode !== 'rue') webcams(ll, 3, 40).then(function (w) { if (E !== moi || E.ll !== ll) return; var p = E.q('.ci-webcams'); p.hidden = !w.length; p.innerHTML = w.length ? 'Webcams proches : ' + w.join(', ') : ''; });
     SMMeteo.air(ll.lat, ll.lng).then(function (f) { if (E === moi && E.ll === ll) { E.air = f; montrer(); } }, function () { /* air estimé d'après la visibilité */ });
-    choisirJour(debut ? minuit(E.t) : E.jour, true);
+    choisirJour(debut ? minuit(E.t) : E.jour, true, !debut);
   }
   function nommer(ll) {
     var moi = E, p = E.q('.ci-lieu'), tour = E.tn = (E.tn || 0) + 1; E.ln = ll; p.textContent = SM.G.formatCoord('wgs', ll.lat, ll.lng);
@@ -71,7 +71,7 @@
     })();
   }
   function accrocher() {
-    var g = E.gl = SM3D.gl, moi = E, boite = g.getContainer(); boite.insertBefore(E.toile, boite.firstChild); E.q('.ci-att').hidden = true;
+    var g = E.gl = SM3D.gl, moi = E, boite = g.getContainer(); E.k.dessine = fondCiel; boite.insertBefore(E.toile, boite.firstChild); E.q('.ci-att').hidden = true;
     E.cam = function () { if (E === moi) camera(); }; g.on('move', E.cam); g.on('remove', function () { if (E === moi) fermer(); });
     E.veille = setInterval(function () { if (E === moi && !SM3D.actif()) fermer(); }, 400);   // le relief a été quitté autrement
     E.champ0 = g.getVerticalFieldOfView ? g.getVerticalFieldOfView() : 36.87; g.setVerticalFieldOfView(50);
@@ -81,6 +81,14 @@
   function camera() {   // le ciel suit la caméra de la carte ; il est dessiné vu d'en bas, sinon les nuages passeraient sous nos pieds
     var g = E.gl, tr = g.transform, p = tr.getCameraLngLat(), c = g.getCenter(), sol = SM3D.altitude(c); if (sol != null) E.sol = sol; E.k.sol(E.sol || 0);
     E.k.vue({ libre: true, cap: g.getBearing(), haut: g.getPitch() - 90, champ: g.getVerticalFieldOfView(), alt: 60, x: (p.lng - E.ll.lng) * Math.cos(E.ll.lat * RAD) * 111320, y: (p.lat - E.ll.lat) * 111320 }); caps();
+  }
+  // Pendant un déplacement, le navigateur peut afficher la carte avant que le ciel soit redessiné : on met derrière un dégradé aux couleurs du moment, jamais du blanc
+  var bande = null;
+  function fondCiel() {
+    if (!E || !E.gl || performance.now() - (E.tf || 0) < 400) return; E.tf = performance.now();
+    if (!bande) { bande = document.createElement('canvas'); bande.width = 1; bande.height = 8; } var g = bande.getContext('2d', { willReadFrequently: true }); g.drawImage(E.toile, 0, 0, 1, 8);
+    var d = g.getImageData(0, 0, 1, 8).data, l = []; for (var i = 0; i < 8; i++) l.push('rgb(' + d[i * 4] + ',' + d[i * 4 + 1] + ',' + d[i * 4 + 2] + ') ' + (i * 12.5 + 6) + '%');
+    E.gl.getContainer().style.background = 'linear-gradient(' + l.join() + ')';
   }
   function ambiance(o, s, lu) {   // la carte prend la lumière du moment : sombre la nuit, terne sous les nuages, voilée dans la brume
     if (!E.gl) return; var h = s.haut / RAD, j = Math.max(0, Math.min(1, (h + 8) / 18)), gris = o ? SMMeteo.couvert(o) / 100 : 0, vis = o ? o.vis : 40000; j = j * j * (3 - 2 * j);
@@ -136,7 +144,7 @@
   // pour : rien (on quitte), « meteo » (on passe d'une vue météo à l'autre : le relief reste), « vue » (vers les photos)
   function fermer(pour) {
     if (!E) return; var x = E; stop(); telephone(false); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
-    if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); SM3D.neige(null); x.gl.setVerticalFieldOfView(x.champ0); } SMLumiere.moment(null); }
+    if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); x.gl.getContainer().style.background = ''; SM3D.neige(null); x.gl.setVerticalFieldOfView(x.champ0); } SMLumiere.moment(null); }
     if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif()) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
     $('#ci-panneau').prepend($('#ci-moment')); if (x.k) x.k.fermer(); if (x.toile.parentNode) x.toile.remove(); x.b.remove(); document.body.classList.remove('ciel-ouvert', 'meteo-ouverte'); boutons(); aiguille(null); if (!pour && SM.subOpen() === 'meteo') SM.showSub(null);
   }
@@ -271,12 +279,12 @@
     E.q('.ci-jours').onwheel = function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && this.scrollWidth > this.clientWidth) { e.preventDefault(); this.scrollLeft += e.deltaY; } };   // la molette fait défiler les jours
     E.q('.ci-jours input').addEventListener('change', function () { var p = this.value.split('-'); if (p.length === 3 && +p[0] > 1900) { stop(); choisirJour(+new Date(+p[0], p[1] - 1, +p[2])); } });
   }
-  function choisirJour(j, garde) {
+  function choisirJour(j, garde, voisin) {   // voisin : on se déplace ; la météo d'avant reste affichée jusqu'à l'arrivée de la nouvelle
     var m = minutes(E.t), moi = E, tour = ++E.tour, bt = null; E.jour = j; if (!garde) E.t = instant(m);
     E.q('.ci-jours').querySelectorAll('[data-j]').forEach(function (x) { var on = +x.dataset.j === j; x.classList.toggle('on', on); if (on) bt = x; });
     var l = E.q('.ci-jours label'); l.classList.toggle('on', !bt); l.firstChild.nodeValue = bt ? 'Autre date' : nomJour(j); var ra = E.q('.ci-jours'), vu = bt || l; ra.scrollLeft = vu.offsetLeft - ra.offsetLeft - (ra.clientWidth - vu.offsetWidth) / 2;
-    E.met = null; E.pq = 'attente'; montrer();
-    SMMeteo.demander(E.ll.lat, E.ll.lng, j + J / 2).then(function (r) { if (E !== moi || tour !== E.tour) return; E.met = r; if (r) r.pret = function () { if (E === moi && tour === E.tour) montrer(); }; E.pq = r ? '' : 'loin'; montrer(); piste(); }, function () { if (E !== moi || tour !== E.tour) return; E.pq = 'panne'; montrer(); piste(); });
+    if (!voisin) E.met = null; E.pq = 'attente'; montrer();
+    SMMeteo.demander(E.ll.lat, E.ll.lng, j + J / 2).then(function (r) { if (E !== moi || tour !== E.tour) return; E.met = r; if (r) r.pret = function () { if (E === moi && tour === E.tour) montrer(); }; E.pq = r ? '' : 'loin'; montrer(); piste(); }, function () { if (E !== moi || tour !== E.tour) return; E.met = null; E.pq = 'panne'; montrer(); piste(); });
     piste();
   }
   function stop() { if (!E || !E.lit) return; E.lit = false; E.q('.ci-lire').innerHTML = ic('play'); }
@@ -313,7 +321,7 @@
   // Neige au sol : dernière image des satellites, puis ce qui est tombé (ou doit tomber) depuis
   function neige() {
     if (E.lit || !window.SMNeige) return; var moi = E, j = minuit(Math.min(E.t, Date.now()));
-    if (E.tne !== j) { E.tne = j; SMNeige.demander(E.ll.lat, E.ll.lng, Math.min(j + 43200000, Date.now())).then(function (n) { if (E !== moi || E.tne !== j) return; E.nei = n; montrer(); }, function () { }); }
+    if (E.tne !== j) { E.tne = j; SMNeige.demander(E.ll.lat, E.ll.lng, Math.min(j + 43200000, Date.now())).then(function (n) { if (E !== moi || E.tne !== j) return; E.nei = n; montrer(); }, function () { if (E === moi && E.tne === j) E.nei = null; }); }
     var l = E.nei ? E.nei.ligne : null; if (E.met) l = SMNeige.fraiche(l == null ? Infinity : l, E.met.heures, E.nei ? E.nei.t : E.t - 86400000, E.t, E.sol || 0); if (l === Infinity) l = null; if (l != null) l = Math.round(l / 20) * 20;
     if (E.ligne !== l) { E.ligne = l; E.k.neige(l); if (E.gl) SM3D.neige(l); }
   }
