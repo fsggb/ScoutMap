@@ -423,11 +423,12 @@ var l=document.querySelector('a[href="/ScoutHub/"]');if(l)l.href='/intranet/';}<
       <dl class="ci-chiffres"></dl>
       <h3 class="sub">Dans le ciel</h3>
       <div class="ci-astres"></div>
+      <p class="ci-vols" hidden></p>
       <p class="ci-webcams" hidden></p>
       <button type="button" class="btn-ghost ci-regard" data-c="regard">Lever les yeux vers le ciel</button>
       <label class="field ci-haut"><span>Hauteur du regard : <output></output></span><input type="range" min="0" max="100" step="1" aria-label="Hauteur au-dessus du sol"></label>
       <p class="ci-source"></p>
-      <p class="ci-source">Relief et photos aériennes : IGN. Lune : NASA. Poussières de l’air : Copernicus. Neige au sol : satellites de la NASA. Webcams : © OpenStreetMap.</p>
+      <p class="ci-source">Relief et photos aériennes : IGN. Lune : NASA. Poussières de l’air : Copernicus. Neige au sol : satellites de la NASA. Webcams : © OpenStreetMap. Avions : adsb.lol (ODbL).</p>
     </section>
 
     <section class="pane" data-pane="sim" hidden>
@@ -702,6 +703,7 @@ var l=document.querySelector('a[href="/ScoutHub/"]');if(l)l.href='/intranet/';}<
 <script src="js/astres.js?v=__V__"></script>
 <script src="js/satellite.js?v=__V__"></script>
 <script src="js/neige.js?v=__V__"></script>
+<script src="js/avions.js?v=__V__"></script>
 <script src="js/ciel3d.js?v=__V__"></script>
 <script src="js/ciel.js?v=__V__"></script>
 <script src="js/globe.js?v=__V__"></script>

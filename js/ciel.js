@@ -29,7 +29,7 @@
     if (meteo(mode) && !avant) avant = { relief: !!window.SM3D && SM3D.actif(), pente: window.SM3D && SM3D.actif() ? SM3D.gl.getPitch() : 0 };
     if (mode === 'ciel' && ici && SM.map.distance(ll, SM.map.getCenter()) > 100) SM.map.setView(ll, Math.max(13, SM.map.getZoom()));
     var b = document.createElement('section'), toile, plein = mode !== 'ciel'; b.id = 'ciel'; b.className = 'en-' + mode; b.setAttribute('aria-label', mode === 'rue' ? 'Photos prises au sol' : 'Ciel et météo');
-    b.innerHTML = (plein ? '<canvas tabindex="0" aria-label="Glissez pour regarder autour de vous"></canvas><div class="ci-plate" hidden><img alt=""></div>' : '<canvas class="ci-pluie" hidden></canvas>') + '<div class="ci-caps" aria-hidden="true"></div>' +
+    b.innerHTML = (plein ? '<canvas tabindex="0" aria-label="Glissez pour regarder autour de vous"></canvas><div class="ci-plate" hidden><img alt=""></div>' : '<canvas class="ci-pluie" hidden></canvas>') + '<div class="ci-caps" aria-hidden="true"></div><div class="ci-avions"></div>' +
       (mode === 'regard' ? '<div class="ci-haut-g"><button type="button" class="ci-b" data-c="carte">' + ic('map') + '<span>Retour à la carte</span></button><button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('compass') + '<span>Bouger le téléphone</span></button></div>' : '') +
       (mode === 'rue' ? '<div class="ci-fl"><div class="ci-anneau"></div></div><p class="ci-credit" hidden></p>' : '') + '<div class="ci-att" role="status"><i></i><span>' + (mode === 'rue' ? 'Recherche de photos…' : 'Chargement du paysage…') + '</span></div><div class="ci-carte"></div>';
     $('#mapwrap').appendChild(b); toile = plein ? b.querySelector('canvas') : document.createElement('canvas'); if (!plein) toile.className = 'ci-fond';
@@ -46,7 +46,7 @@
     // ordinateur : tous les réglages dans le panneau ; téléphone : l'heure et les jours sous la vue, le reste dans « Détails »
     if (mob()) { b.querySelector('.ci-carte').appendChild($('#ci-moment')); b.querySelector('.ci-carte').appendChild(plusDetails()); } else { $('#ci-panneau').prepend($('#ci-moment')); SM.showSub('meteo'); }
     if (mode === 'regard') regard(ll); else surCarte();
-    jours(); lieuChange(ll, true);
+    jours(); lieuChange(ll, true); avions();
   }
   function lieuChange(ll, debut) {   // un nouveau lieu : son nom, son air, sa météo
     var moi = E; E.ll = ll; E.cleP = null; E.tsat = undefined; E.tne = null; nommer(ll);
@@ -140,10 +140,46 @@
         .map(function (c) { return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.nom) + '</a> (' + (c.d < 1 ? 'à côté' : Math.round(c.d) + ' km') + ')'; });
     }).catch(function () { return []; });
   }
+  // ---------- Avions en vol en ce moment (js/avions.js) : seulement quand on regarde l'instant présent ----------
+  var AVION = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c1 0 1.7 1.3 1.7 3.2v4.1l8.3 5v2.1l-8.3-2.5v4.5l2.6 1.9v1.7L12 20.4l-4.3 1.1v-1.7l2.6-1.9v-4.5L2 15.9v-2.1l8.3-5V4.7c0-1.9.7-3.2 1.7-3.2z"/></svg>';
+  function sansAvions() { try { return localStorage.getItem('scoutmap.avions') === 'non'; } catch (e) { return false; } }
+  function avions() {
+    if (!window.SMAvions || E.mode === 'rue') return; var moi = E, echecs = 0;
+    function direct() { return !sansAvions() && !E.lit && Math.abs(E.t - Date.now()) < 20 * 60000; }
+    function charger() {
+      if (E !== moi) return; if (!direct() || document.hidden || !navigator.onLine) { moi.tav = setTimeout(charger, 3000); return; }
+      var ll = E.mode === 'ciel' && E.gl ? E.gl.getCenter() : E.ll;
+      SMAvions.demander(ll.lat, ll.lng).then(function (l) { if (E !== moi) return; echecs = 0; E.vols = l; volants(); moi.tav = setTimeout(charger, 12000); }, function () { if (E !== moi) return; if (++echecs > 1) { E.vols = null; volants(); } moi.tav = setTimeout(charger, 60000); });
+    }
+    moi.tvo = setInterval(function () { if (E === moi && !document.hidden) volants(); }, 1000); E.direct = direct; charger();
+  }
+  function oeil() {   // d'où l'on regarde : la caméra de la carte, ou le sol
+    if (E.mode === 'ciel') { if (!E.gl) return null; var g = E.gl, tr = g.transform, p = tr.getCameraLngLat(), c = g.getCenter(), d = tr.cameraToCenterDistance * 40075016.686 * Math.cos(c.lat * RAD) / (512 * Math.pow(2, g.getZoom()));   // sur le globe, la bibliothèque ne donne pas l'altitude de la caméra
+      return { lat: p.lat, lon: p.lng, alt: (E.sol || 0) + d * Math.cos(g.getPitch() * RAD) }; }
+    return { lat: E.ll.lat, lon: E.ll.lng, alt: (E.k.etat().sol || 0) + (E.k.lire().alt || 2) };
+  }
+  function volants() {
+    var c = E.q('.ci-avions'), pv = E.q('.ci-vols'), oe = E.vols && E.direct() ? oeil() : null, t = Date.now(), W = E.b.clientWidth, ca = E.b.querySelector('.ci-carte'), H = ca.offsetHeight ? ca.offsetTop : E.b.clientHeight, max = window.SMPuissance && SMPuissance.niveau() ? 40 : 12, l = [];
+    if (oe && oe.alt < 150000) E.vols.forEach(function (a) {
+      var v = SMAvions.vu(SMAvions.avancer(a, t), oe), p = v.dist < 180000 && (v.haut > 0.6 || oe.alt > 1500) && E.k.ecran(v.cap, v.haut); if (!p || p[0] < 8 || p[0] > W - 8 || p[1] < 8 || p[1] > H - 8) return;
+      var w = SMAvions.vu(SMAvions.avancer(a, t + 15000), oe), q = E.k.ecran(w.cap, w.haut) || p; l.push({ a: a, v: v, p: p, r: Math.atan2(q[0] - p[0], p[1] - q[1]) / RAD });
+    });
+    l.sort(function (x, y) { return x.v.dist - y.v.dist; }); l = l.slice(0, max); var b = c.children, pris = [];
+    while (b.length > l.length) c.lastChild.remove(); while (b.length < l.length) c.insertAdjacentHTML('beforeend', '<button type="button" data-c="avion">' + AVION + '<span></span></button>');
+    l.forEach(function (x, i) {
+      var n = b[i], s = Math.round(Math.max(13, Math.min(30, 34 - x.v.dist / 5000))), nom = x.a.nom || 'Avion', libre = pris.length < 8 && !pris.some(function (q) { return Math.abs(q[0] - x.p[0]) < 76 && Math.abs(q[1] - x.p[1]) < 34; }); if (libre) pris.push(x.p);
+      n.vol = x; n.style.transform = 'translate(' + x.p[0].toFixed(1) + 'px,' + x.p[1].toFixed(1) + 'px)'; n.firstChild.style.cssText = 'width:' + s + 'px;height:' + s + 'px;transform:rotate(' + x.r.toFixed(0) + 'deg)'; n.lastChild.textContent = libre ? nom : ''; n.setAttribute('aria-label', 'Avion ' + nom);
+    });
+    var n = E.vols ? E.vols.length : 0, off = sansAvions(), h = off ? 'Avions masqués. <button type="button" data-c="avions">Afficher</button>' : oe && n ? n + (n > 1 ? ' avions' : ' avion') + ' en vol à moins de 185 km, en direct. <button type="button" data-c="avions">Masquer</button>' : ''; if (pv._h !== h) { pv._h = h; pv.innerHTML = h; pv.hidden = !h; }
+  }
+  function unAvion(x) {
+    var a = x.a, m = function (n) { return Math.round(n).toLocaleString('fr-FR'); };
+    SM.toast('Vol ' + (a.nom || 'sans numéro') + (a.type ? ' (' + a.type + ')' : '') + ' : ' + m(Math.round(a.alt / 50) * 50) + ' m d’altitude, ' + m(a.vit) + ' km/h, cap ' + SMMeteo.vers(a.cap) + ', à ' + m(x.v.dist / 1000) + ' km d’ici.', { kind: 'info' });
+  }
   function lienGoogle(p) { return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + p.lat.toFixed(5) + '%2C' + p.lng.toFixed(5); }
   // pour : rien (on quitte), « meteo » (on passe d'une vue météo à l'autre : le relief reste), « vue » (vers les photos)
   function fermer(pour) {
-    if (!E) return; var x = E; stop(); telephone(false); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
+    if (!E) return; var x = E; stop(); telephone(false); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille); clearTimeout(x.tav); clearInterval(x.tvo);
     if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); x.gl.getContainer().style.background = ''; SM3D.neige(null); x.gl.setVerticalFieldOfView(x.champ0); } SMLumiere.moment(null); }
     if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif()) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
     $('#ci-panneau').prepend($('#ci-moment')); if (x.k) x.k.fermer(); if (x.toile.parentNode) x.toile.remove(); x.b.remove(); document.body.classList.remove('ciel-ouvert', 'meteo-ouverte'); boutons(); aiguille(null); if (!pour && SM.subOpen() === 'meteo') SM.showSub(null);
@@ -223,7 +259,7 @@
           pris.push(p); h += '<span class="et" style="left:' + p[0].toFixed(0) + 'px;top:' + (p[1] - (x[3] || 0)).toFixed(0) + 'px">' + esc(x[0]) + '</span>';
         });
       }
-      E.q('.ci-caps').innerHTML = h;
+      E.q('.ci-caps').innerHTML = h; if (E.vols) volants();
     });
   }
   function gestes(c) {
@@ -297,6 +333,8 @@
     else if (a === 'jour') { stop(); choisirJour(+x.dataset.j); }
     else if (a === 'mnt') { stop(); E.t = Date.now(); choisirJour(minuit(E.t), true); }
     else if (a === 'aller') { var f = E.voisines && E.voisines.filter(function (v) { return v.id === x.dataset.id; })[0]; if (f) { E.voisines = null; photo(f); } }
+    else if (a === 'avion') unAvion(x.vol);
+    else if (a === 'avions') { try { localStorage.setItem('scoutmap.avions', sansAvions() ? 'oui' : 'non'); } catch (e) { /* choix non gardé */ } volants(); }
     else if (a === 'carte') retour();
     else if (a === 'regard') ouvrir(null, 'regard', E.t);
     else if (a === 'tel') telephone(!E.tel);
