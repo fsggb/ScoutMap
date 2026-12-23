@@ -5,7 +5,7 @@
 const V = '__V__';
 const SHELL = 'sm-shell-' + V, TILES = 'sm-tiles-v1';
 const EXT = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
-// ScoutHub (connexion unifiée) est servi sous /ScoutHub/ (bientôt /intranet/), hors de la portée /ScoutMap/ : sans ceci, ces trois
+// ScoutHub (connexion unifiée) est servi sous /intranet/ (avant : /ScoutHub/), hors de la portée /ScoutMap/ : sans ceci, ces trois
 // scripts ne seraient jamais mis en cache ni secourus hors connexion (la connexion obligatoire est aujourd'hui
 // suspendue, mais ce jour-là l'appli resterait bloquée sans ça).
 const SCOUTHUB = /^https:\/\/[^/]+\/(ScoutHub|intranet)\/(config|common)\.js$/;

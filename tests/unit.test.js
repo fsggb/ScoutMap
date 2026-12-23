@@ -319,7 +319,7 @@ test('webcams : liste valable, sans caméra à adresse chiffrée', () => {
 
 test('changement de nom de ScoutHub : les deux adresses sont prévues partout', () => {
   const lit = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = lit('index.html');
-  (html.match(/<script[^>]*src="\/ScoutHub[^>]*>/g) || []).forEach((s) => assert.match(s, /onerror="hubAutre\(this\)"/));
+  (html.match(/<script[^>]*src="\/(?:ScoutHub|intranet)\/[^>]*>/g) || []).forEach((s) => assert.match(s, /onerror="hubAutre\(this\)"/));
   assert.match(html, /function hubAutre/); assert.match(lit('sw.js'), /\(ScoutHub\|intranet\)/); assert.match(lit('src/app/01-fonds-scan25.js'), /\/intranet\/config\.js/);
 });
 

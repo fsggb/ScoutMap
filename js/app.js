@@ -273,7 +273,7 @@
     if (window.SCOUTHUB_API) return Promise.resolve(window.SCOUTHUB_API);
     if (HUB_P) return HUB_P;
     function load(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.onload = function () { window.SCOUTHUB_API ? res(window.SCOUTHUB_API) : rej(new Error('adresse du serveur absente')); }; sc.onerror = function () { rej(new Error('config ScoutHub introuvable')); }; document.head.appendChild(sc); }); }
-    HUB_P = ['/intranet/config.js', 'https://fsggb.github.io/ScoutHub/config.js', 'https://fsggb.github.io/intranet/config.js'].reduce(function (p, u) { return p.catch(function () { return load(u); }); }, load('/ScoutHub/config.js')).catch(function (e) { HUB_P = null; throw new Error('ScoutHub injoignable (' + (e && e.message) + ')'); });
+    HUB_P = ['/ScoutHub/config.js', 'https://fsggb.github.io/intranet/config.js', 'https://fsggb.github.io/ScoutHub/config.js'].reduce(function (p, u) { return p.catch(function () { return load(u); }); }, load('/intranet/config.js')).catch(function (e) { HUB_P = null; throw new Error('ScoutHub injoignable (' + (e && e.message) + ')'); });
     return HUB_P;
   }
   // ---- Tuiles SCAN 25 par lots : une seule requête au serveur pour jusqu'à 16 tuiles (le serveur les demande à l'IGN en parallèle) + mémoire durable sur l'appareil.
@@ -2846,7 +2846,7 @@
       var jobs = [];
       html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)(\?[^"]*)?">/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@CSS' + k + '@@'; });
       html = html.replace(/<script src="(js\/[^"?]+)(\?[^"]*)?"><\/script>/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@JS' + k + '@@'; });
-      html = html.replace(/<script[^>]* src="\/ScoutHub[^>]*><\/script>/g, '');
+      html = html.replace(/<script[^>]* src="\/(?:ScoutHub|intranet)\/[^>]*><\/script>/g, '');
       var logo = get(dir + 'assets/fsggb.png', true).then(dataUri);
       // un grand jeu emporte sa bibliothèque d'icônes (sinon les éléments ne s'afficheraient pas dans la page seule)
       var needLib = !!(data.game && data.game.shapes && data.game.shapes.length), lib = needLib ? [get(dir + 'js/themes.js'), get(dir + 'js/themes-art.js').catch(function () { return ''; })] : [];

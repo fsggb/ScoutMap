@@ -47,7 +47,7 @@ npm run e2e        # essai complet dans Chromium (npm i puis npx playwright inst
 
 ## Intégrations
 
-- **ScoutHub** : script optionnel `/ScoutHub/scouthub-client.js` (enregistrement dans l'espace personnel) ; ScoutMap fonctionne sans.
+- **ScoutHub** : script optionnel `/intranet/scouthub-client.js` (enregistrement dans l'espace personnel) ; ScoutMap fonctionne sans.
 - **ChatGDB** : fiche [CHATGDB.md](CHATGDB.md) et liens d'action (`?lieu=`, `?itineraire=`, `?nouveau=`…).
 
 ## Licence
