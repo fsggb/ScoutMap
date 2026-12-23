@@ -50,6 +50,9 @@ srv.listen(0, async () => {
     for (const n of ['library', 'share', 'menu']) { await t.tap(`[data-n=${n}]`); await t.waitForTimeout(200); await t.tap('[data-n=carte]'); await t.waitForTimeout(200); if (!(await vu('#mfiche')) || await vu('.panel') || await vu('#mmenu')) ok(false, 'téléphone : retour à la carte depuis ' + n); }
     ok(await t.evaluate(() => SM.navCloseTop()) === false, 'téléphone : tout est refermé');
     ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'téléphone : rien ne dépasse de l’écran');
+    await t.tap('[data-n=menu]'); await t.tap('#mmenu button:has-text("Ciel et météo")'); await t.waitForTimeout(700);
+    ok(await vu('#ciel .ci-piste'), 'ciel et météo : l’écran s’ouvre'); ok(await t.evaluate(() => { const i = document.querySelector('.ci-piste input'); i.value = 720; i.dispatchEvent(new Event('input')); return document.querySelector('.ci-etat b').textContent; }) === '12 h 00', 'ciel et météo : le curseur change l’heure');
+    ok(await t.evaluate(() => SM.navCloseTop() && !document.querySelector('#ciel')), 'ciel et météo : Retour ferme l’écran');
     await c.close();
   } finally {
     ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

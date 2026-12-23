@@ -89,6 +89,13 @@
     return { haut: haut - 0.95 * RAD * Math.cos(haut), cap: Math.atan2(-Math.sin(h), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(h)), eclat: (1 - Math.cos(b) * Math.cos(l - ls)) / 2 };
   }
 
+  // Voûte étoilée : matrice (en colonnes) qui passe des coordonnées fixes des étoiles au repère du lieu (est, nord, haut)
+  function voute(quand, lat, lon) {
+    var t = (280.46061837 + 360.98564736629 * (quand / 86400000 + 2440587.5 - 2451545) + lon) % 360 * RAD, p = lat * RAD, c = Math.cos(t), s = Math.sin(t);
+    return [-s, -Math.sin(p) * c, Math.cos(p) * c, c, -Math.sin(p) * s, Math.cos(p) * s, 0, Math.cos(p), Math.sin(p)];
+  }
+  function etoile(ra, dec) { return [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)]; }
+
   // ---------- Demande ----------
   var CHAMPS = 'temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
   var garde = {};
@@ -113,6 +120,6 @@
     return p;
   }
 
-  var M = { base: base, visibilite: visibilite, deOpenMeteo: deOpenMeteo, deMet: deMet, a: a, couvert: couvert, fiabilite: fiabilite, mots: mots, vers: vers, lumiere: lumiere, regard: regard, lune: lune, demander: demander };
+  var M = { base: base, visibilite: visibilite, deOpenMeteo: deOpenMeteo, deMet: deMet, a: a, couvert: couvert, fiabilite: fiabilite, mots: mots, vers: vers, lumiere: lumiere, regard: regard, lune: lune, voute: voute, etoile: etoile, demander: demander };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else racine.SMMeteo = M;
 })(typeof window !== 'undefined' ? window : this);

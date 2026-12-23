@@ -116,10 +116,8 @@
     'c*=1.12;c*=1.+(texture(uBruit,vec3(w.xy/9.,.3)).g+texture(uBruit,vec3(w.xy/2.3,.6)).r-1.)*.7*smoothstep(90.,4.,d);c=c*(lum*mix(vec3(.82,.92,1.12),vec3(1.),uJour)+uCouSol*dir*.85+vec3(.05,.07,.12)*max(uLune.z,0.)*(1.-uJour));c=min(c,vec3(.6))+(1.-exp(-max(c-.6,0.)*1.5))*.36;\n' +
     'o=vec4(mix(lointain(v),c,voileAir(uOeil.z,v.z/d,d)),1.);}'];
   var S_CIEL = [PLEIN, TETE + COMMUN + RAYON + 'uniform float uPhase;\n' +
-    'float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}\n' +
     'void main(){vec3 d=rayon(),c=couleurCiel(d);float t=voileAir(uOeil.z,max(d.z,.0001),4e5),s=dot(d,uSol);\n' +
-    'if(d.z>0.){float nuit=1.-smoothstep(.1,.3,uJour);if(nuit>0.){vec3 q=d*170.,g=floor(q);float a=h3(g);if(a>.994){vec3 k=fract(q)-.5;c+=vec3(.9,.95,1.)*nuit*t*smoothstep(.42,.0,length(k))*(.35+(a-.994)*230.);}}\n' +
-    'float m=dot(d,uLune);if(m>.99996*.9999&&uLune.z>0.){vec3 x=normalize(cross(uLune,vec3(0.,0.,1.))),y=cross(x,uLune);vec2 l=vec2(dot(d,x),dot(d,y))/.0095;float r=length(l);if(r<1.){vec3 n=vec3(l,sqrt(1.-r*r));vec3 sl=vec3(dot(uSol,x),dot(uSol,y),-dot(uSol,uLune));float f=smoothstep(-.05,.15,dot(n,normalize(sl)));c=mix(c,vec3(.95,.94,.88)*mix(1.,.75,uJour),f*t*smoothstep(1.,.93,r));}}c+=vec3(.5,.55,.7)*pow(max(m,0.),900.)*.35*uPhase*t*(1.-uJour);}\n' +
+    'if(d.z>0.){float m=dot(d,uLune);if(m>.99996*.9999&&uLune.z>0.){vec3 x=normalize(cross(uLune,vec3(0.,0.,1.))),y=cross(x,uLune);vec2 l=vec2(dot(d,x),dot(d,y))/.0095;float r=length(l);if(r<1.){vec3 n=vec3(l,sqrt(1.-r*r));vec3 sl=vec3(dot(uSol,x),dot(uSol,y),-dot(uSol,uLune));float f=smoothstep(-.05,.15,dot(n,normalize(sl)));c=mix(c,vec3(.95,.94,.88)*mix(1.,.75,uJour),f*t*smoothstep(1.,.93,r));}}c+=vec3(.5,.55,.7)*pow(max(m,0.),900.)*.35*uPhase*t*(1.-uJour);}\n' +
     'if(uSol.z>-.02)c+=(uCouSol+.15)*t*(smoothstep(.99994,.99997,s)*6.+pow(max(s,0.),1800.)*1.1+pow(max(s,0.),180.)*.28)*step(-.012,d.z);o=vec4(c,1.);}'];
   var S_NUAGES = [PLEIN, TETE + COMMUN + NUAGES + RAYON + 'uniform sampler2D uDist;uniform float uPas,uAvec,uGrain;\n' +
     'float dens(vec3 p,bool fin){float h=(p.z-uBas.y)/uBas.z;if(h<0.||h>1.)return 0.;float s=uBas.x+.20*h*h+.10*smoothstep(.12,0.,h);float m=masse(p)-s;if(m<=0.)return 0.;\n' +
@@ -145,6 +143,10 @@
     'else{p*=vec2(46.*z,2.2*z);float c=floor(p.x);p.y+=uTemps.x*(9.+4.*h(vec2(c,i)))+h(vec2(c,i+5.))*9.;vec2 g=vec2(c,floor(p.y)),f=fract(p);a+=step(1.-uPluie.x*.5,h(g+i*9.))*smoothstep(.5,.1,abs(f.x-.5))*smoothstep(0.,.35,f.y)*smoothstep(1.,.65,f.y)*.2/z;}}\n' +
     'float l=uTemps.y;o=vec4(vec3(.85,.9,.97)*l*a,a);}'];
 
+  // étoiles (points) et constellations (traits), à leur vraie place
+  var S_ASTRES = [TETE + 'in vec4 a;out vec4 c;uniform mat3 uVoute,uCam;uniform vec2 uOuv;uniform vec3 uF;void main(){vec3 d=uVoute*a.xyz,v=d*uCam;bool pt=a.w>-50.;float m=mod(a.w+2.,10.)-2.,t=(floor((a.w+2.)/10.)-4.)/10.;gl_Position=d.z<-.02?vec4(2.,2.,2.,1.):vec4(v.x/uOuv.x,v.y/uOuv.y,0.,-v.z);' +
+    'float f=smoothstep(-.01,.12,d.z)*uF.x;if(!pt){c=vec4(vec3(.55,.68,1.)*.42*f,0.);return;}float l=pow(10.,-.4*(m-1.));gl_PointSize=uF.y*clamp(2.1+3.7*pow(l,.42),2.4,9.);c=vec4(mix(vec3(.72,.83,1.),vec3(1.,.8,.58),clamp(t*.65+.1,0.,1.))*clamp(.55+1.1*pow(l,.45),0.,1.7)*f,1.);}',
+    TETE + 'in vec4 c;out vec4 o;void main(){float k=c.a>.5?smoothstep(.5,.12,length(gl_PointCoord-.5)):1.;o=vec4(c.rgb*k,0.);}'];
   // photo à 360° prise au sol (Panoramax) : on est au centre de la sphère
   var S_PANO = [PLEIN, TETE + RAYON + 'uniform sampler2D uImg;uniform mat3 uPose;void main(){vec3 d=uPose*rayon();float a=atan(d.x,d.y);vec2 u=vec2(a/6.2831853+.5,.5-asin(clamp(d.z,-1.,1.))/3.14159265);vec2 g=vec2(fwidth(fract(u.x)),fwidth(fract(u.x+.5)));o=vec4(textureGrad(uImg,u,vec2(min(g.x,g.y),0.),vec2(0.,fwidth(u.y))).rgb,1.);}'];
 
@@ -157,7 +159,7 @@
       var u = {}; for (var i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { var x = gl.getActiveUniform(p, i).name; u[x.replace('[0]', '')] = gl.getUniformLocation(p, x); }
       return { p: p, u: u };
     }
-    var pT = programme(S_TERRE, ['a', 'n']), pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pR = programme(S_PLUIE, ['p']), pX = programme(S_PANO, ['p']), pano = null;
+    var pT = programme(S_TERRE, ['a', 'n']), pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pR = programme(S_PLUIE, ['p']), pX = programme(S_PANO, ['p']), pS = programme(S_ASTRES, ['a']), pano = null, tAst = null, nEt = 0, nTr = 0;
     var carre = gl.createVertexArray(), sol = null, tBruit = null, tPhoto = null, seuil = null, morte = false, nTri = 0, cime = 0, zSol = 0, tailles = new Float32Array(5);
     gl.bindVertexArray(carre); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     function toile(filtre) { var t = gl.createTexture(), f = gl.createFramebuffer(), z = gl.createRenderbuffer(), w = 0, h = 0; return { t: t, prete: function (l, m) {
@@ -212,9 +214,9 @@
     }
 
     // o : météo (voir js/meteo.js) ou null ; s, l : soleil et lune ; quand : millisecondes (le vent déplace les nuages)
-    function temps(o, s, l, quand) {
+    function temps(o, s, l, quand, voute) {
       o = o || { bas: 0, moyen: 0, haut: 0, vis: 40000, base: 1200, vent: 0, dir: 270, pluie: 0, temp: 15 };
-      M = { o: o, s: s, l: l, quand: quand }; demander();
+      M = { o: o, s: s, l: l, quand: quand, voute: voute }; demander();
     }
 
     // ---------- Dessin : seulement quand quelque chose change ; plus fin dès que l'image se pose ----------
@@ -267,7 +269,17 @@
         if (dedans) { fD.prete(w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); terre(1); }
         fN.prete(w, h); commun(pN); gl.bindTexture(gl.TEXTURE_2D, dedans ? fD.t : null); gl.uniform1f(pN.u.uAvec, dedans ? 1 : 0); gl.uniform1f(pN.u.uPas, posee ? [36, 56, 96][niv] : Math.round(18 + 26 * qualite)); gl.uniform1f(pN.u.uGrain, 0); plein();
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); commun(pC); plein();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); commun(pC); plein(); etoiler();
+      function etoiler() {
+        var f = (1 - doux(-11, -4, hs)) * Math.min(1, o.vis / 9000) * (1 - 0.35 * M.l.eclat * doux(-0.05, 0.4, M.l.haut)); if (f < 0.02 || !window.SMEtoiles || !M.voute) return;
+        if (!tAst) {
+          var E = SMEtoiles, v = [], i; for (i = 0; i < E.e.length; i += 4) { v = v.concat(SMMeteo.etoile(E.e[i], E.e[i + 1]), E.e[i + 2] + 10 * (Math.round(E.e[i + 3] * 10) + 4)); } nEt = v.length / 4;
+          E.l.forEach(function (l) { for (var j = 0; j < l.length - 2; j += 2) v.push.apply(v, SMMeteo.etoile(l[j], l[j + 1]).concat(-99, SMMeteo.etoile(l[j + 2], l[j + 3]), -99)); }); nTr = v.length / 4 - nEt;
+          tAst = gl.createVertexArray(); gl.bindVertexArray(tAst); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        }
+        gl.useProgram(pS.p); gl.uniformMatrix3fv(pS.u.uVoute, false, M.voute); gl.uniformMatrix3fv(pS.u.uCam, false, cam); gl.uniform2f(pS.u.uOuv, tx, ty); gl.uniform3f(pS.u.uF, f, ratio, 0);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(tAst); gl.drawArrays(gl.LINES, nEt, nTr); gl.drawArrays(gl.POINTS, 0, nEt); gl.disable(gl.BLEND);
+      }
       function poser() { if (!nuages) return; gl.useProgram(pP.p); gl.bindTexture(gl.TEXTURE_2D, fN.t); gl.uniform1i(pP.u.uImg, 2); gl.uniform2f(pP.u.uPix, 1 / w, 1 / h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plein(); gl.disable(gl.BLEND); }
       if (!dedans) poser(); terre(0); if (dedans) poser();
       if (o.pluie >= 0.1 && oeil[2] < bas[1] + ep) {

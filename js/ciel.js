@@ -20,7 +20,7 @@
     var b = document.createElement('section'), toile; b.id = 'ciel'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Ciel et météo');
     b.innerHTML = '<canvas tabindex="0" aria-label="Paysage : glissez pour regarder autour de vous"></canvas><div class="ci-caps" aria-hidden="true"></div>' +
       '<header><button type="button" class="ci-b" data-c="fermer">' + ic('chev-left') + 'Carte</button><p><b class="ci-lieu"></b></p></header>' +
-      '<div class="ci-cote"><button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('phone') + '<span>Bouger le téléphone</span></button><button type="button" class="ci-b" data-c="photo" hidden aria-pressed="false">' + ic('eye') + '<span>Photo au sol</span></button><button type="button" class="ci-b" data-c="soleil">' + ic('sun') + '<span>Voir le soleil</span></button>' +
+      '<div class="ci-cote"><button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('phone') + '<span>Bouger le téléphone</span></button><button type="button" class="ci-b" data-c="photo" hidden aria-pressed="false">' + ic('eye') + '<span>Photo au sol</span></button>' +
       '</div><label class="ci-haut"><output></output><input type="range" min="0" max="100" step="1" aria-label="Hauteur au-dessus du sol"></label>' +
       '<div class="ci-pas" hidden><button type="button" class="ci-b" data-c="avancer">' + ic('chev-up') + 'Avancer</button><small></small></div><div class="ci-att" role="status"><i></i><span>Chargement du paysage…</span></div>' +
       '<div class="ci-bas"><div class="ci-etat" aria-live="polite"><b></b><span></span></div><dl></dl>' +
@@ -99,6 +99,14 @@
     if (!E || E.fc) return; E.fc = requestAnimationFrame(function () {
       if (!E) return; E.fc = 0; var h = '', H = E.b.clientHeight - E.q('.ci-bas').offsetHeight;
       ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].forEach(function (n, i) { var p = E.k.ecran(i * 45, 0); if (p && p[0] > 14 && p[0] < E.b.clientWidth - 14 && p[1] > 70 && p[1] < H - 14) h += '<span class="' + (n.length > 1 ? 'pt' : '') + '" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + n + '</span>'; });
+      if (E.etoiles && !E.photo && window.SMEtoiles) {   // le nom des constellations, sans qu'ils se chevauchent
+        var pris = []; [['Étoile polaire', 38, 89.3, 15]].concat(SMEtoiles.n).forEach(function (x) {
+          var d = SMMeteo.etoile(x[1], x[2]), m = E.voute, z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2]; if (z < 0.12) return;
+          var p = E.k.ecran(Math.atan2(m[0] * d[0] + m[3] * d[1] + m[6] * d[2], m[1] * d[0] + m[4] * d[1] + m[7] * d[2]) / RAD, Math.asin(z) / RAD);
+          if (!p || p[0] < 50 || p[0] > E.b.clientWidth - 50 || p[1] < 74 || p[1] > H - 20 || pris.some(function (q) { return Math.abs(q[0] - p[0]) < 105 && Math.abs(q[1] - p[1]) < 24; })) return;
+          pris.push(p); h += '<span class="et" style="left:' + p[0].toFixed(0) + 'px;top:' + (p[1] - (x[3] || 0)).toFixed(0) + 'px">' + esc(x[0]) + '</span>';
+        });
+      }
       E.q('.ci-caps').innerHTML = h;
     });
   }
@@ -145,7 +153,7 @@
   function instant(m) { var d = new Date(E.jour); d.setHours(0, m, 0, 0); return +d; }
   function minutes(t) { var d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }
   function jours() {
-    var h = '', m = minuit(Date.now()); for (var i = -1; i <= 14; i++) { var t = jourPlus(m, i); h += '<button type="button"' + (i > 5 ? ' class="tend" title="Simple tendance"' : '') + ' data-c="jour" data-j="' + t + '">' + nomJour(t) + '</button>'; }
+    var h = '', m = minuit(Date.now()); for (var i = 0; i <= 14; i++) { var t = jourPlus(m, i); h += '<button type="button"' + (i > 5 ? ' class="tend" title="Simple tendance"' : '') + ' data-c="jour" data-j="' + t + '">' + nomJour(t) + '</button>'; }
     E.q('.ci-jours').innerHTML = '<button type="button" data-c="mnt">Maintenant</button>' + h + '<label>Autre date<input type="date" aria-label="Autre date"></label>';
     E.q('.ci-jours input').addEventListener('change', function () { var p = this.value.split('-'); if (p.length === 3 && +p[0] > 1900) { stop(); choisirJour(+new Date(+p[0], p[1] - 1, +p[2])); } });
   }
@@ -179,17 +187,17 @@
   // ---------- Montrer ----------
   function montrer(defile) {
     var ll = E.ll, s = SMLumiere.soleil(E.t, ll.lat, ll.lng), lu = SMMeteo.lune(E.t, ll.lat, ll.lng), o = E.met ? SMMeteo.a(E.met.heures, E.t) : null, q = E.q, nuit = s.haut < -0.1;
-    E.k.temps(o, s, lu, E.t); if (defile) E.k.demander(true); caps();
+    E.voute = SMMeteo.voute(E.t, ll.lat, ll.lng); E.etoiles = s.haut < -0.14 && (!o || SMMeteo.couvert(o) < 75 && o.vis > 3000); E.k.temps(o, s, lu, E.t, E.voute); if (defile) E.k.demander(true); caps();
     var c = q('.ci-piste input'); c.value = minutes(E.t); c.setAttribute('aria-valuetext', heure(E.t));
     q('.ci-etat b').textContent = heure(E.t); q('.ci-etat span').textContent = o ? SMMeteo.mots(o, nuit) + ', ' + Math.round(o.temp) + ' °C' : E.pq === 'attente' ? 'Recherche de la météo…' : E.pq === 'panne' ? 'Météo indisponible : seul le soleil est exact' : 'Pas de prévision pour ce jour : seul le soleil est exact';
     var lum = SMMeteo.lumiere(s.haut, o), b = E.b.dataset, l = [];
     if (o) l = [['Vent', '<i style="transform:rotate(' + Math.round(o.dir + 180) + 'deg)">' + ic('north') + '</i>' + Math.round(o.vent) + ' km/h', o.raf != null && o.raf > o.vent + 5 ? 'rafales ' + Math.round(o.raf) : 'de ' + SMMeteo.vers(o.dir)], ['Visibilité', km(o.vis), o.visEstimee ? 'estimée' : ''],
       ['Nuages', Math.round(SMMeteo.couvert(o)) + ' %', o.bas > 8 ? 'dès ' + Math.round(o.base / 50) * 50 + ' m' : o.moyen + o.haut > 10 ? 'en altitude' : ''], ['Pluie', o.pluie < 0.1 ? 'aucune' : o.pluie.toFixed(1).replace('.', ',') + ' mm/h', o.temp < 1 && o.pluie >= 0.1 ? 'en neige' : '']];
-    l.push(['Lumière', lum.mot, s.haut > 0 ? 'soleil à ' + Math.round(s.haut / RAD) + '°' : lu.haut > 0 ? 'lune ' + Math.round(lu.eclat * 100) + ' %' : '']);
+    l.push(['Lumière', lum.mot, '<button type="button" data-c="soleil" title="Tourner la vue vers ' + (nuit && lu.haut > 0 ? 'la lune' : 'le soleil') + '">' + (nuit && lu.haut > 0 ? 'voir la lune' : 'voir le soleil') + '</button>']);
     var html = l.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '<small>' + x[2] + '</small></dd></div>'; }).join(''); if (b.h !== html) { b.h = html; q('dl').innerHTML = html; }
     var fi = o && !E.met.passe && SMMeteo.fiabilite(E.t, Date.now(), o, E.met.autre && SMMeteo.a(E.met.autre.heures, E.t)), li = E.met && '<a href="' + E.met.lien + '" target="_blank" rel="noopener">' + E.met.source + '</a>';
     var sr = !o ? '' : (fi ? '<b class="f' + fi.note + '">' + ['Simple tendance', 'Fiabilité moyenne', 'Prévision fiable'][fi.note] + '</b> ' + (fi.accord === true ? 'Deux services météo sont d’accord. ' : fi.accord === false ? 'Les deux services météo ne disent pas la même chose. ' : 'Un seul service météo a répondu. ') : 'Météo passée. ') + 'Source : ' + li + '. La forme des nuages est une illustration.'; if (b.s !== sr) { b.s = sr; q('.ci-source').innerHTML = sr; }
-    q('[data-c=soleil] span').textContent = nuit && lu.haut > 0 ? 'Voir la lune' : 'Voir le soleil';
+    q('[data-c=mnt]').hidden = Math.abs(E.t - Date.now()) < 420000;
   }
   function piste() {   // la couleur du ciel, heure par heure, sous le curseur
     var c = E.q('.ci-piste canvas'), g = c.getContext('2d');

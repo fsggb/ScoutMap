@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.21.0 (23 décembre 2026)
+
+- **Ciel et météo, la nuit** : les vraies étoiles, les constellations et leur nom, à leur place exacte pour le lieu et l’heure, avec l’étoile polaire repérée.
+- **Moins de boutons** : il reste l’heure, le jour et la hauteur. « Maintenant » n’apparaît que si l’on a changé l’heure, et « voir le soleil » se touche dans les chiffres.
+- **Sur ordinateur**, le panneau tient en une bande basse qui laisse voir le paysage.
+- Une prévision n’est dite « fiable » que si deux services météo l’ont confirmée.
+
 ## 2.20.0 (23 décembre 2026)
 
 - **Ciel et météo**, une vue 3D du paysage à l’heure voulue : soleil, lune avec sa phase, étoiles, nuages en volume et leur ombre au sol, brume selon la visibilité, pluie ou neige. On choisit le jour et l’heure, on règle sa hauteur (de debout à 4 000 m) et on regarde autour de soi au doigt ou en tournant son téléphone. Menu › Ciel et météo, ou appui long (clic droit) sur la carte.

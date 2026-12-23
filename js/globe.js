@@ -37,8 +37,9 @@
       var a = pt(d, f); if (a < 0.02) return null; var k = pt(cam, d); if (k < 0 && k * k > loin2) return null;
       var x = w / 2 + pt(d, r) / a * D, y = h / 2 - pt(d, u) / a * D; return x < -160 || y < -160 || x > w + 160 || y > h + 160 ? null : [x, y];
     }
-    if (!etoiles.length) for (var i = 0, g = 11; i < 900; i++) { var al = function () { g = (g * 16807) % 2147483647; return g / 2147483647; }, q = 2 * al() - 1, l = al() * 2 * Math.PI, s = Math.sqrt(1 - q * q); etoiles.push([[s * Math.cos(l), s * Math.sin(l), q], 0.4 + 1.1 * Math.pow(al(), 4), 0.35 + 0.65 * al()]); }
-    var al0 = c.globalAlpha; c.fillStyle = '#fff'; etoiles.forEach(function (x) { var q = ou(x[0]); if (!q) return; c.globalAlpha = al0 * x[2]; c.beginPath(); c.arc(q[0], q[1], x[1], 0, 7); c.fill(); }); c.globalAlpha = al0;
+    if (!etoiles.length && window.SMEtoiles) for (var i = 0, E = SMEtoiles.e; i < E.length; i += 4) { var lu = Math.pow(10, -0.4 * (E[i + 2] - 1)); etoiles.push([SMMeteo.etoile(E[i], E[i + 1]), Math.min(2.2, 0.55 + 0.9 * Math.pow(lu, 0.42)), Math.min(1, 0.35 + 0.8 * Math.sqrt(lu))]); }
+    var V = SMMeteo.voute(t, 0, 0);   // au point (0, 0), le haut est l'axe x, l'est l'axe y, le nord l'axe z
+    var al0 = c.globalAlpha; c.fillStyle = '#fff'; etoiles.forEach(function (x) { var k = x[0], q = ou([V[2] * k[0] + V[5] * k[1] + V[8] * k[2], V[0] * k[0] + V[3] * k[1] + V[6] * k[2], V[1] * k[0] + V[4] * k[1] + V[7] * k[2]]); if (!q) return; c.globalAlpha = al0 * x[2]; c.beginPath(); c.arc(q[0], q[1], x[1], 0, 7); c.fill(); }); c.globalAlpha = al0;
     var q = ou(astres.l);
     if (q) {   // la partie éclairée de la lune est tournée vers le soleil
       var ry = 13, sx = pt(astres.s, r), sy = -pt(astres.s, u), an = Math.atan2(sy, sx), ph = -pt(astres.s, astres.l);

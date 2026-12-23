@@ -278,3 +278,9 @@ test('météo : « fiable » seulement si deux services proches dans le temps so
   assert.equal(M.fiabilite(24 * H, 0, a, b).note, 1);
   assert.equal(M.fiabilite(8 * 24 * H, 0, a, a).note, 0);
 });
+
+test('étoiles : l’étoile polaire est au nord, à la hauteur de la latitude', () => {
+  const M = require('../js/meteo.js'), v = M.voute(Date.UTC(2026, 6, 1, 22), 45, 5), d = M.etoile(37.95, 89.26);
+  const p = [0, 1, 2].map((i) => v[i] * d[0] + v[3 + i] * d[1] + v[6 + i] * d[2]);
+  assert.ok(Math.abs(Math.asin(p[2]) * 57.2958 - 45) < 0.8); assert.ok(p[1] > 0 && Math.abs(p[0]) < 0.02);
+});
