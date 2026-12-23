@@ -464,8 +464,14 @@
     gl.addLayer({ id: k, type: 'raster', source: k, paint: { 'raster-fade-duration': 0 } }, 't-surf');
   }
   // Couleur du ciel selon la hauteur du soleil (degrés) ; null : ciel de jour habituel
+  // Ciel transparent : js/ciel.js dessine le vrai ciel derrière la carte. brume : 0 (air très clair) à 1 (brouillard)
+  var clair = false;
+  function transparent(oui, couleur, brume) {
+    clair = oui; if (!gl) return; if (!oui) { ciel(null); return; }
+    gl.setSky(Object.assign({}, style().sky, { 'sky-color': 'rgba(0,0,0,0)', 'horizon-color': 'rgba(0,0,0,0)', 'fog-color': couleur, 'fog-ground-blend': 0.95 - 0.9 * brume, 'horizon-fog-blend': 0.35, 'sky-horizon-blend': 0, 'atmosphere-blend': 0 }));
+  }
   function ciel(h) {
-    if (!gl) return;
+    if (!gl || clair) return;
     var c = h == null || h > 12 ? ['#8fbfe8', '#e6f0f7', '#e6eef4'] : h > 0 ? ['#7fa6d4', '#ffd9a8', '#f3e2cf'] : h > -8 ? ['#2f3f73', '#d98a63', '#7d7690'] : ['#070c26', '#16204a', '#121a3c'];
     gl.setSky(Object.assign({}, style().sky, { 'sky-color': c[0], 'horizon-color': c[1], 'fog-color': c[2] }));
   }
@@ -570,7 +576,7 @@
 
   window.SM3D = {
     pret: pret, prevoir: prevoir, photo: photo, figer: figer, manuel: manuel,
-    voile: voile, ciel: ciel, vol: vol, trace: trace, tracer: tracer,
+    voile: voile, ciel: ciel, transparent: transparent, altitude: function (ll) { return actif() ? altitude(ll) : null; }, enCours: function () { return etat === 'charge' || etat === 'oui'; }, vol: vol, trace: trace, tracer: tracer,
     open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
     cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
     gl: null

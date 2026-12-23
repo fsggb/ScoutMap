@@ -263,12 +263,13 @@
       if (!pano && (!M || !tBruit)) return;
       var ratio = Math.min(devicePixelRatio || 1, mobile ? [1.1, 1.6, 2.5][niv] : [1, 2, 3][niv]) * (posee || qualite > 0.4 ? 1 : 0.7), W = Math.max(2, Math.round(canvas.clientWidth * ratio)), H = Math.max(2, Math.round(canvas.clientHeight * ratio));
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      var o = M && M.o, b = base(), ty = Math.tan(V.champ * RAD / 2), tx = ty * W / H; if (tx > ty * 1.9) { tx = ty * 1.9; ty = tx * H / W; }
+      var o = M && M.o, b = base(), ty = Math.tan(V.champ * RAD / 2), tx = ty * W / H; if (tx > ty * 1.9 && !V.libre) { tx = ty * 1.9; ty = tx * H / W; }
+      if (V.libre && !pano && V.haut + V.champ / 2 < -2) return;   // derrière la carte, le ciel n'est pas dans l'image
       if (pano) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.useProgram(pX.p); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pano.t); gl.uniform1i(pX.u.uImg, 2); gl.uniformMatrix3fv(pX.u.uPose, false, pano.pose);
         gl.uniformMatrix3fv(pX.u.uCam, false, [b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], -b.f[0], -b.f[1], -b.f[2]]); gl.uniform2f(pX.u.uOuv, tx, ty); gl.bindVertexArray(carre); gl.drawArrays(gl.TRIANGLES, 0, 3); return;
       }
-      var oeil = [0, 0, zSol + V.alt], S = vers(M.s.cap, M.s.haut), Lu = vers(M.l.cap, M.l.haut), hs = M.s.haut / RAD, C = teinter(hs, o.trouble || borne(0.04 + 1700 / o.vis, 0.06, 0.6));
+      var oeil = [V.x || 0, V.y || 0, zSol + V.alt], S = vers(M.s.cap, M.s.haut), Lu = vers(M.l.cap, M.l.haut), hs = M.s.haut / RAD, C = teinter(hs, o.trouble || borne(0.04 + 1700 / o.vis, 0.08, 0.6));
       var gris = borne(1 - (1 - o.bas / 100) * (1 - 0.8 * o.moyen / 100) * (1 - 0.25 * o.haut / 100), 0, 1); gris = Math.max(doux(0.45, 1, gris), doux(4000, 900, o.vis));
       var fort = Math.max(C.sol[0], 0.02), cs = C.sol.map(function (v) { return 1.5 * v / fort * Math.pow(fort, 0.55); }).map(function (v) { return v * borne((hs + 1.5) / 4, 0, 1); });
       var brume = [3.912 / o.vis, o.vis < 2000 ? 170 : o.vis < 8000 ? 700 : 2200, zSol, gris], jour = C.clarte * (1 - 0.2 * gris), clair = 1 - (o.vis < 3000 ? 0.05 : 0.1) * gris;
@@ -326,8 +327,9 @@
     canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); morte = true; if (api.perdu) api.perdu(); });
     var api = {
       lieu: lieu, temps: temps, demander: demander, lire: function () { return V; }, etat: function () { return { qualite: qualite, lent: lent, sol: zSol }; },
-      vue: function (v) { Object.assign(V, v); V.cap = (V.cap % 360 + 360) % 360; V.haut = borne(V.haut, -80, 88); V.champ = borne(V.champ, 1.5, 85); V.alt = borne(V.alt, 1.7, 5000); demander(true); },
-      dessiner: function () { dessiner(true); },
+      vue: function (v) { Object.assign(V, v); V.cap = (V.cap % 360 + 360) % 360; if (!V.libre) { V.haut = borne(V.haut, -80, 88); V.champ = borne(V.champ, 1.5, 85); V.alt = borne(V.alt, 1.7, 5000); } demander(true); },
+      dessiner: function () { dessiner(true); }, sol: function (h) { zSol = h; },
+      horizon: function () { return teinte ? teinte.hor : [0.6, 0.7, 0.8]; },
       // im : image équirectangulaire (ou null pour revenir au paysage) ; az : cap du milieu de l'image
       photo: function (im, az, tangage, roulis) {
         if (pano) { gl.deleteTexture(pano.t); pano = null; }
@@ -356,7 +358,7 @@
       },
       niveau: niv,
       // où tombe une direction (cap, hauteur en degrés) à l'écran : [x, y] en pixels, ou null si c'est derrière nous
-      ecran: function (cap, haut) { var b = base(), d = vers(cap * RAD, haut * RAD), p = function (a) { return a[0] * d[0] + a[1] * d[1] + a[2] * d[2]; }, z = p(b.f), w = canvas.clientWidth, h = canvas.clientHeight, ty = Math.tan(V.champ * RAD / 2), tx = ty * w / h; if (tx > ty * 1.9) { tx = ty * 1.9; ty = tx * h / w; } return z < 0.05 ? null : [(p(b.r) / z / tx + 1) / 2 * w, (1 - p(b.u) / z / ty) / 2 * h]; },
+      ecran: function (cap, haut) { var b = base(), d = vers(cap * RAD, haut * RAD), p = function (a) { return a[0] * d[0] + a[1] * d[1] + a[2] * d[2]; }, z = p(b.f), w = canvas.clientWidth, h = canvas.clientHeight, ty = Math.tan(V.champ * RAD / 2), tx = ty * w / h; if (tx > ty * 1.9 && !V.libre) { tx = ty * 1.9; ty = tx * h / w; } return z < 0.05 ? null : [(p(b.r) / z / tx + 1) / 2 * w, (1 - p(b.u) / z / ty) / 2 * h]; },
       fermer: function () { morte = true; cancelAnimationFrame(file); clearTimeout(tFin); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     };
     return api;

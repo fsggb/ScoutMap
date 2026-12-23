@@ -1969,15 +1969,20 @@ body.mob #gbar *{min-width:0}body.mob #gbar .gtb,body.mob #gbar .gf-text,body.mo
    La vue prend la place de la carte, sous la recherche et les boutons ; les réglages sont dans le panneau, comme ceux des autres outils. */
 #ciel{position:absolute;inset:0;z-index:850;background:#9fb9d4;color:#fff;user-select:none;-webkit-user-select:none;overflow:hidden}
 #ciel>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}#ciel>canvas:active{cursor:grabbing}
+#ciel.en-ciel{background:none;pointer-events:none}#ciel>canvas.ci-pluie{pointer-events:none}.ci-fond{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ci-carte,.ci-carte *{pointer-events:auto}
+body.mob.meteo-ouverte #mfiche{display:none!important}.ci-regard{width:100%;margin:0 0 12px}.sur-carte .ci-haut,#ci-panneau:not(.sur-carte) .ci-regard{display:none}
 body.ciel-ouvert :is(#rbar,#gpalette,.toolhint,.bl,#gbar,#mfiche,#coords,.leaflet-control-container){display:none!important}
 .zoomctl button.on{background:var(--navy);color:#fff}body.mob .zoomctl button.on{background:var(--navy)}.zoomctl #meteo-btn .ic,.zoomctl #rue-btn .ic{width:22px;height:22px}
 .ci-b{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 16px 0 12px;border:0;border-radius:14px;background:#fff;color:var(--navy);font-size:15px;font-weight:600;box-shadow:var(--shadow);touch-action:manipulation}.ci-b .ic{width:22px;height:22px;flex:none}.ci-b.on{background:var(--navy);color:#fff}
-#ciel>.ci-b{position:absolute;left:14px;top:74px}#ciel>.ci-b[hidden]{display:none}
+.ci-haut-g{position:absolute;left:14px;top:74px;display:flex;flex-wrap:wrap;gap:8px}.ci-b[hidden]{display:none}
 .ci-caps{pointer-events:none}.ci-caps span{position:absolute;transform:translate(-50%,-100%);padding-bottom:5px;font-size:16px;font-weight:700;text-shadow:0 1px 4px rgba(0,7,60,.9)}.ci-caps span::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:6px;margin-left:-1px;background:#fff}.ci-caps .pt{font-size:13px;opacity:.85}
 .ci-caps .et{transform:translate(-50%,-50%);padding:0;font-size:12.5px;font-weight:500;font-style:italic;color:#b9c8ff;white-space:nowrap}.ci-caps .et::after{content:none}.ci-caps .pl{font-style:normal;font-weight:600;color:#ffe9b8}
 .ci-att{position:absolute;left:50%;top:38%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:11px 18px;border-radius:14px;background:#fff;color:var(--ink);font-size:15px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-l)}
 .ci-att i{width:18px;height:18px;border:3px solid var(--line-2);border-top-color:var(--navy);border-radius:50%;animation:ci-tour 1s linear infinite}@keyframes ci-tour{to{transform:rotate(1turn)}}
-.ci-pas{position:absolute;left:12px;right:12px;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}.ci-pas[hidden]{display:none}.ci-pas .ci-b{min-height:52px;padding:0 26px 0 20px;font-size:17px;background:var(--navy);color:#fff}.ci-pas small{padding:3px 10px;border-radius:8px;background:rgba(9,14,58,.72);font-size:12px;text-align:center}
+.ci-fl{position:absolute;left:50%;bottom:150px;width:0;height:0;perspective:620px;pointer-events:none}.ci-anneau{width:0;height:0;transform-style:preserve-3d}
+.ci-anneau button{position:absolute;left:-38px;top:-34px;width:76px;height:68px;padding:0;border:0;background:none;color:#fff;cursor:pointer;pointer-events:auto;touch-action:manipulation}.ci-anneau svg{width:100%;height:100%;overflow:visible}.ci-anneau path{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 3px rgba(0,0,40,.75))}.ci-anneau button:hover path,.ci-anneau button:focus-visible path{stroke:#ffd76a}
+.ci-credit{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:calc(100% - 24px);margin:0;padding:4px 10px;border-radius:8px;background:rgba(9,14,58,.76);font-size:12px;text-align:center}.ci-credit a{color:#ffe3a1}
+.ci-plate{position:absolute;inset:0;background:#11142b;pointer-events:none}.ci-plate[hidden]{display:none}.ci-plate img{width:100%;height:100%;object-fit:contain}
 .ci-lieu{margin:0 0 2px;font-weight:700;color:var(--navy);font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ci-etat{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--ink)}.ci-etat b{font-size:24px;line-height:1.2;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ci-temps{display:flex;align-items:center;gap:12px;margin:8px 0}.ci-lire{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:var(--navy);color:#fff;touch-action:manipulation}.ci-lire .ic{width:21px;height:21px}
@@ -1997,8 +2002,8 @@ body.ciel-ouvert :is(#rbar,#gpalette,.toolhint,.bl,#gbar,#mfiche,#coords,.leafle
 /* téléphone : l'heure et les jours dans une carte sous la vue, à la place de la fiche du tracé */
 .ci-carte:empty{display:none}
 body.mob .ci-carte:not(:empty){position:absolute;left:8px;right:8px;bottom:calc(var(--nav) + 8px);padding:12px;box-sizing:border-box;background:#fff;color:var(--ink);border-radius:20px;box-shadow:0 4px 22px rgba(0,7,97,.24)}
-body.mob.ciel-ouvert .zoomctl{bottom:calc(var(--nav) + var(--ci,0px) + 22px)}body.mob.ciel-ouvert .zoomctl button:not(#meteo-btn,#rue-btn){display:none}
-body.mob .ci-pas{bottom:calc(var(--nav) + 14px)}body.mob #ciel>.ci-b{top:calc(var(--haut) + 70px);left:12px}
+body.mob:is(.ciel-ouvert,.meteo-ouverte) .zoomctl{bottom:calc(var(--nav) + var(--ci,0px) + 22px)}body.mob.ciel-ouvert .zoomctl button:not(#meteo-btn,#rue-btn,#north-btn){display:none}@media (max-height:740px){body.mob.meteo-ouverte .zoomctl :is(#layer-btn,#locate){display:none}}
+body.mob .ci-credit{bottom:calc(var(--nav) + 8px);width:calc(100% - 24px);box-sizing:border-box}body.mob .ci-fl{bottom:calc(var(--nav) + 165px)}body.mob .ci-haut-g{top:calc(var(--haut) + 70px);left:12px}
 body.mob .ci-carte .ci-jours{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 10px;padding:0 12px;overscroll-behavior:contain}body.mob .ci-carte .ci-jours::-webkit-scrollbar{display:none}body.mob .ci-carte .ci-jours>*{flex:none;min-height:44px;padding:0 14px;border-radius:13px;font-size:14.5px}body.mob .ci-carte>.mf-b{width:100%}
 body.mob .ci-pl button{min-height:44px;padding:0 14px;font-size:15px}body.mob .ci-chiffres{margin-top:4px}
 @media (max-height:520px){body.mob .ci-carte:not(:empty){right:auto;width:400px;padding:8px 12px}body.mob .ci-carte>.mf-b{display:none}}

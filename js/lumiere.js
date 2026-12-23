@@ -123,26 +123,34 @@
   function effacerVue() { tourVue++; if (vue) { map.removeLayer(vue); vue = null; } poser('vue', null); }
 
   // ---------- Soleil en direct : les ombres telles qu'elles sont en ce moment ----------
-  var allume = false, tourSol = 0, fait = null, attente = 0;
+  var allume = false, tourSol = 0, fait = null, attente = 0, impose = null, bientot = 0;
+  function maintenant() { return impose == null ? Date.now() : impose; }
+  // Météo ouverte : les ombres d'un autre moment, sans toucher au réglage « Soleil en direct ». null : on revient à ce réglage.
+  function moment(t) {
+    impose = t; soleilChange(); if (!allume) return; if (t == null) { fait = null; dessinerSoleil(); return; }
+    if (!bientot) bientot = setTimeout(function () { bientot = 0; dessinerSoleil(); }, 250);
+  }
   function heure(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '); }
   function soleilChange() {   // appelé à chaque changement des informations affichées
-    var on = SM.ovOn('soleil'); if (on === allume) return;
+    var on = SM.ovOn('soleil') || impose != null; if (on === allume) return;
     allume = on; fait = null; ciel();
     if (!on) { tourSol++; clearTimeout(attente); poser('soleil', null); return; }
+    if (impose != null) { dessinerSoleil(); return; }
     var c = map.getCenter(), b = bascule(Date.now(), c.lat, c.lng);
     SM.toast(!b ? 'Soleil en direct.' : b.jour ? 'Soleil en direct : les ombres de maintenant. Le soleil se couche ici à ' + heure(b.quand) + '.' : 'Il fait nuit ici : le soleil se lève à ' + heure(b.quand) + '.', { kind: 'info' });
     dessinerSoleil();
   }
   function soleilBientot() { if (!allume) return; clearTimeout(attente); attente = setTimeout(dessinerSoleil, 350); }
-  function ciel() { if (enRelief()) { var c = map.getCenter(); racine.SM3D.ciel(allume ? soleil(Date.now(), c.lat, c.lng).haut / RAD : null); } }
+  function ciel() { if (enRelief() && impose == null) { var c = map.getCenter(); racine.SM3D.ciel(allume ? soleil(Date.now(), c.lat, c.lng).haut / RAD : null); } }
   function dessinerSoleil() {
     if (!allume || document.hidden) return;
-    var c = map.getCenter(), t = Date.now(), s = soleil(t, c.lat, c.lng), k = Math.cos(c.lat * RAD), zoom = map.getZoom(), taille = map.getSize();
+    var c = map.getCenter(), t = maintenant(), s = soleil(t, c.lat, c.lng), k = Math.cos(c.lat * RAD), zoom = map.getZoom(), taille = map.getSize();
     var demi = 0.5 * Math.max(taille.x, taille.y) * 2 * R / 256 / Math.pow(2, zoom), x = mx(c.lng), y = my(c.lat), rel = enRelief();
     var vueB = [x - demi, y - demi, x + demi, y + demi]; if (rel) demi *= 1.7;
-    if (fait && t - fait.t < 55000 && fait.zoom === Math.round(zoom) && fait.rel === rel && vueB[0] >= fait.b[0] && vueB[1] >= fait.b[1] && vueB[2] <= fait.b[2] && vueB[3] <= fait.b[3]) return;   // déjà dessiné
+    if (fait && Math.abs(t - fait.t) < (impose == null ? 55000 : 240000) && fait.zoom === Math.round(zoom) && fait.rel === rel && vueB[0] >= fait.b[0] && vueB[1] >= fait.b[1] && vueB[2] <= fait.b[2] && vueB[3] <= fait.b[3]) return;   // déjà dessiné
     ciel();
     demi *= 1.25; var b = [x - demi, Math.max(-R, y - demi), x + demi, Math.min(R, y + demi)], tour = ++tourSol, marque = { t: t, zoom: Math.round(zoom), rel: rel, b: b };
+    if (s.haut < 0 && impose != null) { fait = marque; poser('soleil', null); return; }   // la météo assombrit elle-même toute la carte
     if (s.haut < 0) {   // nuit : un voile bleu, plus dense quand le soleil est bas sous l'horizon
       var nuit = toile(8, 8), g0 = nuit.getContext('2d'); g0.fillStyle = 'rgba(8,14,50,' + (0.3 + 0.28 * Math.min(1, -s.haut / RAD / 10)).toFixed(2) + ')'; g0.fillRect(0, 0, 8, 8);
       fait = marque; poser('soleil', nuit, b); return;
@@ -172,6 +180,6 @@
   map.on('moveend resize', soleilBientot);
   setInterval(dessinerSoleil, 60000); document.addEventListener('visibilitychange', soleilBientot);
 
-  racine.SMLumiere = Object.assign(calculs, { voirDici: voirDici, effacerVue: effacerVue, vueAffichee: function () { return !!vue; }, soleilChange: soleilChange });
+  racine.SMLumiere = Object.assign(calculs, { voirDici: voirDici, effacerVue: effacerVue, vueAffichee: function () { return !!vue; }, soleilChange: soleilChange, moment: moment });
   soleilChange();
 })(typeof window !== 'undefined' ? window : this);

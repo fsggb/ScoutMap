@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.25.0 (23 décembre 2026)
+
+- **La météo s'affiche sur la carte elle-même** : on se déplace, on zoome et on tourne comme d'habitude, avec le fond de carte de son choix. La 3D et les ombres du soleil s'allument toutes seules, à l'heure choisie. Quand on ferme la météo, elles s'éteignent si elles n'étaient pas allumées avant.
+- **« Lever les yeux vers le ciel »** : pour regarder la lune, les étoiles et les planètes depuis le sol. Un clic sur leur nom y mène aussi. « Retour » ramène à la carte.
+- **Photos au sol dans bien plus de villes et de villages** : les photos ordinaires sont acceptées en plus des photos à 360°, et la recherche va jusqu'à 3 km. S'il n'y a rien, un bouton ouvre Google Street View au même endroit.
+- **On avance comme dans Google Street View** : flèches posées au sol, clic dans la direction voulue, ou touches haut et bas du clavier. La boussole et les boutons + et − servent aussi dans les photos.
+
 ## 2.24.0 (23 décembre 2026)
 
 - **Météo et photos au sol dans l'interface habituelle** : deux boutons à côté de « 3D ». Un clic les active, un autre ramène à la carte. Les réglages de la météo sont dans le panneau latéral (sur téléphone : l'heure et les jours sous la vue, le reste dans les détails).
