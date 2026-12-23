@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.28.0 (23 décembre 2026)
+
+- **Regarder le ciel sans bouton** : avec la météo, inclinez la carte vers le haut et continuez, vous levez les yeux vers le ciel. Regardez vers le sol, et vous revenez à la carte. Touchez un endroit du paysage pour vous y rendre.
+- **Avec la caméra**, directement depuis la météo : la direction et la distance de la prochaine étape, l'azimut et la distance de ce que vous visez, les points d'eau proches, et la course du soleil heure par heure (pratique pour choisir où planter les tentes).
+- **Noms posés au bon endroit** : l'application compare la ligne de crête filmée au relief 3D et corrige toute seule l'erreur de la boussole. Tout se fait sur le téléphone.
+- **Bouger le téléphone** pour regarder autour de soi, aussi dans les photos au sol et pendant le survol en 3D. Pas besoin de casque.
+
 ## 2.27.0 (23 décembre 2026)
 
 - **Avec la caméra (réalité augmentée)** : depuis la météo, « Lever les yeux vers le ciel » puis « Avec la caméra ». Le nom et la distance des sommets, votre itinéraire, ses étapes et les astres se posent sur l'image filmée par le téléphone. Si les noms sont décalés, glissez le doigt pour les remettre en place. L'image reste sur le téléphone : rien n'est enregistré ni envoyé.

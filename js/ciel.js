@@ -24,14 +24,14 @@
      Les deux derniers prennent la place de la carte ; menus, boutons et panneau restent. */
   var avant = null;   // la carte telle qu'elle était avant la météo : { relief, pente, champ }
   function meteo(m) { return m === 'ciel' || m === 'regard'; }
-  function ouvrir(ll, mode, quand) {
+  function ouvrir(ll, mode, quand, vue) {   // vue : direction et hauteur du regard à l'arrivée
     var ici = !!ll; ll = L.latLng(ll || SM.map.getCenter()).wrap(); mode = mode || 'ciel'; if (E) fermer(meteo(mode) ? 'meteo' : 'vue'); SM.hideCtx(); if (SM.closePops) SM.closePops(); $('#home').hidden = true; if (mob() && SM.mobCarte) SM.mobCarte();
     if (meteo(mode) && !avant) avant = { relief: !!window.SM3D && SM3D.actif(), pente: window.SM3D && SM3D.actif() ? SM3D.gl.getPitch() : 0 };
     if (mode === 'ciel' && ici && SM.map.distance(ll, SM.map.getCenter()) > 100) SM.map.setView(ll, Math.max(13, SM.map.getZoom()));
     var b = document.createElement('section'), toile, plein = mode !== 'ciel'; b.id = 'ciel'; b.className = 'en-' + mode; b.setAttribute('aria-label', mode === 'rue' ? 'Photos prises au sol' : 'Ciel et météo');
     b.innerHTML = (plein ? '<canvas tabindex="0" aria-label="Glissez pour regarder autour de vous"></canvas><div class="ci-plate" hidden><img alt=""></div>' : '<canvas class="ci-pluie" hidden></canvas>') + '<div class="ci-caps" aria-hidden="true"></div><div class="ci-avions"></div>' +
-      (mode === 'regard' ? '<div class="ci-haut-g"><button type="button" class="ci-b" data-c="carte">' + ic('map') + '<span>Retour à la carte</span></button><button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('compass') + '<span>Bouger le téléphone</span></button><button type="button" class="ci-b" data-c="reel" hidden aria-pressed="false">' + ic('camera') + '<span>Avec la caméra</span></button></div>' : '') +
-      (mode === 'rue' ? '<div class="ci-fl"><div class="ci-anneau"></div></div><p class="ci-credit" hidden></p>' : '') + '<div class="ci-att" role="status"><i></i><span>' + (mode === 'rue' ? 'Recherche de photos…' : 'Chargement du paysage…') + '</span></div><div class="ci-carte"></div>';
+      (mode !== 'rue' ? '<div class="ci-haut-g">' + (plein ? '<button type="button" class="ci-b" data-c="carte">' + ic('map') + '<span>Retour à la carte</span></button>' : '') + '<button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('compass') + '<span>Bouger le téléphone</span></button><button type="button" class="ci-b" data-c="reel" hidden aria-pressed="false">' + ic('camera') + '<span>Avec la caméra</span></button></div>' : '') +
+      (mode === 'rue' ? '<div class="ci-haut-g"><button type="button" class="ci-b" data-c="tel" hidden aria-pressed="false">' + ic('compass') + '<span>Bouger le téléphone</span></button></div><div class="ci-fl"><div class="ci-anneau"></div></div><p class="ci-credit" hidden></p>' : '') + '<div class="ci-att" role="status"><i></i><span>' + (mode === 'rue' ? 'Recherche de photos…' : 'Chargement du paysage…') + '</span></div><div class="ci-carte"></div>';
     $('#mapwrap').appendChild(b); toile = plein ? b.querySelector('canvas') : document.createElement('canvas'); if (!plein) toile.className = 'ci-fond';
     var q = function (s) { return b.querySelector(s) || $('#ci-panneau').querySelector(s); };
     E = { b: b, q: q, mode: mode, ll: ll, t: quand || Date.now(), met: null, tour: 0, lit: false, mc: SM.map.getCenter(), toile: toile };
@@ -41,11 +41,11 @@
     E.k.perdu = function () { if (E && E.b === b) { fermer(); SM.toast('L’affichage s’est arrêté : la mémoire de l’appareil est pleine. Rouvrez « Météo ».', { kind: 'warn' }); } };
     b.addEventListener('click', clic); addEventListener('resize', taille); E.ro = window.ResizeObserver && new ResizeObserver(taille); if (E.ro) E.ro.observe(b);
     if (plein) { gestes(toile); toile.focus({ preventScroll: true }); }
-    if (mode === 'regard' && window.DeviceOrientationEvent && matchMedia('(pointer:coarse)').matches) { q('[data-c=tel]').hidden = false; if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.SMReperes) q('[data-c=reel]').hidden = false; }
+    if (SMTelephone.possible()) { q('[data-c=tel]').hidden = false; if (mode !== 'rue' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.SMReperes) q('[data-c=reel]').hidden = false; }
     if (mode === 'rue') { rue(ll); return; }
     // ordinateur : tous les réglages dans le panneau ; téléphone : l'heure et les jours sous la vue, le reste dans « Détails »
     if (mob()) { b.querySelector('.ci-carte').appendChild($('#ci-moment')); b.querySelector('.ci-carte').appendChild(plusDetails()); } else { $('#ci-panneau').prepend($('#ci-moment')); SM.showSub('meteo'); }
-    if (mode === 'regard') regard(ll); else surCarte();
+    if (mode === 'regard') regard(ll, vue); else { E.garde = !!vue; surCarte(); }
     jours(); lieuChange(ll, true);
   }
   function lieuChange(ll, debut) {   // un nouveau lieu : son nom, son air, sa météo
@@ -75,7 +75,8 @@
     E.cam = function () { if (E === moi) camera(); }; g.on('move', E.cam); g.on('remove', function () { if (E === moi) fermer(); });
     E.veille = setInterval(function () { if (E === moi && !SM3D.actif()) fermer(); }, 400);   // le relief a été quitté autrement
     E.champ0 = g.getVerticalFieldOfView ? g.getVerticalFieldOfView() : 36.87; g.setVerticalFieldOfView(50);
-    if (g.getPitch() < 74) g.easeTo({ pitch: 78, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500 });
+    E.t0 = performance.now(); SM3D.auBout = lever; try { if (!localStorage.getItem('scoutmap.ciel-geste')) { localStorage.setItem('scoutmap.ciel-geste', '1'); SM.toast(matchMedia('(pointer:coarse)').matches ? 'Pour regarder le ciel : glissez deux doigts vers le haut, et continuez.' : 'Pour regarder le ciel : clic droit maintenu, glissez vers le haut, et continuez.', { kind: 'info' }); } } catch (e) { /* réglage illisible */ }
+    if (!E.garde && g.getPitch() < 74) g.easeTo({ pitch: 78, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500 });
     if (E.ligne != null) SM3D.neige(E.ligne); camera(); montrer();
   }
   function camera() {   // le ciel suit la caméra de la carte ; il est dessiné vu d'en bas, sinon les nuages passeraient sous nos pieds
@@ -111,13 +112,32 @@
   }
 
   // ---------- Debout sur place, les yeux levés ----------
-  function regard(ll) {
+  function regard(ll, vue) {
     var moi = E, q = E.q, s = SMLumiere.soleil(E.t, ll.lat, ll.lng), portrait = innerHeight > innerWidth;
-    hauteur(25); E.k.vue({ cap: s.haut > 0 ? s.cap / RAD + 32 : 180, haut: portrait ? -3 : 9, champ: portrait ? 68 : 58 });
-    E.k.lieu(ll.lat, ll.lng, function (z, x, y) { return SM.srcUrl('ortho', z, x, y); }, tracer).then(function (h) { if (E === moi && h) { E.sol = h.sol; E.alt = h; reperes(); E.k.demander(); q('.ci-att span').textContent = 'Arrivée des photos…'; } }, function () {
-      if (E !== moi) return; q('.ci-att').hidden = true; SM.toast('Le relief n’a pas pu être chargé : seul le ciel est affiché. Vérifiez la connexion Internet.', { kind: 'warn' });
+    hauteur(vue ? vue.alt : 25); E.k.vue(vue ? { cap: vue.cap, haut: vue.haut, champ: vue.champ } : { cap: s.haut > 0 ? s.cap / RAD + 32 : 180, haut: portrait ? -3 : 9, champ: portrait ? 68 : 58 }); poser(ll);
+  }
+  // Le paysage vu d'un endroit : relief, photos aériennes, noms des sommets
+  function poser(ll) {
+    var moi = E, q = E.q, n = E.np = (E.np || 0) + 1; q('.ci-att span').textContent = 'Chargement du paysage…'; if (!E.film) q('.ci-att').hidden = false; E.crete = null;
+    function bon() { return E === moi && E.np === n; }
+    E.k.lieu(ll.lat, ll.lng, function (z, x, y) { return SM.srcUrl('ortho', z, x, y); }, tracer).then(function (h) { if (bon() && h) { E.sol = h.sol; E.alt = h; reperes(); E.k.demander(); q('.ci-att span').textContent = 'Arrivée des photos…'; } }, function () {
+      if (!bon()) return; q('.ci-att').hidden = true; SM.toast('Le relief n’a pas pu être chargé : seul le ciel est affiché. Vérifiez la connexion Internet.', { kind: 'warn' });
     });
-    setTimeout(function () { if (E === moi) q('.ci-att').hidden = true; }, 30000);
+    setTimeout(function () { if (bon()) q('.ci-att').hidden = true; }, 30000);
+  }
+  // Carte inclinée jusqu'au bout et on lève encore les yeux : on continue vers le ciel, de l'endroit où l'on est. Yeux baissés vers le sol : retour à la carte.
+  function lever(v) {
+    if (!E || E.mode !== 'ciel' || E.t0 && performance.now() - E.t0 < 1200 || v.alt > 5000) return; SM3D.auBout = null;
+    ouvrir(L.latLng(v.lat, v.lng), 'regard', E.t, { cap: v.cap, haut: v.pente - 90, champ: innerHeight > innerWidth ? 62 : 52, alt: Math.max(2, v.alt) }); viser(v.cap, 14);
+  }
+  function baisser() { var c = E.k.lire().cap; if (window.SM3D && SM3D.enCours()) retour({ cap: c }); }
+  // Toucher le paysage : on va à cet endroit, comme dans les photos au sol
+  function marcher(px, py) {
+    if (!E.alt) return; var v = E.k.lire(), w = E.b.clientWidth, h = E.b.clientHeight, ty = Math.tan(v.champ * RAD / 2), tx = ty * w / h; if (tx > ty * 1.9) { tx = ty * 1.9; ty = tx * h / w; }
+    var a = v.cap * RAD, p = v.haut * RAD, X = (px / w * 2 - 1) * tx, Y = (1 - py / h * 2) * ty, av = Math.cos(p) - Y * Math.sin(p), z = Math.sin(p) + Y * Math.cos(p), x = Math.cos(a) * X + Math.sin(a) * av, y = -Math.sin(a) * X + Math.cos(a) * av, n = Math.hypot(x, y), o = oeil();
+    for (var d = 5; d < 45000; d *= 1.02) if (E.alt.en(x / n * d, y / n * d) - d * d * 6.83e-8 >= o.alt + z / n * d) break;
+    if (d >= 45000 || d < 12) return;   // le ciel, ou ses pieds
+    var ll = L.latLng(o.lat + y / n * d / 111195, o.lon + x / n * d / (111195 * Math.cos(o.lat * RAD))); E.loin = true; E.som = null; lieuChange(ll); poser(ll);
   }
   function plusDetails() { var b = document.createElement('button'); b.type = 'button'; b.className = 'mf-b'; b.dataset.c = 'details'; b.innerHTML = ic('chev-up') + 'Vent, pluie, lune, planètes…'; return b; }
   function rue(ll) {
@@ -143,12 +163,16 @@
   function lienGoogle(p) { return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + p.lat.toFixed(5) + '%2C' + p.lng.toFixed(5); }
   // pour : rien (on quitte), « meteo » (on passe d'une vue météo à l'autre : le relief reste), « vue » (vers les photos)
   function fermer(pour) {
-    if (!E) return; var x = E; stop(); filmer(false); telephone(false); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
+    if (!E) return; var x = E; stop(); filmer(false); telephone(false); if (window.SM3D) SM3D.auBout = null; E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
     if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); x.gl.getContainer().style.background = ''; SM3D.neige(null); x.gl.setVerticalFieldOfView(x.champ0); } SMLumiere.moment(null); }
     if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif()) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
     $('#ci-panneau').prepend($('#ci-moment')); if (x.k) x.k.fermer(); if (x.toile.parentNode) x.toile.remove(); x.b.remove(); document.body.classList.remove('ciel-ouvert', 'meteo-ouverte'); boutons(); aiguille(null); if (!pour && SM.subOpen() === 'meteo') SM.showSub(null);
   }
-  function retour() { if (E && E.mode === 'regard' && window.SM3D && SM3D.enCours()) ouvrir(null, 'ciel', E.t); else fermer(); }
+  function retour(vue) {
+    if (!(E && E.mode === 'regard' && window.SM3D && SM3D.enCours())) { fermer(); return; }
+    var ll = E.loin && E.ll; if (ll) { E.mc = ll; SM.map.setView(ll, SM.map.getZoom(), { animate: false }); }
+    if (vue && SM3D.actif()) SM3D.gl.jumpTo({ bearing: vue.cap, pitch: 55 }); ouvrir(null, 'ciel', E.t, vue);
+  }
   function aiguille(cap) {   // la boussole de la carte sert aussi dans les vues au sol
     var n = $('#north-btn'); if (!n) return; if (cap == null) { cap = window.SM3D && SM3D.actif() ? SM3D.gl.getBearing() : 0; } var r = Math.abs(((cap + 540) % 360) - 180) < 1; n.firstElementChild.style.transform = 'rotate(' + -cap + 'deg)'; n.classList.toggle('droit', r);
   }
@@ -203,7 +227,7 @@
 
   // ---------- Regarder ----------
   function hauteur(h, main) { E.k.vue({ alt: Math.max(1.7, h) }); var o = E.q('.ci-haut output'); o.textContent = h < 3 ? 'Debout' : 'À ' + (h < 100 ? Math.round(h) : Math.round(h / 10) * 10).toLocaleString('fr-FR') + ' m'; if (!main) E.q('.ci-haut input').value = Math.log(h / 2) / Math.log(2000) * 100; caps(); }
-  function regarder(d) { var v = E.k.lire(); if (d.cap != null) d.cap += v.cap; if (d.haut != null) d.haut += v.haut; E.k.vue(d); caps(); }
+  function regarder(d) { var v = E.k.lire(); if (E.mode === 'regard' && !E.film && !E.tel) { if (d.haut < 0 && v.haut < -46) { E.bas = (E.bas || 0) - d.haut; if (E.bas > 14) { baisser(); return; } } else if (d.haut > 0) E.bas = 0; } if (d.cap != null) d.cap += v.cap; if (d.haut != null) d.haut += v.haut; E.k.vue(d); caps(); }
   function caps() {   // les points cardinaux, posés sur l'horizon ; deux chiffres du soleil et de la lune s'ils sont dans l'image
     if (!E || E.fc) return; E.fc = requestAnimationFrame(function () {
       if (!E) return; E.fc = 0; if (E.mode !== 'ciel') aiguille(E.k.lire().cap); if (E.mode === 'rue') { E.q('.ci-anneau').style.transform = 'rotateX(62deg) rotateZ(' + -E.k.lire().cap + 'deg)'; if (E.plat) {   // photo ordinaire : on la zoome et on la fait glisser, sans sortir du cadre
@@ -233,14 +257,16 @@
     c.addEventListener('pointermove', function (e) {
       var p = doigts.get(e.pointerId); if (!p) return; var dx = e.clientX - p[0], dy = e.clientY - p[1]; doigts.set(e.pointerId, [e.clientX, e.clientY]); if (dep && Math.hypot(e.clientX - dep[0], e.clientY - dep[1]) > 6) dep = null;
       if (dep) return; if (doigts.size > 1) { if (E.film) return; var a = Array.from(doigts.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (ecart) E.k.vue({ champ: E.k.lire().champ * Math.pow(ecart / Math.max(30, d), 0.9) }); ecart = d; caps(); return; }
-      if (E.film) { var kf = deg(); E.film.dc -= dx * kf; E.film.dh += dy * kf; regarder({ cap: -dx * kf, haut: dy * kf }); return; }   // caméra : le doigt recale les noms sur les vrais sommets
+      if (E.film) { E.film.main = true; var kf = deg(); E.film.dc -= dx * kf; E.film.dh += dy * kf; regarder({ cap: -dx * kf, haut: dy * kf }); return; }   // caméra : le doigt recale les noms sur les vrais sommets
       if (E.tel) return; var k = deg(), t = e.timeStamp, dt = Math.max(4, t - der); der = t; vx = vx * 0.6 - dx * k / dt * 0.4; vy = vy * 0.6 + dy * k / dt * 0.4; regarder({ cap: -dx * k, haut: dy * k });
     });
     function fin(e) {
       if (!doigts.delete(e.pointerId)) return; ecart = 0;
       if (dep && e.type === 'pointerup' && E.mode === 'rue') {   // un clic sur la photo : on va par là
         dep = null; var bx = c.getBoundingClientRect(), v = E.k.lire(); avancer(v.cap + (E.plat ? 0 : Math.atan((e.clientX - bx.left - bx.width / 2) / (bx.height / 2) * Math.tan(v.champ * RAD / 2)) / RAD)); return;
-      } if (doigts.size || E.tel || e.timeStamp - der > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+      }
+      if (dep && e.type === 'pointerup' && E.mode === 'regard' && !E.film) { dep = null; var br = c.getBoundingClientRect(); marcher(e.clientX - br.left, e.clientY - br.top); return; }
+      if (!E || doigts.size || E.tel || e.timeStamp - der > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
       var t0 = performance.now(); (function glisse(t) { if (!E) return; var dt = Math.min(50, Math.max(0, t - t0)); t0 = t; vx *= Math.exp(-dt / 220); vy *= Math.exp(-dt / 220); if (Math.hypot(vx, vy) < 0.003) return; regarder({ cap: vx * dt, haut: vy * dt }); E.elan = requestAnimationFrame(glisse); })(t0);
     }
     c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
@@ -254,64 +280,102 @@
     (function pas(t) { if (E !== moi) return; var f = Math.min(1, Math.max(0, (t - t0) / 700)), k = f * f * (3 - 2 * f); E.k.vue({ cap: c0 + dc * k, haut: h0 + (haut - h0) * k, champ: z0 * Math.pow(z1 / z0, k) }); caps(); if (f < 1) E.elan = requestAnimationFrame(pas); })(t0);
   }
   // Le téléphone devient une fenêtre : on le tourne vers un endroit, on voit le ciel de cet endroit
-  function orienter(e) {
-    if (!E || e.alpha == null || e.beta == null) return;
-    var a = e.alpha; if (typeof e.webkitCompassHeading === 'number') a = 360 - e.webkitCompassHeading; else if (e.type === 'deviceorientation' && !e.absolute && E.absolu) return; if (e.type === 'deviceorientationabsolute') E.absolu = true;
-    var r = SMMeteo.regard(a, e.beta, e.gamma); if (E.film) { r.cap += E.film.dc; r.haut += E.film.dh; } var v = E.k.lire(); E.recu = true; var dc = ((r.cap - v.cap + 540) % 360) - 180, k = Math.abs(dc) + Math.abs(r.haut - v.haut) > 25 ? 0.5 : 0.18;
+  function orienter(r) {
+    if (!E) return; if (E.film) { r.cap += E.film.dc; r.haut += E.film.dh; }
+    var v = E.k.lire(), dc = ((r.cap - v.cap + 540) % 360) - 180, k = Math.abs(dc) + Math.abs(r.haut - v.haut) > 25 ? 0.5 : 0.18;
     if (Math.abs(dc) + Math.abs(r.haut - v.haut) < 0.15) return; E.k.vue({ cap: v.cap + dc * k, haut: v.haut + (r.haut - v.haut) * k }); caps();
   }
   // ---------- Réalité augmentée : la caméra du téléphone, avec le nom des sommets, l'itinéraire et les astres à leur place ----------
   var CHAMP = 64;   // champ du grand côté de l'image filmée, moyenne des téléphones
   function filmer(oui) {
     if (!E) return; var b = E.q('[data-c=reel]'), f = E.film;
-    if (!oui) { if (!f) return; E.film = null; if (f.flux) f.flux.getTracks().forEach(function (p) { p.stop(); }); f.v.remove(); E.b.classList.remove('en-film'); E.k.pause(false); taille(); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', false); } var pt = innerHeight > innerWidth; E.k.vue({ champ: pt ? 68 : 58 }); caps(); return; }
+    if (!oui) { if (!f) return; E.film = null; clearInterval(f.cal); if (f.gps != null) navigator.geolocation.clearWatch(f.gps); if (f.flux) f.flux.getTracks().forEach(function (p) { p.stop(); }); f.v.remove(); E.b.classList.remove('en-film'); E.k.pause(false); taille(); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', false); } var pt = innerHeight > innerWidth; E.k.vue({ champ: pt ? 68 : 58 }); caps(); return; }
     if (f) return; var moi = E, v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.className = 'ci-film'; f = E.film = { v: v, dc: 0, dh: 0 };
     if (!E.tel) telephone(true);   // demandé tout de suite : l'iPhone ne l'accepte que pendant le toucher
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then(function (flux) {
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, resizeMode: { ideal: 'none' } } }).then(function (flux) {
       if (E !== moi || E.film !== f) { flux.getTracks().forEach(function (p) { p.stop(); }); return; }
       f.flux = flux; v.srcObject = flux; E.b.insertBefore(v, E.b.firstChild); E.b.classList.add('en-film'); b.classList.add('on'); b.setAttribute('aria-pressed', true); E.k.pause(true); E.q('.ci-att').hidden = true; taille();
       v.addEventListener('loadedmetadata', cadrer); v.addEventListener('resize', cadrer); var j = v.play(); if (j) j.catch(function () { }); stop(); E.t = Date.now(); choisirJour(minuit(E.t), true);
-      SM.toast('Si les noms sont décalés, glissez le doigt pour les remettre sur les vrais sommets.', { kind: 'info' }); placeReelle(moi);
+      f.cal = setInterval(function () { if (E === moi && E.film === f) caler(f); }, 900); placeReelle(moi);
     }).catch(function (e) { if (E !== moi) return; filmer(false); SM.toast(e && e.name === 'NotAllowedError' ? 'Accès à la caméra refusé. Autorisez-la dans les réglages du téléphone.' : 'La caméra n’est pas disponible.', { kind: 'warn' }); });
   }
-  function cadrer() { var f = E && E.film; if (f && f.v.videoWidth) { E.k.vue({ champ: SMReperes.champ(f.v.videoWidth, f.v.videoHeight, E.b.clientWidth, E.b.clientHeight, CHAMP) }); caps(); } }
+  // La boussole se trompe souvent de quelques degrés : on compare la ligne de crête filmée à celle du relief 3D, et on recale les noms dessus.
+  // Un recalage n'est accepté que si deux images de suite donnent le même résultat. Si l'on corrige au doigt, on ne touche plus à rien.
+  function caler(f) {
+    if (f.main || !E.alt || !E.tel || !f.v.videoWidth || !window.SMCalage || document.hidden) return; var v = E.k.lire(), p = f.pose; f.pose = [v.cap, v.haut]; if (!p || Math.abs(((v.cap - p[0] + 540) % 360) - 180) + Math.abs(v.haut - p[1]) > 2.5) return;   // téléphone à peu près immobile
+    if (!E.crete) E.crete = SMCalage.horizon(altitudes(oeil()), oeil().alt);
+    var L0 = f.v.videoWidth, H0 = f.v.videoHeight, k = 160 / Math.max(L0, H0), w = Math.round(L0 * k), h = Math.round(H0 * k), c = f.toile || (f.toile = document.createElement('canvas')); c.width = w; c.height = h;
+    var g = c.getContext('2d', { willReadFrequently: true }), m = null; g.drawImage(f.v, 0, 0, w, h); v = E.k.lire();
+    try { m = SMCalage.caler(SMCalage.crete(g.getImageData(0, 0, w, h).data, w, h), w, h, E.crete, { cap: v.cap, haut: v.haut, champ: 2 * Math.atan(Math.tan((f.champ || CHAMP) * RAD / 2) * H0 / Math.max(L0, H0)) / RAD }, f.cale ? 12 : 35, 7); } catch (e) { /* image illisible */ }
+    if (!m || !m.sur) { f.essai = null; return; } var cap = f.dc + m.dc, haut = f.dh + m.dh, a = f.essai; f.essai = [cap, haut];
+    if (!a || Math.abs(a[0] - cap) > 1.5 || Math.abs(a[1] - haut) > 1.5) return;
+    f.dc = cap; f.dh = haut; f.champ = Math.max(50, Math.min(80, (f.champ || CHAMP) * (f.cale ? 1 + (m.zoom - 1) * 0.3 : m.zoom))); f.essai = null; cadrer();
+    if (!f.cale) { f.cale = true; SM.toast('Noms calés sur les montagnes.', { kind: 'ok' }); }
+  }
+  function cadrer() { var f = E && E.film; if (f && f.v.videoWidth) { E.k.vue({ champ: SMReperes.champ(f.v.videoWidth, f.v.videoHeight, E.b.clientWidth, E.b.clientHeight, f.champ || CHAMP) }); caps(); } }
   function placeReelle(moi) {   // la caméra montre l'endroit où l'on est : les noms doivent être calculés de là
     function dire() { if (E === moi) SM.toast('Position inconnue : les noms sont calculés depuis le lieu choisi sur la carte.', { kind: 'warn' }); }
     if (!navigator.geolocation) { dire(); return; }
-    navigator.geolocation.getCurrentPosition(function (p) {
-      if (E !== moi || !E.film) return; hauteur(1.7); var ll = L.latLng(p.coords.latitude, p.coords.longitude); if (ll.distanceTo(E.ll) < 40) return;
-      E.mc = ll; SM.map.setView(ll, SM.map.getZoom(), { animate: false }); E.alt = E.som = null; lieuChange(ll);
-      E.k.lieu(ll.lat, ll.lng, function (z, x, y) { return SM.srcUrl('ortho', z, x, y); }, tracer).then(function (h) { if (E === moi && h) { E.sol = h.sol; E.alt = h; reperes(); } }, function () { });
-    }, dire, { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 });
+    var f = E.film, vu = false; f.gps = navigator.geolocation.watchPosition(function (p) {
+      if (E !== moi || E.film !== f) return; var ll = L.latLng(p.coords.latitude, p.coords.longitude), av = f.ici; if (av && p.coords.accuracy > 60) return; f.ici = ll; if (!vu) { vu = true; hauteur(1.7); eauAutour(ll); }
+      if (ll.distanceTo(E.ll) > (av ? 250 : 40)) { E.mc = ll; SM.map.setView(ll, SM.map.getZoom(), { animate: false }); E.alt = E.som = null; lieuChange(ll); poser(ll); } else if (!av || ll.distanceTo(f.rep || av) > 30) { f.rep = ll; E.crete = null; reperes(); }
+      caps();
+    }, function () { if (!vu) dire(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
   }
-  function oeil() { return { lat: E.ll.lat, lon: E.ll.lng, alt: (E.sol || 0) + (E.k.lire().alt || 2) }; }
+  // L'œil. Avec la caméra, il suit la position du téléphone sans recharger le paysage à chaque pas ; altitudes toujours lues par rapport au centre du paysage.
+  function oeil() { var i = E.film && E.film.ici; return i && E.alt ? { lat: i.lat, lon: i.lng, alt: sol(i.lat, i.lng) + 1.7 } : { lat: E.ll.lat, lon: E.ll.lng, alt: (E.sol || 0) + (E.k.lire().alt || 2) }; }
+  function sol(lat, lon) { var q = SMReperes.versXY({ lat: E.ll.lat, lon: E.ll.lng }, { lat: lat, lon: lon }); return E.alt.en(q[0], q[1]); }
+  function altitudes(o) { var q = SMReperes.versXY({ lat: E.ll.lat, lon: E.ll.lng }, o), h = E.alt; return function (x, y) { return h.en(x + q[0], y + q[1]); }; }
   function reperes() {   // les sommets que rien ne cache, d'ici et de cette hauteur
     if (!window.SMReperes || !E.alt) return; var moi = E, h = E.alt; clearTimeout(E.tr);
-    SMReperes.demander(E.ll.lat, E.ll.lng).then(function (l) { if (E !== moi || E.alt !== h) return; E.tr = setTimeout(function () { if (E !== moi || E.alt !== h) return; E.som = SMReperes.visibles(l, oeil(), h.en); caps(); }, 60); }, function () { /* sans les noms, la vue reste utile */ });
+    SMReperes.demander(E.ll.lat, E.ll.lng).then(function (l) { if (E !== moi || E.alt !== h) return; E.tr = setTimeout(function () { if (E !== moi || E.alt !== h) return; var o = oeil(); E.som = SMReperes.visibles(l, o, altitudes(o)); caps(); }, 60); }, function () { /* sans les noms, la vue reste utile */ });
   }
   function noms(H) {   // sommets, puis itinéraire
     var h = '', pris = [], W = E.b.clientWidth, max = mob() ? 9 : 16;
     if (E.som) E.som.forEach(function (s) {
-      if (pris.length >= max) return; var p = E.k.ecran(s.cap, s.haut); if (!p || p[0] < 30 || p[0] > W - 30 || p[1] < 118 || p[1] > H - 20) return;
+      if (pris.length >= max) return; var p = E.k.ecran(s.cap, s.haut); if (!p || p[0] < 46 || p[0] > W - 46 || p[1] < 150 || p[1] > H - 20) return;
       var l = s.nom.length * 3.7 + 12; if (pris.some(function (q) { return Math.abs(q[0] - p[0]) < q[2] + l && Math.abs(q[1] - p[1]) < 36; })) return; pris.push([p[0], p[1], l]);
       h += '<span class="som" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + esc(s.nom) + '<small>' + (s.dist < 9950 ? (s.dist / 1000).toFixed(1).replace('.', ',') : Math.round(s.dist / 1000)) + ' km</small></span>';
     });
-    if (!E.film || !E.alt) return h; var o = oeil(), tr = '';   // sur l'image réelle, l'itinéraire n'est pas dans le paysage : on le trace
-    function au(p, z) { var q = SMReperes.versXY(o, { lat: p[0], lon: p[1] }), d = Math.hypot(q[0], q[1]); return d < 3000 && d > 1 ? E.k.ecran(Math.atan2(q[0], q[1]) / RAD, Math.atan2(E.alt.en(q[0], q[1]) + z - o.alt, d) / RAD) : null; }
-    SM.lignes().forEach(function (l) { var a = '', av = null; l.line.forEach(function (p) { var q = au(p, 0.2); if (q && Math.abs(q[0]) < 6000 && Math.abs(q[1]) < 6000) a += (av ? 'L' : 'M') + q[0].toFixed(0) + ' ' + q[1].toFixed(0); av = q; }); if (a) tr += '<path d="' + a + '" stroke="#fff" stroke-width="8"/><path d="' + a + '" stroke="' + esc(l.color) + '" stroke-width="5"/>'; });
-    if (tr) h = '<svg class="ci-route">' + tr + '</svg>' + h;
-    (SM.S.route.wps || []).forEach(function (w) { var q = SMReperes.versXY(o, { lat: w.lat, lon: w.lon }), d = Math.hypot(q[0], q[1]), p = au([w.lat, w.lon], 1.5); if (p && p[0] > 30 && p[0] < W - 30 && p[1] > 118 && p[1] < H - 20) h += '<span class="som wp" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + esc(w.name || w.place || 'Étape') + '<small>' + (d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km') + '</small></span>'; });
+    return E.film && E.alt ? guide(H, W) + h : h;
+  }
+  function loin(d) { return d < 950 ? Math.round(d / 10) * 10 + ' m' : (d < 9950 ? (d / 1000).toFixed(1).replace('.', ',') : Math.round(d / 1000)) + ' km'; }
+  function eauAutour(ll) { var moi = E; SM.eauAutour(ll.lat, ll.lng).then(function (l) { if (E === moi) { E.eau = l; caps(); } }, function () { /* sans réseau, pas de points d'eau */ }); }
+  // La prochaine étape : la première qui est encore devant nous le long de l'itinéraire
+  function prochaineEtape(o) {
+    var w = SM.S.route.wps || [], l = SM.lignes().filter(function (x) { return x.id === 'route'; })[0]; if (w.length < 1) return null; if (!l) { var m = 0; w.forEach(function (x, i) { var a = SMReperes.versXY(o, x), b = SMReperes.versXY(o, w[m]); if (Math.hypot(a[0], a[1]) < Math.hypot(b[0], b[1])) m = i; }); var z = SMReperes.versXY(o, w[m]); if (Math.hypot(z[0], z[1]) < 40 && m < w.length - 1) m++; return { w: w[m], i: m }; }
+    function pres(la, lo, de) { var b = de || 0, m = 1e12; for (var i = de || 0; i < l.line.length; i++) { var dx = (l.line[i][1] - lo) * Math.cos(la * RAD), dy = l.line[i][0] - la, d = dx * dx + dy * dy; if (d < m) { m = d; b = i; } } return b; }
+    var n = pres(o.lat, o.lon), k = 0; for (var i = 0; i < w.length; i++) { k = pres(w[i].lat, w[i].lon, k); var q = SMReperes.versXY(o, w[i]); if (k > n && Math.hypot(q[0], q[1]) > 25 || i === 0 && Math.hypot(q[0], q[1]) > 150 && n === 0) return { w: w[i], i: i }; }
+    return { w: w[w.length - 1], i: w.length - 1 };
+  }
+  // Sur l'image réelle : l'itinéraire, la direction de la prochaine étape, les points d'eau, la course du soleil, et ce que l'on vise
+  function guide(H, W) {
+    var o = oeil(), en = altitudes(o), h = '', tr = '', v = E.k.lire();
+    function dir(la, lo) { var q = SMReperes.versXY(o, { lat: la, lon: lo }); return { d: Math.hypot(q[0], q[1]), cap: Math.atan2(q[0], q[1]) / RAD, z: en(q[0], q[1]) }; }
+    function au(d, z) { return d.d > 1 ? E.k.ecran(d.cap, Math.atan2(d.z + z - o.alt, d.d) / RAD) : null; }
+    function dedans(p) { return p && p[0] > 34 && p[0] < W - 34 && p[1] > 130 && p[1] < H - 24; }
+    function borne(p, cl, nom, sous) { return '<span class="som ' + cl + '" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + esc(nom) + '<small>' + sous + '</small></span>'; }
+    SM.lignes().forEach(function (l) { var a = '', av = null; l.line.forEach(function (p) { var x = dir(p[0], p[1]), q = x.d < 3000 ? au(x, 0.2) : null; if (q && Math.abs(q[0]) < 6000 && Math.abs(q[1]) < 6000) { a += (av ? 'L' : 'M') + q[0].toFixed(0) + ' ' + q[1].toFixed(0); av = q; } else av = null; }); if (a) tr += '<path d="' + a + '" stroke="#fff" stroke-width="8"/><path d="' + a + '" stroke="' + esc(l.color) + '" stroke-width="5"/>'; });
+    // course du soleil dans la journée, une marque par heure
+    var j0 = minuit(E.t), s = '', suite = false; for (var k = 0; k <= 96; k++) { var a = SMLumiere.soleil(j0 + k * 900000, o.lat, o.lon), p = a.haut > 0 && E.k.ecran(a.cap / RAD, a.haut / RAD); if (!p || Math.abs(p[0]) > 4000 || Math.abs(p[1]) > 4000) { suite = false; continue; } s += (suite ? 'L' : 'M') + p[0].toFixed(0) + ' ' + p[1].toFixed(0); suite = true; if (k % 4 === 0 && dedans(p)) h += '<span class="sol-h" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + k / 4 + ' h</span>'; }
+    if (s) tr += '<path class="sol-c" d="' + s + '"/>';
+    var pro = prochaineEtape(o); (SM.S.route.wps || []).forEach(function (w, i) { var x = dir(w.lat, w.lon), p = au(x, 1.5); if (dedans(p) && !(pro && pro.i === i)) h += borne(p, 'wp', w.name || w.place || SM.titleOf(SM.S.route, i), loin(x.d)); });
+    if (pro) { var x = dir(pro.w.lat, pro.w.lon), p = au(x, 1.5), nom = SM.nameOf(SM.S.route, pro.i), ec = ((x.cap - v.cap + 540) % 360) - 180;
+      if (dedans(p)) h += borne(p, 'wp pro', nom, loin(x.d)); else if (x.d > 8) h += '<span class="vers ' + (ec < 0 ? 'g' : 'd') + '">' + ic(ec < 0 ? 'chev-left' : 'chev-right') + '<b>' + esc(nom) + '</b><small>' + loin(x.d) + '</small></span>'; }
+    (E.eau || []).map(function (e) { var x = dir(e.lat, e.lon); x.e = e; return x; }).filter(function (x) { return x.d < 2500; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 4).forEach(function (x) { var p = au(x, 1); if (dedans(p)) h += borne(p, 'eau', x.e.kind, loin(x.d)); });
+    // viseur : l'azimut du milieu de l'image, et le terrain visé
+    var ca = v.cap * RAD, pe = Math.tan(v.haut * RAD), t = 0; if (v.haut < 60) for (t = 15; t < 45000; t *= 1.02) if (en(Math.sin(ca) * t, Math.cos(ca) * t) - t * t * 6.83e-8 >= o.alt + pe * t) break;
+    var c = E.k.ecran(v.cap, v.haut); if (c) h += '<i class="mire" style="left:' + c[0].toFixed(0) + 'px;top:' + c[1].toFixed(0) + 'px"></i>';
+    h += '<span class="visee"><b>Azimut ' + Math.round(v.cap) % 360 + '°</b>' + (t > 15 && t < 45000 ? '<small>à ' + loin(t) + ', altitude ' + (Math.round(en(Math.sin(ca) * t, Math.cos(ca) * t) / 10) * 10).toLocaleString('fr-FR') + ' m</small>' : '') + '</span>';
     [['Soleil', 0], ['Lune', 1]].forEach(function (x) { var a = E.astres && E.astres[x[1]], p = a && a.haut > 0 && E.k.ecran(a.cap / RAD, a.haut / RAD); if (p) h += '<span class="et pl" style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + x[0] + '</span>'; });
-    return h;
+    return (tr ? '<svg class="ci-route">' + tr + '</svg>' : '') + h;
   }
   function telephone(oui) {
-    if (!E) return; var b = E.q('[data-c=tel]');
-    function pose(v) { E.tel = v; b.setAttribute('aria-pressed', v); b.classList.toggle('on', v); ['deviceorientationabsolute', 'deviceorientation'].forEach(function (n) { (v ? addEventListener : removeEventListener)(n, orienter, true); }); }
-    if (!oui) { if (E.tel) pose(false); return; }
-    var D = window.DeviceOrientationEvent, moi = E; E.recu = false;
-    (D.requestPermission ? D.requestPermission() : Promise.resolve('granted')).then(function (r) {
-      if (E !== moi) return; if (r !== 'granted') throw 0; pose(true);
-      setTimeout(function () { if (E === moi && E.tel && !E.recu) { pose(false); b.hidden = true; SM.toast('Ce téléphone ne donne pas son orientation : glissez le doigt pour regarder autour de vous.', { kind: 'info' }); } }, 2500);
+    if (!E) return; var b = E.q('[data-c=tel]'), moi = E;
+    function pose(v) { moi.tel = v; if (b) { b.setAttribute('aria-pressed', v); b.classList.toggle('on', v); } }
+    if (!oui) { if (E.tel) pose(false); if (E.sansTel) { E.sansTel(); E.sansTel = null; } return; }
+    SMTelephone.suivre(function (r) { if (E === moi && E.tel) orienter(r); }, function () { if (E !== moi) return; telephone(false); b.hidden = true; SM.toast('Ce téléphone ne donne pas son orientation : glissez le doigt pour regarder autour de vous.', { kind: 'info' }); }).then(function (f) {
+      if (E !== moi || E.sansTel) { f(); return; } E.sansTel = f; pose(true);
     }).catch(function () { SM.toast('Accès aux capteurs refusé : glissez le doigt pour regarder autour de vous.', { kind: 'info' }); });
   }
 
@@ -342,9 +406,9 @@
     else if (a === 'jour') { stop(); choisirJour(+x.dataset.j); }
     else if (a === 'mnt') { stop(); E.t = Date.now(); choisirJour(minuit(E.t), true); }
     else if (a === 'aller') { var f = E.voisines && E.voisines.filter(function (v) { return v.id === x.dataset.id; })[0]; if (f) { E.voisines = null; photo(f); } }
+    else if ((a === 'reel' || a === 'tel') && E.mode === 'ciel') { ouvrir(null, 'regard', E.t); if (a === 'tel') telephone(true); else filmer(true); }
     else if (a === 'reel') filmer(!E.film);
     else if (a === 'carte') retour();
-    else if (a === 'regard') ouvrir(null, 'regard', E.t);
     else if (a === 'tel') telephone(!E.tel);
     else if (a === 'details') SM.showSub('meteo');
     else if (a === 'astre') {

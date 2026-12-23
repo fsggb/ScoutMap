@@ -170,6 +170,11 @@
     if (todo.length) Promise.all(todo.map(function (c) { return wtFetchCell(c[0], c[1]); })).then(function () { if (S.ov.water && map.getZoom() >= WT_MINZ) { WT.group.clearLayers(); wtDraw(WT.group, map.getBounds(), map.getZoom()); } });
   }
   var wtTimer; map.on('moveend zoomend', function () { clearTimeout(wtTimer); wtTimer = setTimeout(wtRefresh, 350); });
+  // Points d'eau potable à moins de 3 km, pour la vue avec la caméra
+  function eauAutour(lat, lon) {
+    var k = 0.027 / Math.cos(lat * Math.PI / 180), c = wtCells(L.latLngBounds([lat - 0.027, lon - k], [lat + 0.027, lon + k]));
+    return Promise.all(c.map(function (x) { return wtFetchCell(x[0], x[1]); })).then(function () { return c.reduce(function (l, x) { var q = WT.cells[x[0] + ',' + x[1]]; return l.concat(q && q.pts || []); }, []); });
+  }
   function waterDraw(m) {
     if (!S.ov.water) return Promise.resolve();
     var b = m.getBounds(), z = m.getZoom();

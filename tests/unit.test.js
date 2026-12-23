@@ -339,3 +339,16 @@ test('sommets : nommés seulement si rien ne les cache, et champ de la caméra',
   assert.ok(Math.abs(R.champ(1280, 720, 1280, 720, 64) - 38.7) < 0.5, 'paysage'); assert.ok(Math.abs(R.champ(720, 1280, 390, 693, 64) - 64) < 0.2, 'portrait : le grand côté est vertical');
   assert.equal(R.lire({ features: [{ geometry: { coordinates: [6, 45] }, properties: { toponyme: 'Mont', importance: '2', nature: 'Pic' } }, { properties: {} }] }).length, 1);
 });
+
+test('caméra : l’erreur de la boussole est retrouvée d’après la ligne de crête', () => {
+  const C = require('../js/calage.js'), rad = Math.PI / 180, w = 90, h = 160;
+  const en = (x, y) => { const a = Math.atan2(x, y), d = Math.hypot(x, y); return d > 3500 && d < 4500 ? 900 + 420 * Math.sin(a * 5) + 300 * Math.sin(a * 11 + 1) + 160 * Math.sin(a * 23) : 0; };
+  const H = C.horizon(en, 2), vrai = { cap: 150, haut: 9, champ: 64 }, px = new Uint8ClampedArray(w * h * 4), ty = Math.tan(32 * rad), th = vrai.haut * rad;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = (x + 0.5 - w / 2) / (h / 2) * ty, v = (h / 2 - y - 0.5) / (h / 2) * ty, av = Math.cos(th) - v * Math.sin(th), z = Math.sin(th) + v * Math.cos(th);
+    const ciel = Math.atan2(z, Math.hypot(u, av)) / rad > C.lireH(H, vrai.cap + Math.atan2(u, av) / rad), o = (y * w + x) * 4, c = ciel ? 210 : 70 + (x * 7 + y * 13) % 40; px[o] = px[o + 1] = px[o + 2] = c; px[o + 3] = 255;
+  }
+  const m = C.caler(C.crete(px, w, h), w, h, H, { cap: 163, haut: 7, champ: 64 }, 35, 7);
+  assert.ok(m.sur); assert.ok(Math.abs(m.dc + 13) <= 1, 'cap ' + m.dc); assert.ok(Math.abs(m.dh - 2) < 1, 'hauteur ' + m.dh);
+  const plat = C.caler(C.crete(px, w, h), w, h, new Float32Array(720), { cap: 163, haut: 7, champ: 64 }, 35, 7); assert.ok(!plat || !plat.sur, 'horizon plat : rien à caler');
+});

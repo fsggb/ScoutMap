@@ -79,10 +79,11 @@
     if (SIM.trace) return;
     SIM.trace = true; if (SIM.trail) { gCursor.removeLayer(SIM.trail); SIM.trail = null; }
     document.body.classList.add('survol'); SM3D.trace(SIM.line, SIM.color, [gRoute, gAz, gTracks, gMeas, gStored]);
+    bTel.hidden = !SMTelephone.possible();
   }
   function traceFin() {
     if (!SIM.trace) return;
-    SIM.trace = false; document.body.classList.remove('survol'); SM3D.trace(null);
+    volTelephone(false); SIM.trace = false; document.body.classList.remove('survol'); SM3D.trace(null);
   }
   // Hauteur de la caméra (mètres au-dessus du parcours) : réglette, molette, deux doigts, + et −, flèches haut et bas.
   // Vitesse (km/h) : réglette, flèches gauche et droite. Tant qu'on n'y a pas touché, elle suit la hauteur (marche au ras du sol).
@@ -121,8 +122,22 @@
     var v = VOL.vit / 3.6, d = simAt(SIM.pos).d, tot = SIM.cum[SIM.cum.length - 1], large = Math.max(3, VOL.haut / 4, v * 0.4), loin = Math.max(12, VOL.haut, v * 2), lat = 0, lon = 0, k;
     for (k = -3; k <= 3; k++) { var q = surTrace(d + k * large / 3); lat += q.lat / 7; lon += q.lon / 7; }
     var a = surTrace(Math.min(d, tot - loin) - large), b = surTrace(d + loin), dx = (b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), dy = b.lat - a.lat;
-    SM3D.vol([lat, lon], Math.abs(dx) + Math.abs(dy) < 1e-7 ? null : Math.atan2(dx, dy) * 180 / Math.PI, VOL.haut, dt);
+    SM3D.vol([lat, lon], Math.abs(dx) + Math.abs(dy) < 1e-7 ? null : Math.atan2(dx, dy) * 180 / Math.PI, VOL.haut, dt, SIM.rec ? null : VOL.regard);
   }
+  // Tourner le téléphone pour regarder autour de soi pendant le survol ; la position du téléphone au départ correspond à « droit devant ».
+  var bTel = document.createElement('button'); bTel.type = 'button'; bTel.id = 'vol-tel'; bTel.className = 'ci-b'; bTel.innerHTML = ic('compass') + '<span>Bouger le téléphone</span>'; bTel.setAttribute('aria-pressed', false); $('#mapwrap').appendChild(bTel);
+  function volTelephone(oui) {
+    function pose(v) { bTel.classList.toggle('on', v); bTel.setAttribute('aria-pressed', v); }
+    if (!oui) { VOL.regard = null; if (VOL.sansTel) VOL.sansTel(); VOL.sansTel = null; pose(false); return; }
+    var zero = null, prevu = false;
+    SMTelephone.suivre(function (r) {
+      if (!SIM.trace) return; if (!zero) { zero = r; VOL.regard = { cap: 0, haut: 0 }; }
+      var g = VOL.regard; if (!g) return; g.cap += (((r.cap - zero.cap - g.cap) % 360 + 540) % 360 - 180) * 0.3; g.haut += (r.haut - zero.haut - g.haut) * 0.3;
+      if (SIM.playing || VOL.boucle || SIM.rec || prevu) return; prevu = true;   // en pause aussi, on peut regarder autour de soi
+      requestAnimationFrame(function () { prevu = false; if (SIM.trace && !SIM.playing && !VOL.boucle && VOL.regard) volCamera(0); });
+    }, function () { volTelephone(false); bTel.hidden = true; toast('Ce téléphone ne donne pas son orientation.', { kind: 'info' }); }).then(function (f) { if (!SIM.trace || VOL.sansTel) { f(); return; } VOL.sansTel = f; pose(true); }).catch(function () { toast('Accès aux capteurs refusé.', { kind: 'info' }); });
+  }
+  bTel.addEventListener('click', function () { volTelephone(!VOL.sansTel); });
   function survol() {
     if (!currentProfile) { toast('Tracez d’abord un itinéraire (ou des azimuts) pour le survoler.'); return; }
     if (!window.SM3D) return;
@@ -158,6 +173,7 @@
   }, true);
   window.addEventListener('pointermove', function (e) {
     if (!pauseVol || !doigtsVol[e.pointerId]) return;
+    if (VOL.sansTel && !SIM.playing && Object.keys(doigtsVol).length === 1 && Math.hypot(e.clientX - pauseVol[0], e.clientY - pauseVol[1]) > 20) volTelephone(false);   // on déplace la carte au doigt
     doigtsVol[e.pointerId] = [e.clientX, e.clientY];
     var d = pinceVol && ecart(); if (d) { volHauteur(VOL.haut * pinceVol / d); pinceVol = d; }
   }, true);

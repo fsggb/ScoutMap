@@ -291,6 +291,21 @@
     axe(gl.dragRotate._mouseRotate, 'cap', function (a, b) { return { bearingDelta: (b.x - a.x) * 0.35 }; });
     axe(gl.dragRotate._mousePitch, 'pente', function (a, b) { return { pitchDelta: (b.y - a.y) * -0.3 }; });
   }
+  // On incline encore alors que la carte est au bout de sa course : la météo s'en sert pour passer au ciel (SM3D.auBout).
+  var pousse = 0, penteAv = 0;
+  function pousser(d) {
+    var p = gl.getPitch(); if (d <= 0 || p > penteAv + 0.05 || p < 50) { pousse = 0; penteAv = p; return; } pousse += d; penteAv = p;
+    if (pousse < 7 || !SM3D.auBout) return; pousse = 0; var c = gl.getCenter(), v = camera(c, gl.getZoom(), p, gl.getBearing()), a = altitude(v.ll) || 0, b = altitude(c) || 0, f = SM3D.auBout, o = { lat: v.ll.lat, lng: v.ll.lng, alt: b + v.haut - a, cap: gl.getBearing(), pente: p };
+    setTimeout(function () { f(o); }, 0);
+  }
+  // Mesuré sur le geste lui-même : la carte, bloquée au bout, ne le suit plus.
+  var gesteY = null;
+  function leveYeux(e) {
+    if (!SM3D.auBout) { gesteY = null; return; } var t = e.touches, y = null, x = null, k = null;
+    if (t) { if (t.length === 2) { y = (t[0].clientY + t[1].clientY) / 2; x = (t[0].clientX + t[1].clientX) / 2; k = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); } } else if (e.buttons === 2 || e.buttons === 1 && e.ctrlKey) { y = e.clientY; x = e.clientX; k = 0; }
+    if (y == null) { gesteY = null; return; }
+    if (gesteY && Math.abs(y - gesteY.y) > Math.abs(x - gesteY.x) + Math.abs(k - gesteY.k)) pousser((gesteY.y - y) * 0.3); gesteY = { x: x, y: y, k: k };
+  }
   function roulette(e) {
     if (e.target.closest('.leaflet-popup')) return;
     var u = e.deltaMode === 1 ? 40 : 1;
@@ -315,6 +330,7 @@
     var vif = false; Object.keys(vit).forEach(function (k) { vit[k] += (but[k] - vit[k]) * f; if (Math.abs(vit[k]) > 0.02 || but[k]) vif = true; else vit[k] = 0; });
     if (!vif) { deGLbientot(); return; }
     var c = gl.getCenter(), b = gl.getBearing() * Math.PI / 180, m = (gl.getZoom() > 18.5 ? 0.25 : 0.55) * camera(c, gl.getZoom(), 0, 0).dist * dt;   // un demi-écran par seconde ; au ras du sol, le pas d'un marcheur pressé
+    if (vit.pente) pousser(vit.pente * dt);
     gl.jumpTo({ center: [c.lng + (vit.x * Math.cos(b) + vit.y * Math.sin(b)) * m / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + (vit.y * Math.cos(b) - vit.x * Math.sin(b)) * m / 111320],
       bearing: gl.getBearing() + vit.cap * dt, pitch: Math.max(0, Math.min(85, gl.getPitch() + vit.pente * dt)), zoom: gl.getZoom() + vit.z * dt });
     boucle = requestAnimationFrame(avancer);
@@ -371,7 +387,7 @@
     map.flyTo = map.setView; map.getBounds = vite(L.Map.prototype.getBounds); map.getCenter = vite(L.Map.prototype.getCenter);
     map.on('moveend', versGL); map.on('resize', tailler);
     cont.addEventListener('pointerdown', appui, true); cont.addEventListener('pointermove', bouge, true); cont.addEventListener('contextmenu', menuApresRotation, true);
-    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.addEventListener(t, touches, { capture: true, passive: true }); });
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.addEventListener(t, touches, { capture: true, passive: true }); cont.addEventListener(t, leveYeux, { capture: true, passive: true }); }); ['mousedown', 'mousemove', 'mouseup'].forEach(function (t) { cont.addEventListener(t, leveYeux, true); });
     cont.addEventListener('wheel', roulette, { capture: true, passive: false }); document.addEventListener('keydown', touche); document.addEventListener('keyup', touche); window.addEventListener('blur', lacher);
     calibrer();
     ['mousedown', 'touchstart'].forEach(function (t) { map.getPane('markerPane').addEventListener(t, pasLesPoints); });
@@ -405,7 +421,7 @@
     if (propre.drag) d.enable();
     HANDLERS.forEach(function (h) { if (propre[h]) map[h].enable(); });
     cont.removeEventListener('pointerdown', appui, true); cont.removeEventListener('pointermove', bouge, true); cont.removeEventListener('contextmenu', menuApresRotation, true);
-    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.removeEventListener(t, touches, true); });
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cont.removeEventListener(t, touches, true); cont.removeEventListener(t, leveYeux, true); }); ['mousedown', 'mousemove', 'mouseup'].forEach(function (t) { cont.removeEventListener(t, leveYeux, true); });
     cont.removeEventListener('wheel', roulette, true); document.removeEventListener('keydown', touche); document.removeEventListener('keyup', touche); window.removeEventListener('blur', lacher); lacher();
     ['mousedown', 'touchstart'].forEach(function (t) { map.getPane('markerPane').removeEventListener(t, pasLesPoints); });
     parent0.appendChild(pane); document.body.classList.remove('relief', 'relief-bouge');
@@ -486,17 +502,32 @@
   // ---------- Survol d'un parcours : la caméra glisse vers la vue demandée, sans à-coups ----------
   // haut : mètres au-dessus du sol. De près on regarde devant soi, de haut on plonge davantage.
   var volSol = null, volT = 0;
-  function vol(ll, cap, haut, dt) {
-    if (!actif()) return;
-    var c = gl.getCenter(), r = Math.PI / 180, t = performance.now(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1);
+  // regard { cap, haut } (degrés, facultatif) : on tourne la tête sans changer la place de la caméra.
+  var volB = null;
+  function vol(ll, cap, haut, dt, regard) {
+    if (!actif()) return; if (!regard || volB && volB.gl !== gl) volB = null;
+    var B = volB || { gl: gl, c: gl.getCenter(), cap: gl.getBearing(), p: Math.min(80, gl.getPitch()), z: gl.getZoom() };
+    var c = B.c, r = Math.PI / 180, t = performance.now(), k = 1 - Math.exp(-dt * 2.2), kc = 1 - Math.exp(-dt * 1.1);
     var but = { lng: c.lng + (ll[1] - c.lng) * k, lat: c.lat + (ll[0] - c.lat) * k }, pente = haut > 60 ? Math.max(48, 72 - 14 * Math.log(haut / 60) / Math.LN10) : 82 - 10 * Math.log(haut / 2) / Math.log(30);   // à hauteur d'homme : droit devant
-    var p = gl.getPitch() + (pente - gl.getPitch()) * kc, sol = altitude([but.lng, but.lat]) || 0;
+    var p = B.p + (pente - B.p) * kc, sol = altitude([but.lng, but.lat]) || 0;
     if (volSol == null || dt > 5 || t - volT > 8000) volSol = sol; volT = t;
     volSol += (sol - volSol) * (1 - Math.exp(-dt * 0.8));   // la caméra ne tressaute pas à chaque arbre ou talus
     var h = Math.max(1.7, haut * 0.6, Math.min(haut * 1.6, haut + volSol - sol)), dist = h / Math.cos(p * r);
     var z = Math.min(21.5, Math.log(gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(but.lat * r) / (512 * dist)) / Math.LN2), kz = 1 - Math.exp(-dt * 2);
-    var dc = cap == null ? 0 : ((cap - gl.getBearing() + 540) % 360) - 180;
-    gl.jumpTo({ center: [but.lng, but.lat], bearing: gl.getBearing() + dc * kc, zoom: gl.getZoom() + (z - gl.getZoom()) * kz, pitch: p });
+    var dc = cap == null ? 0 : ((cap - B.cap + 540) % 360) - 180, vue = { center: [but.lng, but.lat], bearing: B.cap + dc * kc, zoom: B.z + (z - B.z) * kz, pitch: p };
+    if (regard) { volB = { gl: gl, c: but, cap: vue.bearing, p: p, z: vue.zoom }; vue = tourner(vue, sol, regard); }
+    gl.jumpTo(vue);
+  }
+
+  // La caméra reste où elle est : on cherche le point du sol qu'elle voit dans la nouvelle direction, en suivant le rayon pas à pas.
+  function tourner(v, sol, regard) {
+    var r = Math.PI / 180, lat = v.center[1], mx = 111320 * Math.cos(lat * r), u = gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(lat * r) / 512;
+    var d = u / Math.pow(2, v.zoom), s = d * Math.sin(v.pitch * r), a = v.bearing * r, x0 = v.center[0] - Math.sin(a) * s / mx, y0 = lat - Math.cos(a) * s / 111320, h0 = sol + d * Math.cos(v.pitch * r);
+    var cap = v.bearing + regard.cap, p = Math.max(15, Math.min(80, v.pitch + regard.haut)), b = cap * r, sp = Math.sin(p * r), cp = Math.cos(p * r), haut = Math.max(2, h0 - sol), t = haut * 0.5, av = 0, i, k, fin = haut * 30 + 200;
+    function dessus(t) { return h0 - t * cp - (altitude([x0 + Math.sin(b) * t * sp / mx, y0 + Math.cos(b) * t * sp / 111320]) || 0); }
+    for (i = 0; i < 40 && t < fin && dessus(t) > 0; i++) { av = t; t *= 1.15; }
+    for (k = 0; k < 7; k++) { var m = (av + t) / 2; if (dessus(m) > 0) av = m; else t = m; }
+    return { center: [x0 + Math.sin(b) * t * sp / mx, y0 + Math.cos(b) * t * sp / 111320], bearing: cap, pitch: p, zoom: Math.min(21.5, Math.log(u / t) / Math.LN2) };
   }
 
   // ---------- Fluidité : la précision ne change jamais quand la carte est arrêtée ----------
@@ -587,7 +618,7 @@
     voile: voile, ciel: ciel, transparent: transparent, neige: neige, altitude: function (ll) { return actif() ? altitude(ll) : null; }, enCours: function () { return etat === 'charge' || etat === 'oui'; }, vol: vol, trace: trace, tracer: tracer,
     open: open, close: close, toggle: toggle, actif: actif, fondChange: fondChange,
     cap: function (deg) { if (actif()) gl.setBearing(deg); }, nord: function () { if (actif()) gl.easeTo({ bearing: 0, duration: 400 }); },
-    gl: null
+    gl: null, auBout: null
   };
   peindre(); fondChange();
 })();
