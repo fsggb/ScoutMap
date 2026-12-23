@@ -245,3 +245,36 @@ test('vidéo : le fichier MP4 a sa table avant les images, des places justes et 
   const e = [], p = at('ctts'); for (let k = 0; k < b.readUInt32BE(p + 4); k++) for (let j = 0; j < b.readUInt32BE(p + 8 + 8 * k); j++) e.push(b.readUInt32BE(p + 12 + 8 * k));
   const recul = b.readUInt32BE(at('elst') + 12); e.forEach((x, i) => assert.equal(i * 3000 + x - recul, Math.round(ims[i].t * 90)));
 });
+
+test('météo : mêmes unités quel que soit le service, et temps interpolé entre deux heures', () => {
+  const M = require('../js/meteo.js');
+  const o = M.deOpenMeteo({ hourly: { time: [3600, 7200], temperature_2m: [10, 12], relative_humidity_2m: [80, 70], dew_point_2m: [6, 6], precipitation: [0, 2], weather_code: [1, 61], cloud_cover_low: [20, 60], cloud_cover_mid: [0, 0], cloud_cover_high: [0, 0], visibility: [40000, 10000], wind_speed_10m: [10, 20], wind_direction_10m: [350, 10], wind_gusts_10m: [20, 40] } });
+  const m = M.a(o.heures, 5400e3);
+  assert.equal(m.temp, 11); assert.equal(m.bas, 40); assert.equal(Math.round(m.vis), 20000);
+  assert.ok(m.dir < 1 || m.dir > 359, 'le vent tourne par le nord : ' + m.dir);
+  assert.equal(o.heures[0].base, 500);
+  assert.equal(M.a(o.heures, 1e9), null, 'hors de la prévision : on ne sait pas');
+  const n = M.deMet({ properties: { timeseries: [{ time: '2026-12-23T13:00:00Z', data: { instant: { details: { air_temperature: 0, relative_humidity: 90, cloud_area_fraction_low: 64, wind_speed: 10, wind_from_direction: 340, dew_point_temperature: -2 } }, next_1_hours: { summary: { symbol_code: 'snow' }, details: { precipitation_amount: 1 } } } }] } });
+  assert.equal(n.heures[0].vent, 36); assert.equal(M.mots(n.heures[0]), 'Neige'); assert.ok(n.heures[0].visEstimee);
+});
+test('lune : pleine le 24 décembre 2026, nouvelle le 9 décembre 2026', () => {
+  const M = require('../js/meteo.js');
+  assert.ok(M.lune(Date.UTC(2026, 11, 24, 1, 28), 45, 5).eclat > 0.99);
+  assert.ok(M.lune(Date.UTC(2026, 11, 9, 0, 52), 45, 5).eclat < 0.01);
+});
+
+test('ciel : le dos du téléphone tenu droit regarde l’horizon, dans la bonne direction', () => {
+  const M = require('../js/meteo.js');
+  let r = M.regard(0, 90, 0); assert.ok(Math.abs(r.haut) < 0.01 && (r.cap < 0.01 || r.cap > 359.99), JSON.stringify(r));
+  r = M.regard(270, 90, 0); assert.ok(Math.abs(r.cap - 90) < 0.01, 'tourné vers l’est : ' + r.cap);
+  r = M.regard(0, 135, 0); assert.ok(Math.abs(r.haut - 45) < 0.01, 'levé vers le ciel : ' + r.haut);
+  assert.equal(M.lumiere(-0.5, null).mot, 'nuit'); assert.equal(M.lumiere(1, null).mot, 'très forte');
+});
+
+test('météo : « fiable » seulement si deux services proches dans le temps sont d’accord', () => {
+  const M = require('../js/meteo.js'), H = 3600e3, a = { temp: 10, vent: 10, pluie: 0, bas: 20, moyen: 0, haut: 0 }, b = Object.assign({}, a, { pluie: 2 });
+  assert.equal(M.fiabilite(24 * H, 0, a, a).note, 2);
+  assert.equal(M.fiabilite(24 * H, 0, a, null).note, 1);
+  assert.equal(M.fiabilite(24 * H, 0, a, b).note, 1);
+  assert.equal(M.fiabilite(8 * 24 * H, 0, a, a).note, 0);
+});

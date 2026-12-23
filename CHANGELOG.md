@@ -3,6 +3,16 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.20.0 (23 décembre 2026)
+
+- **Ciel et météo**, une vue 3D du paysage à l’heure voulue : soleil, lune avec sa phase, étoiles, nuages en volume et leur ombre au sol, brume selon la visibilité, pluie ou neige. On choisit le jour et l’heure, on règle sa hauteur (de debout à 4 000 m) et on regarde autour de soi au doigt ou en tournant son téléphone. Menu › Ciel et météo, ou appui long (clic droit) sur la carte.
+- **Une prévision vérifiée** : deux services météo indépendants sont comparés, et l’écran dit si la prévision est fiable, moyenne ou une simple tendance. Le vent, la visibilité, les nuages, la pluie et la lumière sont donnés en chiffres. La météo des jours passés est disponible aussi.
+- **Photo au sol** : là où des photos à 360° existent (Panoramax, l’équivalent libre de Street View), on peut regarder autour de soi et avancer le long du chemin.
+- **Le globe** : en dézoomant à fond la carte en relief, on voit la Terre avec son côté nuit, le soleil, la lune et les étoiles à leur place du moment.
+- **Carte 3D plus fluide, aussi précise** : un calcul inutile a été supprimé. Si l’appareil peine, l’image s’allège pendant le mouvement seulement, et redevient nette à l’arrêt. Réglages › Général › Précision de la 3D : automatique, légère ou maximale.
+- **Vidéo du survol** : elle n’attend plus ce qui est hors du cadre, et prépare le paysage à l’avance.
+- **Invités d’un partage en direct** : sur téléphone, ils ont le même écran simplifié que les autres.
+
 ## 2.19.0 — 22 décembre 2026
 
 - **Nouvelle interface sur téléphone.** La carte occupe tout l'écran dès l'ouverture. Une seule fiche en bas dit quoi faire (tracer, terminer, modifier, détails) et quatre onglets fixes : Carte, Mes tracés, Partage, Menu. « Carte » ramène toujours à la carte. Fonctionne aussi téléphone couché. L'interface sur ordinateur ne change pas.

@@ -86,10 +86,12 @@
       version: 8, projection: { type: 'globe' },
       sources: {
         'alti-alti': altiSource('alti', 15), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
+        monde: { type: 'raster', tiles: [SM.srcUrl('ortho', '{z}', '{x}', '{y}')], tileSize: 256, maxzoom: 5 },
         traces: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 18, tolerance: 0.2 }
       },
       layers: [
         { id: 'papier', type: 'background', paint: { 'background-color': '#d9d2c0' } },
+        { id: 'monde', type: 'raster', source: 'monde', maxzoom: 7, paint: { 'raster-fade-duration': 0 } },   // la Terre vue de loin, là où le fond choisi n'a rien
         { id: 'ombre', type: 'hillshade', source: 'ombre', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#3c4460', 'hillshade-highlight-color': '#ffffff' } },
         { id: 'reperes', type: 'background', layout: { visibility: 'none' } }
       ],
@@ -420,7 +422,7 @@
   }
   function open(sansDecollage) {
     if (etat !== 'non') return;
-    direct = sansDecollage === true;
+    direct = sansDecollage === true; var niv = SMPuissance.niveau(); FIN = Math.min(window.devicePixelRatio || 1, mobile ? [1.25, 1.75, 2.5][niv] : [1, 2, 3][niv]);
     if (!navigator.onLine) { SM.toast('Le relief a besoin d’internet : la carte reste à plat.', { kind: 'warn' }); return; }
     etat = 'charge'; peindre();
     setTimeout(function () { if (etat === 'charge') SM.toast('Mise en relief…', { kind: 'info' }); }, 500);
@@ -432,8 +434,8 @@
       gl = new ML.Map({
         container: boite, style: style(), center: [c.lng, c.lat], zoom: map.getZoom() - 1, attributionControl: false,
         minZoom: 1, maxZoom: 21.5, maxPitch: 85, pixelRatio: FIN,
-        canvasContextAttributes: { antialias: !mobile, powerPreference: 'high-performance' },
-        fadeDuration: 0, keyboard: false, transformCameraUpdate: auDessus, refreshExpiredTiles: false, maxTileCacheSize: mobile ? 60 : 200, trackResize: false
+        canvasContextAttributes: { antialias: niv === 2 || (niv === 1 && !mobile), powerPreference: 'high-performance' },
+        fadeDuration: 0, keyboard: false, transformCameraUpdate: auDessus, refreshExpiredTiles: false, maxTileCacheSize: mobile ? [40, 60, 120][niv] : [80, 200, 500][niv], trackResize: false
       });
       window.SM3D.gl = gl;
       gl.on('error', function () { /* une tuile absente n'est pas une panne : le trou est comblé par le niveau au-dessus */ });
@@ -486,7 +488,7 @@
   // ---------- Fluidité : la précision ne change jamais quand la carte est arrêtée ----------
   // Si l'appareil n'arrive pas à suivre (moins de 25 images par seconde), on dessine un peu moins de points PENDANT le mouvement
   // seulement ; dès que la carte s'arrête, l'image nette revient. Un appareil rapide n'est jamais concerné.
-  var FIN = Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2), densite = FIN, tMes = 0, lent = 0, tNet = 0, figee = false;
+  var FIN = 1, densite = FIN, tMes = 0, lent = 0, tNet = 0, figee = false;
   function changer(d) { if (!gl || Math.abs(d - densite) < 0.05) return; densite = d; interne = true; try { gl.setPixelRatio(d); } finally { interne = false; } gl.redraw(); }
   function mesurer() {
     var t = performance.now(), e = t - tMes; tMes = t;

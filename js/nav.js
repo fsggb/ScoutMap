@@ -14,6 +14,7 @@
   function closeTop() {
     // 1. aperçu d'impression : retour à la fenêtre de choix (comme Échap)
     if (document.body.classList.contains('doc-open')) { esc(); return true; }
+    if (window.SMCiel && SMCiel.ouvert()) { SMCiel.fermer(); return true; }
     // 1 bis. page Réglages
     if (SM.settings && SM.settings.isOpen()) { SM.settings.close(); return true; }
     // 2. fenêtres (dialog) : la dernière ouverte

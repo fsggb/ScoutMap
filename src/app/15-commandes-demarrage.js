@@ -72,6 +72,7 @@
       { t: 'Échelle 1 : 50 000', a: function () { setScale(50000); } },
       { t: 'Voir toute la France', a: function () { map.setView([46.6, 2.5], 5.6); } },
       '-',
+      { t: 'Ciel et météo au centre de la carte', i: 'cloud', a: function () { if (window.SMCiel) SMCiel.ouvrir(); } },
       { t: 'Carte en relief (3D)', i: 'mountain', chk: function () { return !!(window.SM3D && SM3D.actif()); }, a: function () { if (window.SM3D) SM3D.toggle(); } }
     ],
     help: [

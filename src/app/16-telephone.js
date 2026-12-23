@@ -1,7 +1,8 @@
   /* ==== src/app/16-telephone.js : l'interface sur téléphone ====
      Une carte plein écran, la recherche en haut, trois boutons à droite, une fiche en bas (toujours au même endroit, elle dit quoi faire)
      et quatre onglets fixes : Carte, Mes tracés, Partage, Menu. « Carte » ramène toujours à la carte. Sur ordinateur, rien de tout ceci. */
-  function MOB() { return isMobile() && !VIEWER; }
+  var INVITE = VIEWER && !!window.SM_LIVE_ROOM;   // invité d'un partage en direct : même écran, sans ce qui modifie le tracé
+  function MOB() { return isMobile() && (!VIEWER || INVITE); }
   var MB = null;   // { nav, fiche, menu, voile }, créé au premier passage en mode téléphone
 
   function mobChiffres() {   // « 13,4 km · 559 m de montée · 3 h 10 »
@@ -24,7 +25,10 @@
     var f = MB.fiche, jeu = S.mode === 'game', d = S[S.mode] || S.route, n = jeu ? (d.shapes || []).length : (S.mode === 'az' ? d.pts : d.wps).length, trace = RT.tool !== 'pan' && !EDITLOCK, h;
     var al = Object.keys(NOTES).filter(function (k) { return NOTES[k].kind !== 'info' && k !== 'water'; }).length;
     var alerte = al ? '<button type="button" class="mf-al" data-m="alertes">' + ic('alert') + al + ' à vérifier</button>' : '';
-    if (jeu) {
+    if (INVITE) {
+      h = '<div class="mf-tete"><b>' + esc(n ? d.name || 'Carte partagée' : 'Partage en direct') + '</b><small>' + esc(n ? (jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres()) : 'La carte du chef apparaîtra ici.') + '</small></div><div class="mf-l">' +
+        (n ? '<button type="button" class="mf-b" data-m="cadrer">' + ic('target') + 'Voir tout</button>' : '') + '<button type="button" class="mf-b fort" data-m="partage">' + ic('people') + 'Messages</button></div>';
+    } else if (jeu) {
       var g = window.SM && SM.game, b = g && g.hintBtn ? g.hintBtn() : '', sel = g && g.hasSel && g.hasSel();
       if (!sel) document.body.classList.remove('m-style');
       h = sel ? '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="jeu-sup" aria-label="Supprimer l’élément">' + ic('trash') + '</button><button type="button" class="mf-b" data-m="jeu-style">Apparence</button><button type="button" class="mf-b fort" data-m="jeu-ok">Terminer</button></div>'
@@ -64,7 +68,7 @@
   }
   function mobAller(n) {
     if (n === 'carte') { if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard(); mobCarte(); return; }
-    mobCarte();
+    mobCarte(); if (INVITE && n === 'library') return;
     if (n === 'menu') { mobMenu(); return; }
     mobHauteur('haut'); showSub(n);
   }
@@ -76,25 +80,27 @@
       { t: 'Grand jeu', i: 'flag', s: 'Équipes, bases, zones et légende', a: function () { projAutosave(); newProject('game'); } },
       { t: 'Ouvrir un fichier', i: 'upload', s: 'GPX, KML, PDF ou page ScoutMap', a: function () { $('#file-gpx').click(); } }]],
     ['Travail en cours', [
-      { t: 'Imprimer ou créer un PDF', i: 'printer', a: function () { openPdf(); } },
-      { t: 'Survoler le parcours et le filmer', i: 'play', si: function () { return !!currentProfile && S.mode !== 'game'; }, a: mobSim },
-      { t: 'Exporter la trace GPX', i: 'export', si: function () { return S.mode !== 'game'; }, a: function () { openExport(); } },
+      { t: 'Imprimer ou créer un PDF', i: 'printer', v: 1, a: function () { openPdf(); } },
+      { t: 'Survoler le parcours et le filmer', i: 'play', v: 1, si: function () { return !!currentProfile && S.mode !== 'game'; }, a: mobSim },
+      { t: 'Exporter la trace GPX', i: 'export', v: 1, si: function () { return S.mode !== 'game'; }, a: function () { openExport(); } },
       { t: 'Enregistrer une page à partager', i: 'download', a: function () { exportHtml(); } }]],
     ['Carte', [
-      { t: 'Cartes hors connexion', i: 'download', s: 'Garder une zone pour la marche sans réseau', a: function () { togglePop('off-pop', true); } },
-      { t: 'Échelle de la carte', i: 'ruler', a: function () { togglePop('scale-pop', true); } }]],
+      { t: 'Ciel et météo', i: 'cloud', v: 1, s: 'Le soleil, les nuages et le vent, à l’heure voulue', a: function () { SMCiel.ouvrir(); } },
+      { t: 'Cartes hors connexion', i: 'download', v: 1, s: 'Garder une zone pour la marche sans réseau', a: function () { togglePop('off-pop', true); } },
+      { t: 'Échelle de la carte', i: 'ruler', v: 1, a: function () { togglePop('scale-pop', true); } }]],
     ['Application', [
       { t: 'Messages et alertes', i: 'bell', n: function () { return Object.keys(NOTES).length; }, a: function () { showSub('notif'); } },
       { t: 'Réglages', i: 'gear', a: function () { $('#rail-settings').click(); } },
       { t: 'Tutoriels vidéo', i: 'help', a: function () { openTuto(); } },
-      { t: 'Installer l’application', i: 'download', si: function () { return !window.SCOUTMAP_ANDROID && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone; }, a: function () { SM.install(); } },
-      { t: 'Écrire au service informatique', i: 'edit', a: function () { location.href = 'mailto:service-informatique@fsggb.fr?subject=ScoutMap'; } }]]
+      { t: 'Installer l’application', i: 'download', v: 1, si: function () { return !window.SCOUTMAP_ANDROID && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone; }, a: function () { SM.install(); } },
+      { t: 'Écrire au service informatique', i: 'edit', v: 1, a: function () { location.href = 'mailto:service-informatique@fsggb.fr?subject=ScoutMap'; } }]]
   ];
   function mobSim() { simOpen(); if (SIM.open) mobCadrer(); }
   function mobMenu() {
     var l = [];
     MB.menu.innerHTML = '<header><img src="assets/fsggb.png" alt="" width="34" height="34"><b>IGR ScoutMap</b><small>Version ' + esc(SM.appVersion) + '</small></header>' + MENU_M.map(function (g) {
-      return '<section><h2>' + esc(g[0]) + '</h2>' + g[1].filter(function (x) { return !x.si || x.si(); }).map(function (x) {
+      if (INVITE && !g[1].some(function (x) { return x.v; })) return '';
+      return '<section><h2>' + esc(g[0]) + '</h2>' + g[1].filter(function (x) { return (!INVITE || x.v) && (!x.si || x.si()); }).map(function (x) {
         var n = x.n ? x.n() : 0; l.push(x);
         return '<button type="button" data-k="' + (l.length - 1) + '">' + ic(x.i) + '<span>' + esc(x.t) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</button>';
       }).join('') + '</section>';
@@ -109,6 +115,8 @@
     else if (a === 'chemins' || a === 'azimut') { S.route.seg = a === 'azimut' ? 'az' : 'route'; persist(); syncRbar(); updateHint(); }
     else if (a === 'details') { SUB = null; S.panelOpen = true; applyPanel(); updateHint(); mobCadrer(); }
     else if (a === 'alertes') showSub('notif');
+    else if (a === 'partage') mobAller('share');
+    else if (a === 'cadrer') { var b = layerBounds(S.mode); if (b && b.isValid && b.isValid()) fit(b, { maxZoom: 17 }); }
     else if (a === 'jeu-fin') SM.game.hintAction();
     else if (a === 'jeu-sup') { SM.game.deleteSel(); mobFiche(); }
     else if (a === 'jeu-style') document.body.classList.toggle('m-style');
@@ -146,7 +154,7 @@
     if (!MB) {
       MB = { ph: $('#q').placeholder };
       MB.nav = document.createElement('nav'); MB.nav.id = 'mnav'; MB.nav.setAttribute('aria-label', 'Navigation');
-      MB.nav.innerHTML = [['carte', 'map', 'Carte'], ['library', 'route', 'Mes tracés'], ['share', 'people', 'Partage'], ['menu', 'menu', 'Menu']].map(function (x) { return '<button type="button" data-n="' + x[0] + '">' + ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('');
+      MB.nav.innerHTML = [['carte', 'map', 'Carte'], ['library', 'route', 'Mes tracés'], ['share', 'people', 'Partage'], ['menu', 'menu', 'Menu']].filter(function (x) { return !INVITE || x[0] !== 'library'; }).map(function (x) { return '<button type="button" data-n="' + x[0] + '">' + ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('');
       MB.fiche = document.createElement('section'); MB.fiche.id = 'mfiche'; MB.fiche.setAttribute('aria-label', 'Travail en cours');
       MB.menu = document.createElement('div'); MB.menu.id = 'mmenu'; MB.menu.hidden = true;
       MB.voile = document.createElement('div'); MB.voile.id = 'mvoile';
@@ -166,5 +174,6 @@
     }
     $('.zoomctl').prepend($('#layer-btn')); $('#q').placeholder = 'Rechercher un lieu';
     S.dockOpen = true; S.panelOpen = false; SUB = null; $('#home').hidden = true; setTool('pan'); applyDock(); applyPanel(); mobFiche();
+    if (INVITE) mobAller('share');   // l'invité commence par dire qui il est
   }
   (function () { var mq = window.matchMedia && matchMedia(MQ_TEL); if (mq && mq.addEventListener) mq.addEventListener('change', mobInit); mobInit(); })();
