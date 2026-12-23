@@ -1,5 +1,5 @@
 'use strict';
-/* Météo heure par heure d'un lieu, et lune. Deux services gratuits et sans compte : Open-Meteo d'abord (visibilité, rafales, jours passés),
+/* Météo heure par heure d'un lieu, et voûte étoilée. Deux services gratuits et sans compte : Open-Meteo d'abord (visibilité, rafales, jours passés),
    MET Norway si le premier ne répond pas. Le lieu envoyé est arrondi à 2 km environ. Calculs purs testés dans tests/unit.test.js. */
 (function (racine) {
   var H = 3600000, RAD = Math.PI / 180;
@@ -78,21 +78,14 @@
   }
   function vers(dir) { return ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'][Math.round(dir / 45) % 8]; }
 
-  // ---------- Lune (formules abrégées, au demi-degré près) : cap et hauteur comme soleil() ; eclat : part éclairée, 0 à 1 ----------
-  function lune(quand, lat, lon) {
-    var d = quand / 86400000 + 2440587.5 - 2451545;
-    var L0 = (218.316 + 13.176396 * d) * RAD, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.22935 * d) * RAD, D = (297.85 + 12.190749 * d) * RAD, S = (357.529 + 0.98560028 * d) * RAD;
-    var l = L0 + (6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * M) - 0.186 * Math.sin(S)) * RAD, b = 5.128 * Math.sin(F) * RAD, e = 23.439 * RAD;
-    var asc = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)), dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
-    var h = (280.46061837 + 360.98564736629 * d + lon) * RAD - asc, p = lat * RAD, haut = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(h));
-    var ls = (280.459 + 0.98564736 * d + 1.915 * Math.sin(S)) * RAD;
-    return { haut: haut - 0.95 * RAD * Math.cos(haut), cap: Math.atan2(-Math.sin(h), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(h)), eclat: (1 - Math.cos(b) * Math.cos(l - ls)) / 2 };
-  }
-
   // Voûte étoilée : matrice (en colonnes) qui passe des coordonnées fixes des étoiles au repère du lieu (est, nord, haut)
+  // (l'axe de la Terre tourne lentement : 50 secondes d'arc par an depuis l'an 2000, date des positions)
   function voute(quand, lat, lon) {
-    var t = (280.46061837 + 360.98564736629 * (quand / 86400000 + 2440587.5 - 2451545) + lon) % 360 * RAD, p = lat * RAD, c = Math.cos(t), s = Math.sin(t);
-    return [-s, -Math.sin(p) * c, Math.cos(p) * c, c, -Math.sin(p) * s, Math.cos(p) * s, 0, Math.cos(p), Math.sin(p)];
+    var d = quand / 86400000 + 2440587.5 - 2451545, t = (280.46061837 + 360.98564736629 * d + lon) % 360 * RAD, p = lat * RAD, c = Math.cos(t), s = Math.sin(t);
+    var m = [-s, -Math.sin(p) * c, Math.cos(p) * c, c, -Math.sin(p) * s, Math.cos(p) * s, 0, Math.cos(p), Math.sin(p)], q = d / 365.25 * 50.29 / 3600 * RAD, e = 23.4393 * RAD, ce = Math.cos(e), se = Math.sin(e), cq = Math.cos(q), sq = Math.sin(q);
+    var P = [cq, sq * ce, sq * se, -sq * ce, cq * ce * ce + se * se, (cq - 1) * ce * se, -sq * se, (cq - 1) * ce * se, cq * se * se + ce * ce], o = [];
+    for (var k = 0; k < 3; k++) for (var i = 0; i < 3; i++) o.push(m[i] * P[3 * k] + m[3 + i] * P[3 * k + 1] + m[6 + i] * P[3 * k + 2]);
+    return o;
   }
   function etoile(ra, dec) { return [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)]; }
 
@@ -120,6 +113,14 @@
     return p;
   }
 
-  var M = { base: base, visibilite: visibilite, deOpenMeteo: deOpenMeteo, deMet: deMet, a: a, couvert: couvert, fiabilite: fiabilite, mots: mots, vers: vers, lumiere: lumiere, regard: regard, lune: lune, voute: voute, etoile: etoile, demander: demander };
+  // Poussières, brume sèche et humidité en suspension (service Copernicus, via Open-Meteo) : elles décident du bleu du ciel et du roux des couchants.
+  // Rend une fonction (instant → épaisseur optique, ou null)
+  function air(lat, lon) {
+    var u = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + (Math.round(lat * 50) / 50).toFixed(2) + '&longitude=' + (Math.round(lon * 50) / 50).toFixed(2) + '&hourly=aerosol_optical_depth&past_days=1&forecast_days=5&timeformat=unixtime', g = garde[u]; if (g && Date.now() - g.t < H) return g.p;
+    var p = lire(u).then(function (j) { var t = j.hourly.time, v = j.hourly.aerosol_optical_depth; return function (q) { var i = Math.round((q / 1000 - t[0]) / 3600); return i >= 0 && i < v.length && v[i] != null ? v[i] : null; }; });
+    garde[u] = { t: Date.now(), p: p }; p.catch(function () { delete garde[u]; }); return p;
+  }
+
+  var M = { base: base, visibilite: visibilite, deOpenMeteo: deOpenMeteo, deMet: deMet, a: a, couvert: couvert, fiabilite: fiabilite, mots: mots, vers: vers, lumiere: lumiere, regard: regard, voute: voute, etoile: etoile, demander: demander, air: air };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else racine.SMMeteo = M;
 })(typeof window !== 'undefined' ? window : this);

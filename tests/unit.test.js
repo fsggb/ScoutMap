@@ -257,10 +257,21 @@ test('météo : mêmes unités quel que soit le service, et temps interpolé ent
   const n = M.deMet({ properties: { timeseries: [{ time: '2026-12-23T13:00:00Z', data: { instant: { details: { air_temperature: 0, relative_humidity: 90, cloud_area_fraction_low: 64, wind_speed: 10, wind_from_direction: 340, dew_point_temperature: -2 } }, next_1_hours: { summary: { symbol_code: 'snow' }, details: { precipitation_amount: 1 } } } }] } });
   assert.equal(n.heures[0].vent, 36); assert.equal(M.mots(n.heures[0]), 'Neige'); assert.ok(n.heures[0].visEstimee);
 });
-test('lune : pleine le 24 décembre 2026, nouvelle le 9 décembre 2026', () => {
-  const M = require('../js/meteo.js');
-  assert.ok(M.lune(Date.UTC(2026, 11, 24, 1, 28), 45, 5).eclat > 0.99);
-  assert.ok(M.lune(Date.UTC(2026, 11, 9, 0, 52), 45, 5).eclat < 0.01);
+test('astres : lune et planètes à leur place (valeurs de référence : PyEphem)', () => {
+  const A = require('../js/astres.js'), M = require('../js/meteo.js'), D = 180 / Math.PI;
+  assert.ok(A.lune(Date.UTC(2026, 11, 24, 1, 28), 45, 5).eclat > 0.99); assert.ok(A.lune(Date.UTC(2026, 11, 9, 0, 52), 45, 5).eclat < 0.01);
+  assert.equal(A.phase(A.lune(Date.UTC(2026, 11, 24, 1, 28), 45, 5).age), 'pleine lune');
+  const t = Date.parse('2026-12-23T20:00Z'), l = A.lune(t, 45.34, 5.82), p = A.planetes(t, M.voute(t, 45.34, 5.82)), ref = {"Lune": [96.46, 45.85, null], "Mercure": [281.47, -45.95, -0.66], "Vénus": [349.21, -57.68, -4.35], "Mars": [57.79, -13.88, 0.06], "Jupiter": [65.52, -4.7, -2.21], "Saturne": [219.34, 38.41, 0.82], "Uranus": [136.08, 59.13, 5.6], "Neptune": [225.37, 34.06, 7.88]};
+  assert.ok(l.rayon * D * 2 > 0.49 && l.rayon * D * 2 < 0.57, 'taille de la lune : un demi-degré');
+  [['Lune', l]].concat(p.map((x) => [x.nom, x])).forEach(([n, x]) => { const [cap, haut, mag] = ref[n], e = Math.hypot(x.haut * D - haut, (((x.cap * D - cap + 540) % 360) - 180) * Math.cos(haut / D)); assert.ok(e < 0.12, n + ' : écart de ' + e.toFixed(3) + '°'); if (mag != null) assert.ok(Math.abs(x.mag - mag) < 0.3, n + ' : éclat ' + x.mag); });
+});
+
+test('couleur du ciel : bleu à midi, roux du côté du soleil couchant, plus pâle dans un air chargé', () => {
+  const A = require('../js/astres.js'), R = Math.PI / 180, vif = (c) => (c[2] - c[0]) / c[2];
+  const midi = A.ciel(50 * R, 0.1, 0.5), soir = A.ciel(2 * R, 0.1, 0.45), sale = A.ciel(50 * R, 0.6, 0.5);
+  assert.ok(midi.zenith[2] > 1.8 * midi.zenith[0], 'bleu : ' + midi.zenith); assert.ok(vif(midi.zenith) > vif(sale.zenith));
+  assert.ok(soir.im[40 * 4] > 1.3 * soir.im[40 * 4 + 2], 'roux au couchant'); assert.ok(midi.im.every((v) => v >= 0 && v <= 1.0001));
+  const p = A.passages((t) => Math.sin(t / 86400000 * 2 * Math.PI), 0, 0); assert.ok(Math.abs(p.coucher - 43200000) < 60000 && p.lever == null);
 });
 
 test('ciel : le dos du téléphone tenu droit regarde l’horizon, dans la bonne direction', () => {

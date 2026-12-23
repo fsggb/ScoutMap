@@ -93,7 +93,7 @@
       { t: 'Croix ici', i: 'g-cross', a: function () { SM.game.addAt('cross', p); } }];
     var vue = window.SMLumiere ? [{ t: 'Ce qu’on voit d’ici', i: 'eye', a: function () { SMLumiere.voirDici(p); } }] : [];
     if (vue.length && SMLumiere.vueAffichee()) vue.push({ t: 'Effacer « ce qu’on voit d’ici »', i: 'x', a: SMLumiere.effacerVue });
-    if (window.SMCiel) vue.unshift({ t: 'Ciel et météo ici', i: 'cloud', a: function () { SMCiel.ouvrir(p); } });
+    if (window.SMCiel) vue.unshift({ t: 'Ciel et météo ici', i: 'cloud', a: function () { SMCiel.ouvrir(p); } }, { t: 'Photos au sol ici', i: 'bonhomme', a: function () { SMCiel.ouvrir(p, 'rue'); } });
     return m.concat(m.length ? [CSEP] : []).concat(vue).concat(commonPt(p).slice(1)).concat([CSEP,
       { t: 'Annuler', i: 'undo', k: 'Ctrl+Z', dis: function () { return !H.undo.length; }, a: undoAction },
       { t: 'Rétablir', i: 'redo', k: 'Ctrl+Y', dis: function () { return !H.redo.length; }, a: redoAction }

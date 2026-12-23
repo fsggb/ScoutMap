@@ -96,14 +96,18 @@
 
   // ---------- Programmes de la carte graphique ----------
   var TETE = '#version 300 es\nprecision highp float;precision highp sampler3D;precision highp sampler2DArray;\n';
-  var COMMUN = 'uniform vec3 uOeil,uSol,uLune,uZen,uHor,uLueur,uCouSol;uniform vec4 uAir;uniform float uJour;\n' +   // uAir : absorption par mètre, épaisseur de la brume, altitude du sol, part grise du ciel
+  var COMMUN = 'uniform vec3 uOeil,uSol,uLune,uZen,uHor,uCouSol;uniform vec4 uAir;uniform float uJour;uniform sampler2D uTeinteCiel;\n' +   // uAir : absorption par mètre, épaisseur de la brume, altitude du sol, part grise du ciel
     'float voileAir(float z0,float dz,float d){float H=uAir.y,a=uAir.x*exp(-max(z0-uAir.z,-300.)/H),k=dz/H;float t=abs(k*d)<.001?d:(1.-exp(-clamp(k*d,-30.,60.)))/k;return exp(-a*min(t,2e6));}\n' +
-    'vec3 lointain(vec3 d){float s=max(dot(normalize(d),uSol),0.);return mix(uHor,vec3(dot(uHor,vec3(.33))),uAir.w*.8)+uLueur*(pow(s,6.)*.35+pow(s,40.)*.35)*(1.-uAir.w*.85);}\n' +
-    'vec3 couleurCiel(vec3 d){float h=max(d.z,0.);vec3 c=mix(lointain(d),mix(uZen,vec3(dot(uZen,vec3(.33)))*1.3,uAir.w*.7),1.-exp(-h*4.2));return mix(lointain(d),c,voileAir(uOeil.z,max(d.z,.0001),4e5));}\n';
+    // la couleur du ciel, calculée dans js/astres.js : en largeur l'écart au soleil, en hauteur la hauteur sur l'horizon
+    'vec3 teinteCiel(vec3 d,float h){float a=acos(clamp(dot(normalize(d.xy+1e-6),normalize(uSol.xy+1e-6)),-1.,1.))/3.14159265;vec2 q=vec2(pow(a,.6666667),sqrt(asin(clamp(h,0.,1.))/1.5707963));return texture(uTeinteCiel,(q*vec2(39.,27.)+.5)/vec2(40.,28.)).rgb;}\n' +
+    'vec3 grisaille(){return vec3(dot(mix(uHor,uZen,.35),vec3(.33)))*vec3(1.02,1.06,1.12);}\n' +
+    'vec3 lointain(vec3 d){return mix(teinteCiel(d,.015),grisaille(),uAir.w*.85);}\n' +
+    'vec3 couleurCiel(vec3 d){float h=max(d.z,0.);vec3 c=mix(teinteCiel(d,h),grisaille()*(1.-.12*h),uAir.w*.85);return mix(lointain(d),c,voileAir(uOeil.z,max(d.z,.0001),4e5));}\n';
   var PLEIN = TETE + 'in vec2 p;out vec2 e;void main(){e=p;gl_Position=vec4(p,.99999,1.);}';
   var RAYON = 'in vec2 e;out vec4 o;uniform mat3 uCam;uniform vec2 uOuv;vec3 rayon(){return normalize(uCam*vec3(e*uOuv,-1.));}\n';
   // nuages bas : uBas = seuil, base, épaisseur, densité ; uHauts = seuils des nuages moyens et hauts ; uVent = déplacement (m)
-  var NUAGES = 'uniform sampler3D uBruit;uniform vec4 uBas;uniform vec4 uHauts;uniform vec2 uVent;\n' +
+  var NUAGES = 'uniform sampler3D uBruit;uniform vec4 uBas;uniform vec4 uHauts;uniform vec2 uVent;uniform sampler2D uSat;uniform vec4 uSatK;\n' +   // uSat : seuils des trois étages, lieu par lieu ; uSatK : demi-côté de l'image (m), confiance, dérive depuis la prise de vue
+    'vec3 seuils(vec2 p){vec3 s=vec3(uBas.x,uHauts.x,uHauts.y);if(uSatK.y<.01)return s;vec2 q=(p-uSatK.zw)/uSatK.x;float b=uSatK.y*smoothstep(1.,.8,max(abs(q.x),abs(q.y)));return b<=0.?s:mix(s,texture(uSat,q*vec2(.5,-.5)+.5).rgb,b);}\n' +
     'float masse(vec3 p){return texture(uBruit,vec3((p.xy-uVent)/7600.,(p.z-uBas.y)/5200.+.13)).r;}\n';
   var S_TERRE = [TETE + 'in vec3 a;in vec3 n;out vec3 w;out vec3 nn;uniform mat4 uVP;uniform vec3 uOeil;void main(){w=a;nn=n;gl_Position=uVP*vec4(a-uOeil,1.);}',
     TETE + COMMUN + NUAGES + 'in vec3 w;in vec3 nn;out vec4 o;uniform sampler2DArray uPhoto;uniform float uTaille[5];uniform float uMode;\n' +
@@ -111,28 +115,32 @@
     'vec2 gx=dFdx(w.xy),gy=dFdy(w.xy);float r=max(abs(w.x),abs(w.y));int n=4;for(int i=3;i>=0;i--)if(r<uTaille[i]*.49)n=i;\n' +
     'vec2 m=vec2(1.,-1.);float t=uTaille[n];vec3 c=textureGrad(uPhoto,vec3(w.xy*m/t+.5,float(n)),gx*m/t,gy*m/t).rgb;\n' +
     'if(n<4){float b=smoothstep(.36,.485,r/t);if(b>0.){float t2=uTaille[n+1];c=mix(c,textureGrad(uPhoto,vec3(w.xy*m/t2+.5,float(n+1)),gx*m/t2,gy*m/t2).rgb,b);}}\n' +
-    'vec3 N=normalize(nn);float om=1.;if(uSol.z>.01&&uBas.w>0.){float k=(uBas.y+uBas.z*.4-w.z)/max(uSol.z,.08);if(k>0.)om=1.-.8*smoothstep(uBas.x-.03,uBas.x+.07,masse(w+uSol*k));}\n' +
+    'vec3 N=normalize(nn);float om=1.;if(uSol.z>.01&&uBas.w>0.){float k=(uBas.y+uBas.z*.4-w.z)/max(uSol.z,.08);if(k>0.){float s0=seuils((w+uSol*k).xy).x;om=1.-.8*smoothstep(s0-.03,s0+.07,masse(w+uSol*k));}}\n' +
     'float dir=max(dot(N,uSol),0.)*om*step(0.,uSol.z)*(1.-uAir.w*.6);float lum=uJour*(.5+.18*N.z);\n' +
     'c*=1.12;c*=1.+(texture(uBruit,vec3(w.xy/9.,.3)).g+texture(uBruit,vec3(w.xy/2.3,.6)).r-1.)*.7*smoothstep(90.,4.,d);c=c*(lum*mix(vec3(.82,.92,1.12),vec3(1.),uJour)+uCouSol*dir*.85+vec3(.05,.07,.12)*max(uLune.z,0.)*(1.-uJour));c=min(c,vec3(.6))+(1.-exp(-max(c-.6,0.)*1.5))*.36;\n' +
     'o=vec4(mix(lointain(v),c,voileAir(uOeil.z,v.z/d,d)),1.);}'];
-  var S_CIEL = [PLEIN, TETE + COMMUN + RAYON + 'uniform float uPhase;\n' +
-    'void main(){vec3 d=rayon(),c=couleurCiel(d);float t=voileAir(uOeil.z,max(d.z,.0001),4e5),s=dot(d,uSol);\n' +
-    'if(d.z>0.){float m=dot(d,uLune);if(m>.99996*.9999&&uLune.z>0.){vec3 x=normalize(cross(uLune,vec3(0.,0.,1.))),y=cross(x,uLune);vec2 l=vec2(dot(d,x),dot(d,y))/.0095;float r=length(l);if(r<1.){vec3 n=vec3(l,sqrt(1.-r*r));vec3 sl=vec3(dot(uSol,x),dot(uSol,y),-dot(uSol,uLune));float f=smoothstep(-.05,.15,dot(n,normalize(sl)));c=mix(c,vec3(.95,.94,.88)*mix(1.,.75,uJour),f*t*smoothstep(1.,.93,r));}}c+=vec3(.5,.55,.7)*pow(max(m,0.),900.)*.35*uPhase*t*(1.-uJour);}\n' +
-    'if(uSol.z>-.02)c+=(uCouSol+.15)*t*(smoothstep(.99994,.99997,s)*6.+pow(max(s,0.),1800.)*1.1+pow(max(s,0.),180.)*.28)*step(-.012,d.z);o=vec4(c,1.);}'];
+  // le soleil et la lune ont leur taille réelle (un demi-degré) ; la lune est éclairée par le soleil : ses quartiers viennent tout seuls
+  var S_CIEL = [PLEIN, TETE + COMMUN + RAYON + 'uniform float uPhase,uLuneR,uTrame,uPres;uniform vec3 uLuneX,uLuneY;uniform sampler2D uLuneImg;\n' +
+    'void main(){vec3 d=rayon(),c=couleurCiel(d);float t=voileAir(uOeil.z,max(d.z,.0001),4e5)*(1.-.96*uAir.w),s=dot(d,uSol),m=dot(d,uLune);\n' +
+    'if(m>.99&&d.z>-.004){vec2 l=vec2(dot(d,uLuneX),dot(d,uLuneY))/uLuneR;float r=length(l),b=max(fwidth(r),.004);if(r<1.+b){vec2 k=l/max(r,1.);vec3 n=k.x*uLuneX+k.y*uLuneY-sqrt(max(0.,1.-dot(k,k)))*uLune;float f=dot(n,uSol);f=f>0.?pow(f,.5):0.;\n' +
+    'vec3 a=texture(uLuneImg,k*.5+.5).rgb;a=a*mix(vec3(1.),a,uPres)*1.3;c+=(a*f*mix(1.25,.66,uJour)+a*vec3(.035,.045,.06)*(1.-uPhase)*(1.-uJour))*t*smoothstep(1.+b,1.-b,r);}}\n' +
+    'if(d.z>0.)c+=vec3(.5,.55,.7)*pow(max(m,0.),1400.)*0.34*(1.-.8*uPres)*uPhase*t*(1.-uJour);\n' +
+    'if(uSol.z>-.02)c+=(uCouSol+.15)*t*(smoothstep(.00485,.00455,length(d-uSol))*6.+pow(max(s,0.),6000.)*.9+pow(max(s,0.),900.)*.3)*step(-.012,d.z);\n' +
+    'c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c,1.);}'];
   var S_NUAGES = [PLEIN, TETE + COMMUN + NUAGES + RAYON + 'uniform sampler2D uDist;uniform float uPas,uAvec,uGrain;\n' +
-    'float dens(vec3 p,bool fin){float h=(p.z-uBas.y)/uBas.z;if(h<0.||h>1.)return 0.;float s=uBas.x+.20*h*h+.10*smoothstep(.12,0.,h);float m=masse(p)-s;if(m<=0.)return 0.;\n' +
+    'float dens(vec3 p,float s0,bool fin){float h=(p.z-uBas.y)/uBas.z;if(h<0.||h>1.)return 0.;float s=s0+.20*h*h+.10*smoothstep(.12,0.,h);float m=masse(p)-s;if(m<=0.)return 0.;\n' +
     'if(fin)m-=(1.-texture(uBruit,vec3((p.xy-uVent)/1500.,p.z/1100.)).g)*.10*(1.-smoothstep(0.,.22,m));return clamp(m*9.,0.,1.);}\n' +
     'float hg(float c,float g){return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5);}\n' +
     'void main(){vec3 d=rayon();float loin=9e4;if(uAvec>.5){vec4 q=texture(uDist,e*.5+.5);if(q.a>.5)loin=exp2((q.r*255.+q.g)/255.*18.)-1.;}\n' +
     'float c=dot(d,uSol);vec3 L=uCouSol*step(-.03,uSol.z);vec3 clair=mix(uZen,uHor,.55)+vec3(.05,.06,.09)*max(uLune.z,0.)*(1.-uJour);clair=mix(clair,vec3(dot(clair,vec3(.33))),.35);vec4 acc=vec4(0.);\n' +
     // nappes d'altitude : voiles étirés par le vent (hauts) et moutons (moyens)
-    'for(int i=0;i<2;i++){float al=i==0?uHauts.w:uHauts.z,se=i==0?uHauts.y:uHauts.x;if(se>.99)continue;float k=(al-uOeil.z)/d.z;if(k<0.||k>loin||k>1.6e5)continue;vec2 p=uOeil.xy+d.xy*k-uVent*1.6;\n' +
+    'for(int i=0;i<2;i++){float al=i==0?uHauts.w:uHauts.z;float k=(al-uOeil.z)/d.z;if(k<0.||k>loin||k>1.6e5)continue;vec3 s3=seuils(uOeil.xy+d.xy*k);float se=i==0?s3.z:s3.y;if(se>.99)continue;vec2 p=uOeil.xy+d.xy*k-uVent*1.6;\n' +
     'float v=i==0?texture(uBruit,vec3(p.x/52000.+p.y/90000.,p.y/16000.,.31)).r*.75+texture(uBruit,vec3(p.x/21000.,p.y/5200.,.7)).r*.25:texture(uBruit,vec3(p/19000.,.52)).r*.7+texture(uBruit,vec3(p/4300.,.2)).g*.3;\n' +
     'float a=smoothstep(se,se+(i==0?.28:.13),v)*(i==0?.6:.8)*voileAir(uOeil.z,d.z,k)*smoothstep(1.6e5,5e4,k);vec3 q=clair*1.15+L*(i==0?.5:.4)*(1.+.6*pow(max(c,0.),12.));acc=vec4(q*a+acc.rgb*(1.-a),acc.a+(1.-acc.a)*a);}\n' +
     'vec4 bas=vec4(0.);float h0=uBas.y,h1=uBas.y+uBas.z,t0=0.,t1=loin;if(uBas.w>0.){float a=(h0-uOeil.z)/d.z,b=(h1-uOeil.z)/d.z;if(abs(d.z)<1e-4){if(uOeil.z<h0||uOeil.z>h1)t1=-1.;}else{t0=max(0.,min(a,b));t1=min(t1,max(a,b));}\n' +
     'if(t0<5e4&&t1>t0){t1=min(t1,t0+max(uBas.z*5.,14000.));float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uGrain);float T=1.,n=uPas,kl=0.,sk=0.;vec3 som=vec3(0.);float ph=mix(hg(c,.55),hg(c,-.2),.45)*.75+.25;\n' +
-    'for(float i=0.;i<n;i++){float f=(i+g)/n,t=t0+(t1-t0)*f*(.35+.65*f),dt=(t1-t0)/n*(.35+1.3*f);vec3 p=uOeil+d*t;float de=dens(p,true);if(de<=0.)continue;\n' +
-    'float o1=dens(p+uSol*uBas.z*.12,false)*.12+dens(p+uSol*uBas.z*.34,false)*.26+dens(p+uSol*uBas.z*.75,false)*.4;float e1=o1*uBas.z*uBas.w*1.1;float lu=exp(-e1)*.75+exp(-e1*.22)*.32;\n' +
+    'for(float i=0.;i<n;i++){float f=(i+g)/n,t=t0+(t1-t0)*f*(.35+.65*f),dt=(t1-t0)/n*(.35+1.3*f);vec3 p=uOeil+d*t;float s0=seuils(p.xy).x;if(s0>1.)continue;float de=dens(p,s0,true);if(de<=0.)continue;\n' +
+    'float o1=dens(p+uSol*uBas.z*.12,s0,false)*.12+dens(p+uSol*uBas.z*.34,s0,false)*.26+dens(p+uSol*uBas.z*.75,s0,false)*.4;float e1=o1*uBas.z*uBas.w*1.1;float lu=exp(-e1)*.75+exp(-e1*.22)*.32;\n' +
     'float h=(p.z-h0)/uBas.z;float re=texture(uBruit,vec3((p.xy-uVent)/5200.,.4)).r*.65+texture(uBruit,vec3((p.xy-uVent)/1900.,.8)).g*.35;vec3 co=L*lu*ph*1.25+clair*(.5+.62*h)*mix(1.,.55+.95*re,uAir.w);float at=1.-exp(-de*uBas.w*dt);som+=co*at*T;kl+=t*at*T;sk+=at*T;T*=1.-at;if(T<.02)break;}\n' +
     'float al=1.-T;if(al>.001){float k=kl/max(sk,.0001);float v=voileAir(uOeil.z,d.z,k);bas=vec4(mix(lointain(d)*al,som,v),al);bas*=smoothstep(5.2e4,2.6e4,t0);}}}\n' +
     'o=vec4(bas.rgb+acc.rgb*(1.-bas.a),bas.a+acc.a*(1.-bas.a));}'];
@@ -144,9 +152,11 @@
     'float l=uTemps.y;o=vec4(vec3(.85,.9,.97)*l*a,a);}'];
 
   // étoiles (points) et constellations (traits), à leur vraie place
-  var S_ASTRES = [TETE + 'in vec4 a;out vec4 c;uniform mat3 uVoute,uCam;uniform vec2 uOuv;uniform vec3 uF;void main(){vec3 d=uVoute*a.xyz,v=d*uCam;bool pt=a.w>-50.;float m=mod(a.w+2.,10.)-2.,t=(floor((a.w+2.)/10.)-4.)/10.;gl_Position=d.z<-.02?vec4(2.,2.,2.,1.):vec4(v.x/uOuv.x,v.y/uOuv.y,0.,-v.z);' +
-    'float f=smoothstep(-.01,.12,d.z)*uF.x;if(!pt){c=vec4(vec3(.55,.68,1.)*.42*f,0.);return;}float l=pow(10.,-.4*(m-1.));gl_PointSize=uF.y*clamp(2.1+3.7*pow(l,.42),2.4,9.);c=vec4(mix(vec3(.72,.83,1.),vec3(1.,.8,.58),clamp(t*.65+.1,0.,1.))*clamp(.55+1.1*pow(l,.45),0.,1.7)*f,1.);}',
-    TETE + 'in vec4 c;out vec4 o;void main(){float k=c.a>.5?smoothstep(.5,.12,length(gl_PointCoord-.5)):1.;o=vec4(c.rgb*k,0.);}'];
+  // uF : netteté de l'air, taille des points, éclat du plus faible astre visible (magnitude) ; uAstre : couleur d'une planète. L'air affaiblit les astres bas.
+  var S_ASTRES = [TETE + 'in vec4 a;out vec4 c;uniform mat3 uVoute,uCam;uniform vec2 uOuv;uniform vec3 uF;uniform vec4 uAstre;void main(){vec3 d=uVoute*a.xyz,v=d*uCam;bool pt=a.w>-50.;float m=mod(a.w+2.,10.)-2.,t=(floor((a.w+2.)/10.)-4.)/10.;if(uAstre.w>.5)m=a.w;gl_Position=pt&&d.z<-.02?vec4(2.,2.,2.,1.):vec4(v.x/uOuv.x,v.y/uOuv.y,0.,-v.z);' +
+    'float f=smoothstep(-.01,.05,d.z)*uF.x;if(!pt){c=vec4(vec3(.55,.68,1.)*.34*f*smoothstep(3.,5.,uF.z)*smoothstep(0.,.15,d.z),0.);return;}m+=.2*(min(1./max(d.z+.02,.03),14.)-1.);float l=pow(10.,-.4*m),v0=smoothstep(0.,.9,uF.z-m);gl_PointSize=uF.y*clamp(2.1+4.8*pow(l,.33),2.3,14.);' +
+    'vec3 k=uAstre.w>.5?uAstre.rgb:mix(vec3(.7,.82,1.),vec3(1.,.77,.52),clamp(t*.65+.1,0.,1.));c=vec4(k*clamp(.3+1.3*sqrt(l),0.,2.2)*v0*f,1.);}',
+    TETE + 'in vec4 c;out vec4 o;void main(){float k=c.a>.5?pow(smoothstep(.5,.08,length(gl_PointCoord-.5)),1.4):1.;o=vec4(c.rgb*k,0.);}'];
   // photo à 360° prise au sol (Panoramax) : on est au centre de la sphère
   var S_PANO = [PLEIN, TETE + RAYON + 'uniform sampler2D uImg;uniform mat3 uPose;void main(){vec3 d=uPose*rayon();float a=atan(d.x,d.y);vec2 u=vec2(a/6.2831853+.5,.5-asin(clamp(d.z,-1.,1.))/3.14159265);vec2 g=vec2(fwidth(fract(u.x)),fwidth(fract(u.x+.5)));o=vec4(textureGrad(uImg,u,vec2(min(g.x,g.y),0.),vec2(0.,fwidth(u.y))).rgb,1.);}'];
 
@@ -159,7 +169,7 @@
       var u = {}; for (var i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { var x = gl.getActiveUniform(p, i).name; u[x.replace('[0]', '')] = gl.getUniformLocation(p, x); }
       return { p: p, u: u };
     }
-    var pT = programme(S_TERRE, ['a', 'n']), pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pR = programme(S_PLUIE, ['p']), pX = programme(S_PANO, ['p']), pS = programme(S_ASTRES, ['a']), pano = null, tAst = null, nEt = 0, nTr = 0;
+    var pT = programme(S_TERRE, ['a', 'n']), pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pR = programme(S_PLUIE, ['p']), pX = programme(S_PANO, ['p']), pS = programme(S_ASTRES, ['a']), pano = null, tAst = null, nEt = 0, nTr = 0, tCiel = null, cleCiel = '', teinte = null, tLune = null, tSat = null, sat = null;
     var carre = gl.createVertexArray(), sol = null, tBruit = null, tPhoto = null, seuil = null, morte = false, nTri = 0, cime = 0, zSol = 0, tailles = new Float32Array(5);
     gl.bindVertexArray(carre); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     function toile(filtre) { var t = gl.createTexture(), f = gl.createFramebuffer(), z = gl.createRenderbuffer(), w = 0, h = 0; return { t: t, prete: function (l, m) {
@@ -213,10 +223,27 @@
       });
     }
 
+    function image2(unite, t, l, h, donnees) {
+      gl.activeTexture(gl.TEXTURE0 + unite); t = t || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, l, h, 0, gl.RGBA, gl.FLOAT, donnees);
+      [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function (x) { gl.texParameteri(gl.TEXTURE_2D, x[0], x[1]); }); return t;
+    }
+    (function () { var i = new Image(); i.onload = function () { if (morte) return; tLune = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tLune); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); demander(); }; i.src = 'assets/lune.jpg'; })();
+    // Couleurs du ciel pour cette hauteur du soleil et cet air ; refaites seulement quand elles changent vraiment
+    function teinter(hs, trouble) {
+      var cle = Math.round(hs * 5) + '/' + Math.round(trouble * 50); if (cle === cleCiel) return teinte; cleCiel = cle;
+      var H = couleurs(hs), clarte = function (c) { return (c[0] + c[1] + c[2]) / 3; }, T = SMAstres.ciel(Math.max(hs, -8) * RAD, trouble, 0.45 * clarte(H[0]) + 0.55 * clarte(H[1])), n = 1 - doux(-8.5, -3.5, hs), im = T.im, i, j, k, o = 0;
+      if (n > 0) for (j = 0; j < T.h; j++) for (i = 0; i < T.l; i++, o += 4) {   // nuit et fin de crépuscule : teintes fixes, avec la lueur du côté du soleil
+        var h = Math.sin(Math.pow(j / (T.h - 1), 2) * Math.PI / 2), az = Math.pow(i / (T.l - 1), 1.5) * Math.PI, bas = Math.exp(-4.2 * h), lu = Math.pow(Math.max(0, Math.cos(az / 2)), 5) * Math.exp(-7 * h) * 0.75;
+        for (k = 0; k < 3; k++) im[o + k] += (H[0][k] + (H[1][k] * 0.8 - H[0][k]) * bas + H[2][k] * lu - im[o + k]) * n;
+      }
+      tCiel = image2(4, tCiel, T.l, T.h, im);
+      return teinte = { zen: T.zenith.map(function (v, i) { return v + (H[0][i] - v) * n; }), hor: T.horizon.map(function (v, i) { return v + (H[1][i] - v) * n; }), sol: T.soleil, clarte: H[3] };
+    }
+
     // o : météo (voir js/meteo.js) ou null ; s, l : soleil et lune ; quand : millisecondes (le vent déplace les nuages)
-    function temps(o, s, l, quand, voute) {
+    function temps(o, s, l, quand, voute, planetes) {
       o = o || { bas: 0, moyen: 0, haut: 0, vis: 40000, base: 1200, vent: 0, dir: 270, pluie: 0, temp: 15 };
-      M = { o: o, s: s, l: l, quand: quand, voute: voute }; demander();
+      M = { o: o, s: s, l: l, quand: quand, voute: voute, planetes: planetes || [] }; demander();
     }
 
     // ---------- Dessin : seulement quand quelque chose change ; plus fin dès que l'image se pose ----------
@@ -236,21 +263,24 @@
       if (!pano && (!M || !tBruit)) return;
       var ratio = Math.min(devicePixelRatio || 1, mobile ? [1.1, 1.6, 2.5][niv] : [1, 2, 3][niv]) * (posee || qualite > 0.4 ? 1 : 0.7), W = Math.max(2, Math.round(canvas.clientWidth * ratio)), H = Math.max(2, Math.round(canvas.clientHeight * ratio));
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      var o = M.o, b = base(), ty = Math.tan(V.champ * RAD / 2), tx = ty * W / H; if (tx > ty * 1.9) { tx = ty * 1.9; ty = tx * H / W; }
+      var o = M && M.o, b = base(), ty = Math.tan(V.champ * RAD / 2), tx = ty * W / H; if (tx > ty * 1.9) { tx = ty * 1.9; ty = tx * H / W; }
       if (pano) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.useProgram(pX.p); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pano.t); gl.uniform1i(pX.u.uImg, 2); gl.uniformMatrix3fv(pX.u.uPose, false, pano.pose);
         gl.uniformMatrix3fv(pX.u.uCam, false, [b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], -b.f[0], -b.f[1], -b.f[2]]); gl.uniform2f(pX.u.uOuv, tx, ty); gl.bindVertexArray(carre); gl.drawArrays(gl.TRIANGLES, 0, 3); return;
       }
-      var oeil = [0, 0, zSol + V.alt], S = vers(M.s.cap, M.s.haut), Lu = vers(M.l.cap, M.l.haut), hs = M.s.haut / RAD, C = couleurs(hs);
+      var oeil = [0, 0, zSol + V.alt], S = vers(M.s.cap, M.s.haut), Lu = vers(M.l.cap, M.l.haut), hs = M.s.haut / RAD, C = teinter(hs, o.trouble || borne(0.04 + 1700 / o.vis, 0.06, 0.6));
       var gris = borne(1 - (1 - o.bas / 100) * (1 - 0.8 * o.moyen / 100) * (1 - 0.25 * o.haut / 100), 0, 1); gris = Math.max(doux(0.45, 1, gris), doux(4000, 900, o.vis));
-      var masseAir = 1 / Math.max(0.05, Math.sin(Math.max(0, M.s.haut)) + 0.05), eteint = borne((hs + 1.5) / 4, 0, 1), cs = [0.055, 0.13, 0.27].map(function (a) { return 1.45 * Math.exp(-a * masseAir) * eteint; });
-      var brume = [3.912 / o.vis, o.vis < 2000 ? 170 : o.vis < 8000 ? 700 : 2200, zSol, gris], jour = C[3] * (1 - 0.2 * gris), clair = 1 - (o.vis < 3000 ? 0.05 : 0.1) * gris;
+      var fort = Math.max(C.sol[0], 0.02), cs = C.sol.map(function (v) { return 1.5 * v / fort * Math.pow(fort, 0.55); }).map(function (v) { return v * borne((hs + 1.5) / 4, 0, 1); });
+      var brume = [3.912 / o.vis, o.vis < 2000 ? 170 : o.vis < 8000 ? 700 : 2200, zSol, gris], jour = C.clarte * (1 - 0.2 * gris), clair = 1 - (o.vis < 3000 ? 0.05 : 0.1) * gris;
       var ep = o.orage ? 6500 : 260 + 1500 * Math.pow(o.bas / 100, 0.8) * (o.pluie > 0.1 ? 1.25 : 0.75), an = (o.dir + 180) * RAD, pas = o.vent / 3.6 * 1.5 * ((M.quand / 1000) % 86400);   // en altitude, le vent est plus fort qu'au sol
       var bas = [seuil(Math.min(1, 0.02 + o.bas / 100 * 1.02)) - (o.bas > 97 ? 0.2 : 0), zSol + o.base, ep, o.bas > 2 && tBruit ? 0.011 : 0], hauts = [o.moyen > 4 ? seuil(o.moyen / 100) - 0.05 : 1, o.haut > 4 ? seuil(o.haut / 100) - 0.12 : 1, 3800, 9000];
+      // nuages vus du satellite : à leur place au moment de la photo, puis poussés par le vent
+      var de = sat ? (M.quand - sat.t) / 3600000 : 0, satK = sat && tBruit ? [sat.demi, 1 - doux(0.6, 3, Math.abs(de)), Math.sin(an) * o.vent * 1500 * de, Math.cos(an) * o.vent * 1500 * de] : [1, 0, 0, 0];
+      if (satK[1] > 0 && sat.bas > 2 && !bas[3]) bas[3] = 0.011;
       var vent = [Math.sin(an) * pas, Math.cos(an) * pas], cam = [b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], -b.f[0], -b.f[1], -b.f[2]];
       function commun(p) {
         gl.useProgram(p.p); var u = p.u;
-        gl.uniform3fv(u.uOeil, oeil); gl.uniform3fv(u.uSol, S); gl.uniform3fv(u.uLune, Lu); gl.uniform3fv(u.uZen, C[0].map(function (v) { return v * clair; })); gl.uniform3fv(u.uHor, C[1].map(function (v) { return v * clair; })); gl.uniform3fv(u.uLueur, C[2]);
+        gl.uniform3fv(u.uOeil, oeil); gl.uniform3fv(u.uSol, S); gl.uniform3fv(u.uLune, Lu); gl.uniform3fv(u.uZen, C.zen.map(function (v) { return v * clair; })); gl.uniform3fv(u.uHor, C.hor.map(function (v) { return v * clair; })); gl.uniform1i(u.uTeinteCiel, 4); gl.uniform1i(u.uLuneImg, 5); gl.uniform1i(u.uSat, 6); gl.uniform4fv(u.uSatK, satK);
         gl.uniform3fv(u.uCouSol, cs); gl.uniform4fv(u.uAir, brume); gl.uniform1f(u.uJour, jour); gl.uniform4fv(u.uBas, bas); gl.uniform4fv(u.uHauts, hauts); gl.uniform2fv(u.uVent, vent);
         gl.uniformMatrix3fv(u.uCam, false, cam); gl.uniform2f(u.uOuv, tx, ty); gl.uniform1i(u.uBruit, 0); gl.uniform1i(u.uPhoto, 1); gl.uniform1i(u.uDist, 2); gl.uniform1f(u.uPhase, M.l.eclat);
       }
@@ -262,23 +292,29 @@
         gl.uniform1fv(pT.u.uTaille, tailles); gl.uniform1f(pT.u.uMode, mode); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.bindVertexArray(sol); gl.drawElements(gl.TRIANGLES, nTri, gl.UNSIGNED_INT, 0); gl.disable(gl.DEPTH_TEST);
       }
       function plein() { gl.bindVertexArray(carre); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-      var nuages = bas[3] > 0 || hauts[0] < 1 || hauts[1] < 1, dedans = bas[3] > 0 && (oeil[2] > bas[1] - 5 || cime > bas[1]) || oeil[2] > 3500, e = posee ? Math.min(1, Math.max(0.5, qualite)) : qualite, w = Math.round(canvas.clientWidth * e), h = Math.round(canvas.clientHeight * e);
+      var nuages = satK[1] > 0 || bas[3] > 0 || hauts[0] < 1 || hauts[1] < 1, dedans = bas[3] > 0 && (oeil[2] > bas[1] - 5 || cime > bas[1]) || oeil[2] > 3500, e = posee ? Math.min(1, Math.max(0.5, qualite)) : qualite, w = Math.round(canvas.clientWidth * e), h = Math.round(canvas.clientHeight * e);
       if (w * h > NMAX) { var q = Math.sqrt(NMAX / (w * h)); w = Math.round(w * q); h = Math.round(h * q); }
       gl.disable(gl.BLEND);
       if (nuages) {
         if (dedans) { fD.prete(w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); terre(1); }
         fN.prete(w, h); commun(pN); gl.bindTexture(gl.TEXTURE_2D, dedans ? fD.t : null); gl.uniform1f(pN.u.uAvec, dedans ? 1 : 0); gl.uniform1f(pN.u.uPas, posee ? [36, 56, 96][niv] : Math.round(18 + 26 * qualite)); gl.uniform1f(pN.u.uGrain, 0); plein();
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); commun(pC); plein(); etoiler();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); commun(pC); lunaison(); plein(); etoiler();
+      function lunaison() {   // axes du disque de la lune : vers son nord, et vers la droite quand on la regarde
+        var P = SMAstres.place(SMAstres.POLE, M.voute), n = vers(P.cap, P.haut), k = n[0] * Lu[0] + n[1] * Lu[1] + n[2] * Lu[2], y = n.map(function (v, i) { return v - k * Lu[i]; }), q = Math.hypot(y[0], y[1], y[2]) || 1; y = y.map(function (v) { return v / q; });
+        gl.uniform3fv(pC.u.uLuneY, y); gl.uniform3f(pC.u.uLuneX, Lu[1] * y[2] - Lu[2] * y[1], Lu[2] * y[0] - Lu[0] * y[2], Lu[0] * y[1] - Lu[1] * y[0]); gl.uniform1f(pC.u.uLuneR, Math.sin(M.l.rayon)); gl.uniform1f(pC.u.uPres, 1 - doux(4, 30, V.champ));   // de près, on voit ses mers ; de loin, elle éblouit
+      }
       function etoiler() {
-        var f = (1 - doux(-11, -4, hs)) * Math.min(1, o.vis / 9000) * (1 - 0.35 * M.l.eclat * doux(-0.05, 0.4, M.l.haut)); if (f < 0.02 || !window.SMEtoiles || !M.voute) return;
+        var f = Math.min(1, o.vis / 9000), limite = api.limite(); if (limite < -4 || !window.SMEtoiles || !M.voute) return;
         if (!tAst) {
           var E = SMEtoiles, v = [], i; for (i = 0; i < E.e.length; i += 4) { v = v.concat(SMMeteo.etoile(E.e[i], E.e[i + 1]), E.e[i + 2] + 10 * (Math.round(E.e[i + 3] * 10) + 4)); } nEt = v.length / 4;
           E.l.forEach(function (l) { for (var j = 0; j < l.length - 2; j += 2) v.push.apply(v, SMMeteo.etoile(l[j], l[j + 1]).concat(-99, SMMeteo.etoile(l[j + 2], l[j + 3]), -99)); }); nTr = v.length / 4 - nEt;
           tAst = gl.createVertexArray(); gl.bindVertexArray(tAst); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
         }
-        gl.useProgram(pS.p); gl.uniformMatrix3fv(pS.u.uVoute, false, M.voute); gl.uniformMatrix3fv(pS.u.uCam, false, cam); gl.uniform2f(pS.u.uOuv, tx, ty); gl.uniform3f(pS.u.uF, f, ratio, 0);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(tAst); gl.drawArrays(gl.LINES, nEt, nTr); gl.drawArrays(gl.POINTS, 0, nEt); gl.disable(gl.BLEND);
+        gl.useProgram(pS.p); gl.uniformMatrix3fv(pS.u.uVoute, false, M.voute); gl.uniformMatrix3fv(pS.u.uCam, false, cam); gl.uniform2f(pS.u.uOuv, tx, ty); gl.uniform3f(pS.u.uF, f, ratio, limite); gl.uniform4f(pS.u.uAstre, 0, 0, 0, 0);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(tAst); gl.drawArrays(gl.LINES, nEt, nTr); gl.drawArrays(gl.POINTS, 0, nEt);
+        gl.bindVertexArray(null); gl.disableVertexAttribArray(0); M.planetes.forEach(function (p) { gl.uniform4f(pS.u.uAstre, p.teinte[0], p.teinte[1], p.teinte[2], 1); gl.vertexAttrib4f(0, p.dir[0], p.dir[1], p.dir[2], p.mag); gl.drawArrays(gl.POINTS, 0, 1); });
+        gl.disable(gl.BLEND);
       }
       function poser() { if (!nuages) return; gl.useProgram(pP.p); gl.bindTexture(gl.TEXTURE_2D, fN.t); gl.uniform1i(pP.u.uImg, 2); gl.uniform2f(pP.u.uPix, 1 / w, 1 / h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plein(); gl.disable(gl.BLEND); }
       if (!dedans) poser(); terre(0); if (dedans) poser();
@@ -290,7 +326,7 @@
     canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); morte = true; if (api.perdu) api.perdu(); });
     var api = {
       lieu: lieu, temps: temps, demander: demander, lire: function () { return V; }, etat: function () { return { qualite: qualite, lent: lent, sol: zSol }; },
-      vue: function (v) { Object.assign(V, v); V.cap = (V.cap % 360 + 360) % 360; V.haut = borne(V.haut, -80, 88); V.champ = borne(V.champ, 18, 85); V.alt = borne(V.alt, 1.7, 5000); demander(true); },
+      vue: function (v) { Object.assign(V, v); V.cap = (V.cap % 360 + 360) % 360; V.haut = borne(V.haut, -80, 88); V.champ = borne(V.champ, 1.5, 85); V.alt = borne(V.alt, 1.7, 5000); demander(true); },
       dessiner: function () { dessiner(true); },
       // im : image équirectangulaire (ou null pour revenir au paysage) ; az : cap du milieu de l'image
       photo: function (im, az, tangage, roulis) {
@@ -305,6 +341,18 @@
           pano = { t: t, pose: [d2[0], av[0], h2[0], d2[1], av[1], h2[1], d2[2], av[2], h2[2]] };
         }
         demander();
+      },
+      // éclat (magnitude) du plus faible astre visible : crépuscule et clair de lune effacent les étoiles
+      limite: function () {
+        if (!M) return -9; var h = M.s.haut / RAD, T = [[-90, 6.2], [-18, 6.2], [-12, 5], [-9, 3.6], [-6, 1.2], [-3, -2], [0, -4.5], [90, -9]], i = 0; while (h > T[i + 1][0]) i++;
+        return T[i][1] + (T[i + 1][1] - T[i][1]) * (h - T[i][0]) / (T[i + 1][0] - T[i][0]) - 2.2 * Math.pow(M.l.eclat, 1.5) * doux(-0.05, 0.4, M.l.haut) * doux(-6, -12, h);
+      },
+      // image satellite préparée par js/satellite.js, ou null
+      satellite: function (s) {
+        if (!s) { sat = null; demander(); return; }
+        bruit().then(function () { if (morte || !seuil) return; var n = s.n * s.n, d = new Float32Array(n * 4);
+          for (var i = 0; i < n; i++) { var b = s.c[i * 3], m = s.c[i * 3 + 1], h = s.c[i * 3 + 2]; d[i * 4] = b < 0.03 ? 1.3 : seuil(Math.min(1, 0.02 + b * 1.02)) - 0.2 * doux(0.9, 1, b); d[i * 4 + 1] = m < 0.04 ? 1.2 : seuil(m) - 0.05 - 0.15 * doux(0.85, 1, m); d[i * 4 + 2] = h < 0.04 ? 1.2 : seuil(h) - 0.12; d[i * 4 + 3] = 1; }
+          tSat = image2(6, tSat, s.n, s.n, d); sat = s; demander(); });
       },
       niveau: niv,
       // où tombe une direction (cap, hauteur en degrés) à l'écran : [x, y] en pixels, ou null si c'est derrière nous

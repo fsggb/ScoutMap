@@ -23,7 +23,7 @@
     var z = gl.getZoom(), vu = z < LOIN && gl === SM3D.gl; toile.hidden = !vu; gl.getContainer().classList.toggle('espace', vu); if (!vu) { if (minute) { minute = 0; SM3D.voile('nuit', null); } return; }
     var t = Date.now(), m = Math.floor(t / 60000);
     if (m !== minute) {
-      minute = m; astres = { s: versAstre(SMLumiere.soleil(t, 0, 0)), l: versAstre(SMMeteo.lune(t, 0, 0)) };
+      minute = m; astres = { s: versAstre(SMLumiere.soleil(t, 0, 0)), l: versAstre(SMAstres.lune(t, 0, 0)) };
       SM3D.voile('nuit', { url: nuit(astres.s), coordinates: [[-180, 85.051], [180, 85.051], [180, -85.051], [-180, -85.051]] });
       if (gl.getLayer('v-nuit')) gl.setPaintProperty('v-nuit', 'raster-opacity', ['interpolate', ['linear'], ['zoom'], 3, 1, LOIN - 0.1, 0]);
     }

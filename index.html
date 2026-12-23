@@ -111,6 +111,9 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
   <symbol id="i-user-add" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M19 8v6M16 11h6"/></symbol>
   <symbol id="i-north" viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z" fill="currentColor" stroke-linejoin="round"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.2 18.5h9.6a4 4 0 0 0 .5-8 5.6 5.6 0 0 0-10.7-1A4.6 4.6 0 0 0 7.2 18.5z"/></symbol>
+  <symbol id="i-meteo" viewBox="0 0 24 24"><path d="M12 3v1.6M5.6 5.6l1.1 1.1M3 12h1.6M18.4 5.6l-1.1 1.1"/><path d="M7.6 12.2a4.5 4.5 0 0 1 7.7-3.4"/><path d="M9.3 20h7.9a3.4 3.4 0 0 0 .5-6.8 4.8 4.8 0 0 0-9.1-.9A3.9 3.9 0 0 0 9.3 20z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.3 8.3 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/></symbol>
+  <symbol id="i-bonhomme" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6"/><path d="M8.6 10.2h6.8l-.7 5.2h-1.1L13 21h-2l-.6-5.6H9.3z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-bubble" viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 18.7z"/></symbol>
@@ -407,6 +410,21 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
       </div>
     </section>
 
+    <section class="pane" data-pane="meteo" id="ci-panneau" hidden>
+      <div id="ci-moment">
+        <p class="ci-lieu"></p>
+        <div class="ci-etat" aria-live="polite"><b></b><span></span><button type="button" data-c="mnt" hidden>Maintenant</button></div>
+        <div class="ci-temps"><button type="button" class="ci-lire" data-c="lire" aria-label="Faire défiler la journée"></button><div class="ci-piste"><canvas width="288" height="1"></canvas><input type="range" min="0" max="1439" step="5" aria-label="Heure"></div></div>
+        <div class="ci-jours"></div>
+      </div>
+      <dl class="ci-chiffres"></dl>
+      <h3 class="sub">Dans le ciel</h3>
+      <div class="ci-astres"></div>
+      <label class="field ci-haut"><span>Hauteur du regard : <output></output></span><input type="range" min="0" max="100" step="1" aria-label="Hauteur au-dessus du sol"></label>
+      <p class="ci-source"></p>
+      <p class="ci-source">Relief et photos aériennes : IGN. Lune : NASA. Poussières de l’air : Copernicus.</p>
+    </section>
+
     <section class="pane" data-pane="sim" hidden>
       <h2 class="pane-title">Simulation du parcours</h2>
       <p class="sim-src"><b id="sim-src">Parcours</b></p>
@@ -462,6 +480,8 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
         <button type="button" id="fit-all" title="Recadrer la carte sur le tracé" aria-label="Recadrer sur le tracé"><svg class="ic"><use href="#i-fit"/></svg></button>
         <button type="button" id="locate" title="Ma position" aria-label="Ma position"><svg class="ic"><use href="#i-locate"/></svg></button>
         <button type="button" id="relief-btn" title="Mettre la carte en relief" aria-label="Mettre la carte en relief">3D</button>
+        <button type="button" id="meteo-btn" aria-pressed="false" title="Voir la météo et le ciel" aria-label="Voir la météo et le ciel"><svg class="ic"><use href="#i-meteo"/></svg></button>
+        <button type="button" id="rue-btn" aria-pressed="false" title="Voir les photos prises au sol" aria-label="Voir les photos prises au sol"><svg class="ic"><use href="#i-bonhomme"/></svg></button>
       </div>
 
       <div class="bl">
@@ -674,6 +694,8 @@ if(/[?&]direct=/.test(location.search)&&!/[?&]prep=1/.test(location.search)){win
 <script src="js/lumiere.js?v=__V__"></script>
 <script src="js/vendor/etoiles.js?v=__V__"></script>
 <script src="js/meteo.js?v=__V__"></script>
+<script src="js/astres.js?v=__V__"></script>
+<script src="js/satellite.js?v=__V__"></script>
 <script src="js/ciel3d.js?v=__V__"></script>
 <script src="js/ciel.js?v=__V__"></script>
 <script src="js/globe.js?v=__V__"></script>

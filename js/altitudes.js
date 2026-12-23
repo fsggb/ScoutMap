@@ -75,18 +75,58 @@
     e.p = brute(sorte, z, x, y, utile).then(function (g) {
       var i, trou = false;
       for (i = 0; i < g.length; i++) if (vide(g[i])) { trou = true; break; }
-      if (!trou) return g;
+      if (!trou) return sorte === 'surf' ? degager(g, z, x, y) : g;
       var suite = SECOURS[sorte];
       return (suite ? grille(suite, z, x, y).catch(function () { return null; }) : Promise.resolve(null)).then(function (s) {
         g.troue = true;   // en partie complétée par une source moins précise
         for (i = 0; i < g.length; i++) if (vide(g[i])) g[i] = s ? s[i] : 0;
-        return g;
+        return sorte === 'surf' ? degager(g, z, x, y) : g;
       });
     });
     e.p.catch(function () { memoire.delete(cle); });
     memoire.set(cle, e);
     if (memoire.size > GARDE) memoire.delete(memoire.keys().next().value);
     return e.p;
+  }
+
+  // ---------- Routes dégagées ----------
+  // Vu du ciel, le LiDAR s'arrête au sommet des arbres : une route bordée d'arbres disparaît sous leurs branches, et sa photo se
+  // retrouve collée sur eux. La BD TOPO donne l'axe et la largeur de chaque route : sur cette bande, on remet l'altitude du sol.
+  // Les ponts gardent la surface mesurée ; les chemins de terre aussi (en forêt, on ne les voit pas du ciel).
+  var routes = new Map();
+  function routesDe(x, y) {   // carreau de zoom 15 → [[largeur en mètres, points (mètres Mercator)]]
+    var cle = x + '/' + y, p = routes.get(cle); if (p) return p;
+    var w = 2 * R / 32768, x0 = -R + x * w, y1 = R - y * w, ctl = new AbortController(), m = setTimeout(function () { ctl.abort(); }, 5000);
+    p = fetch(GP + '/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:troncon_de_route&OUTPUTFORMAT=application/json&SRSNAME=EPSG:3857&COUNT=3000&PROPERTYNAME=largeur_de_chaussee,position_par_rapport_au_sol,geometrie&BBOX='
+      + [x0 - 20, y1 - w - 20, x0 + w + 20, y1 + 20].join(',') + ',EPSG:3857', { signal: ctl.signal }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (j) {
+      return j.features.filter(function (f) { return f.geometry && f.properties.largeur_de_chaussee > 0 && +f.properties.position_par_rapport_au_sol === 0; }).map(function (f) { return [+f.properties.largeur_de_chaussee, f.geometry.coordinates]; });
+    }).finally(function () { clearTimeout(m); });
+    p.catch(function () { routes.delete(cle); });
+    routes.set(cle, p); if (routes.size > 60) routes.delete(routes.keys().next().value);
+    return p;
+  }
+  function degager(g, z, x, y) {   // rend g, ou une copie dont les routes sont au niveau du sol
+    var d = z - 15; if (d < 0) return Promise.resolve(g);
+    return routesDe(x >> d, y >> d).then(function (l) {
+      var w = 2 * R / Math.pow(2, z), pas = w / T, k = Math.cos(latDe(y + 0.5, z) * Math.PI / 180), x0 = -R + x * w - M * pas, y0 = R - y * w + M * pas, part = null;
+      l.forEach(function (r) {
+        var dur = (r[0] / 2 + 0.8) / k / pas, bord = dur + Math.max(1.2, 1.5 / k / pas);   // en points : chaussée dégagée, puis raccord
+        for (var s = 1; s < r[1].length; s++) {
+          var ax = (r[1][s - 1][0] - x0) / pas - 0.5, ay = (y0 - r[1][s - 1][1]) / pas - 0.5, bx = (r[1][s][0] - x0) / pas - 0.5, by = (y0 - r[1][s][1]) / pas - 0.5, ux = bx - ax, uy = by - ay, n = ux * ux + uy * uy || 1;
+          var i0 = Math.max(0, Math.ceil(Math.min(ax, bx) - bord)), i1 = Math.min(N - 1, Math.floor(Math.max(ax, bx) + bord)), j0 = Math.max(0, Math.ceil(Math.min(ay, by) - bord)), j1 = Math.min(N - 1, Math.floor(Math.max(ay, by) + bord));
+          for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) {
+            var f = Math.max(0, Math.min(1, ((i - ax) * ux + (j - ay) * uy) / n)), e = Math.hypot(ax + f * ux - i, ay + f * uy - j); if (e >= bord) continue;
+            var v = e <= dur ? 1 : (bord - e) / (bord - dur); if (!part) part = new Float32Array(N * N); if (v > part[j * N + i]) part[j * N + i] = v;
+          }
+        }
+      });
+      if (!part) return g;
+      return grille('alti', z, x, y).then(function (s) {
+        var o = new Float32Array(g); o.troue = g.troue; o.route = part;
+        for (var i = 0; i < o.length; i++) if (part[i] && o[i] > s[i]) o[i] += (s[i] - o[i]) * part[i];
+        return o;
+      });
+    }).catch(function () { return g; });   // sans les routes, le relief reste juste, seulement moins net
   }
 
   // Les altitudes brutes arrivent en « marches d'escalier » (points recopiés d'une ligne à l'autre) : un léger lissage les efface.
@@ -141,13 +181,25 @@
       var g = lisser(r[0]), ph = r[1], im = new ImageData(T, T), d = im.data, c = [0, 0, 0], k = 0;
       var pas = 2 * 2 * R / Math.pow(2, z) / T * Math.cos(latDe(y + 0.5, z) * Math.PI / 180);
       var force = z < 12 ? 1.6 : 1;   // vu de loin, le relief paraît plat : on l'accentue un peu
+      var metre = pas / 4, loin = Math.min(9, Math.ceil(5 / metre)), route = r[0].route;
+      // Flancs des arbres et des bâtiments : la photo, prise d'en haut, y étale la couleur du sol d'à côté. On prend celle du sommet.
+      function flanc(o, i, j) {
+        var haut = o, q;
+        for (var s = 0; s < loin; s++) {
+          var b = haut, m = g[haut] + 0.75 * metre;
+          for (var u = -1; u < 2; u++) for (var v = -1; v < 2; v++) { q = haut + u * N + v; if (g[q] > m) { m = g[q]; b = q; } }
+          if (b === haut) break; var bi = b % N - M, bj = (b - b % N) / N - M; if (bi < 0 || bj < 0 || bi >= T || bj >= T) break; haut = b;
+        }
+        return g[haut] - g[o] > 1.5 ? ((haut - haut % N) / N - M) * T + haut % N - M : j * T + i;
+      }
       for (var j = 0; j < T; j++) for (var i = 0; i < T; i++, k += 4) {
-        var o = (j + M) * N + i + M;
+        var o = (j + M) * N + i + M, p = k;
+        if (ph && sorte === 'surf' && metre < 3 && !(route && route[o] > 0.5)) p = flanc(o, i, j) * 4;
         var dx = (g[o + 1] - g[o - 1]) / pas * force, dy = (g[o + N] - g[o - N]) / pas * force, l = 1 / Math.sqrt(1 + dx * dx + dy * dy);
         // soleil au nord-ouest (convention des cartes), plus une lumière d'appoint pour garder du détail dans les ombres
         var soleil = Math.max(0, (0.5 * dx + 0.5 * dy + 0.707) * l), appoint = Math.max(0, (-0.6 * dx + 0.2 * dy + 0.77) * l);
         var lum = 0.3 + 0.78 * soleil + 0.22 * appoint;
-        if (ph) { c[0] = CLAIR[ph[k]]; c[1] = CLAIR[ph[k + 1]]; c[2] = CLAIR[ph[k + 2]]; lum = 0.44 + 0.53 * lum; }   // la photo a déjà ses ombres : on n'ajoute qu'un léger modelé
+        if (ph) { c[0] = CLAIR[ph[p]]; c[1] = CLAIR[ph[p + 1]]; c[2] = CLAIR[ph[p + 2]]; lum = 0.44 + 0.53 * lum; }   // la photo a déjà ses ombres : on n'ajoute qu'un léger modelé
         else teinte(g[o], c);
         d[k] = c[0] * lum; d[k + 1] = c[1] * lum; d[k + 2] = c[2] * lum; d[k + 3] = 255;
       }

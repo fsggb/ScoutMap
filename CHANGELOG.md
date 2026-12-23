@@ -3,6 +3,16 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.24.0 (23 décembre 2026)
+
+- **Météo et photos au sol dans l'interface habituelle** : deux boutons à côté de « 3D ». Un clic les active, un autre ramène à la carte. Les réglages de la météo sont dans le panneau latéral (sur téléphone : l'heure et les jours sous la vue, le reste dans les détails).
+- **La lune à sa vraie taille**, avec ses mers et son quartier du moment, bien orientée. Heures de lever et de coucher du soleil et de la lune.
+- **Les étoiles selon leur éclat réel** : la pleine lune et le crépuscule effacent les plus faibles.
+- **Les planètes** à leur place et avec leur couleur. Un clic sur leur nom tourne la vue vers elles.
+- **Couleurs du ciel calculées** d'après la hauteur du soleil et les poussières de l'air.
+- **Nuages placés d'après le satellite Meteosat** (une image toutes les 10 minutes, environ 1 km de précision), du passé récent aux trois heures à venir. Leurs petits détails restent une illustration.
+- **Relief LiDAR** : la photo d'une route ne se peint plus sur les arbres qui la bordent, et la route est dégagée.
+
 ## 2.23.0 (23 décembre 2026)
 
 - **Nouvelle vidéo courte** : « Survol en 3D », à côté de « Itinéraire et azimuts ».

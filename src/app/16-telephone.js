@@ -164,7 +164,7 @@
       $('.pane[data-pane=library] .pane-title').textContent = 'Mes tracés';
       var g = document.createElement('div'); g.id = 'm-poignee'; g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Agrandir, réduire ou fermer'); $('#panel').prepend(g);
       mobRanger(); mobGlisser();
-      MB.nav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) mobAller(b.dataset.n); });
+      MB.nav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && window.SMCiel) SMCiel.fermer(); if (b) mobAller(b.dataset.n); });
       MB.fiche.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) mobAction(b.dataset.m); });
       MB.menu.addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; var x = MB.menu._l[+b.dataset.k]; mobCarte(); x.a(); mobEtat(); });
       MB.voile.addEventListener('click', function () { closePops(); });

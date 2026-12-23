@@ -51,9 +51,12 @@ srv.listen(0, async () => {
     ok(await t.evaluate(() => SM.navCloseTop()) === false, 'téléphone : tout est refermé');
     ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'téléphone : rien ne dépasse de l’écran');
     ok(await t.evaluate(() => { SM.openOffline(); return SM.navCloseTop() && document.querySelector('#off-pop').hidden; }), 'téléphone : Retour ferme « Hors connexion » sans quitter');
-    await t.tap('[data-n=menu]'); await t.tap('#mmenu button:has-text("Ciel et météo")'); await t.waitForTimeout(700);
+    await t.tap('#meteo-btn'); await t.waitForTimeout(700);
     ok(await vu('#ciel .ci-piste'), 'ciel et météo : l’écran s’ouvre'); ok(await t.evaluate(() => { const i = document.querySelector('.ci-piste input'); i.value = 720; i.dispatchEvent(new Event('input')); return document.querySelector('.ci-etat b').textContent; }) === '12 h 00', 'ciel et météo : le curseur change l’heure');
     ok(await t.evaluate(() => SM.navCloseTop() && !document.querySelector('#ciel')), 'ciel et météo : Retour ferme l’écran');
+    await t.tap('#meteo-btn'); await t.waitForTimeout(400); await t.tap('#ciel [data-c=details]'); ok(await vu('#ci-panneau .ci-astres') && /lune|quartier|croissant|gibbeuse/i.test(await t.textContent('.ci-astres')), 'ciel et météo : le soleil et la lune dans les détails');
+    ok(await t.evaluate(() => SM.navCloseTop() && !!document.querySelector('#ciel')), 'ciel et météo : Retour ferme d’abord les détails'); await t.tap('#meteo-btn'); await t.waitForTimeout(200);
+    ok(!(await vu('#ciel')) && await vu('#mfiche') && await t.getAttribute('#meteo-btn', 'aria-pressed') === 'false', 'ciel et météo : un deuxième appui ramène à la carte');
     await c.close();
   } finally {
     ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

@@ -41,12 +41,12 @@ for e in json.load(open(SCEN)):
     parties = []
     for k, ph in enumerate(re.split(r'(?<=[.!?])\s+', e['dire'])):
         mieux = -9; h = f"{SORTIE}/partie-{k}.wav"
-        for n in range(6):
+        for n in range(int(os.environ.get("PRISES", 6))):
             g = f"{SORTIE}/essai.wav"; sx.synthetiser(dit(ph), g, tts); coupe(g)
             ouie.stdin.write(g + '\n'); ouie.stdin.flush(); lu = ouie.stdout.readline().strip(); d = sx.duree(g)
             q = note(ph, lu, len(ph) / d) - (.1 if sx.plus_gros_blanc_interne(g, d) > .6 else 0)
             if q > mieux: mieux = q; garde = lu; shutil.copy(g, h)
-            if q > .975: break
+            if q > float(os.environ.get("EXIGE", .975)): break
         parties.append(h); print(f"{e['cle']:<10} {mieux:.2f} prise {n + 1} | {garde}", flush=True)
     ent = []; [ent.extend(['-i', h]) for h in parties]   # une courte respiration entre deux phrases
     fil = ''.join(f'[{i}:a]apad=pad_dur={0.34 if i < len(parties) - 1 else 0.05}[a{i}];' for i in range(len(parties))) + ''.join(f'[a{i}]' for i in range(len(parties))) + f'concat=n={len(parties)}:v=0:a=1[a]'

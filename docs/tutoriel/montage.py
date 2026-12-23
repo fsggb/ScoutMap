@@ -64,8 +64,8 @@ def decoupe(t):
     return r
 def carton(ti, so):
     im = Image.new('RGB', (L, H), (0, 0, 92)); d = ImageDraw.Draw(im); lo = Image.open(os.path.join(RAC, 'assets/fsggb.png')).convert('RGBA'); lo.thumbnail((230, 230), Image.LANCZOS)
-    im.paste(lo, ((L - lo.width) // 2, 250), lo); d.text((L / 2, 590), ti, font=police(92), fill='white', anchor='mm')
-    for i, x in enumerate(lignes(so, police(44, False), 1300)): d.text((L / 2, 700 + 62 * i), x, font=police(44, False), fill=(240, 214, 140), anchor='mm')
+    im.paste(lo, ((L - lo.width) // 2, 120), lo); ap = Image.open(os.path.join(RAC, 'assets/scoutmap-logo-blanc.png')).convert('RGBA'); ap = ap.resize((620, round(620 * ap.height / ap.width)), Image.LANCZOS); im.paste(ap, ((L - 620) // 2, 370), ap); d.text((L / 2, 660), ti, font=police(92), fill='white', anchor='mm')
+    for i, x in enumerate(lignes(so, police(44, False), 1300)): d.text((L / 2, 765 + 62 * i), x, font=police(44, False), fill=(240, 214, 140), anchor='mm')
     return im
 
 def duree(w):

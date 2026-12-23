@@ -3252,7 +3252,7 @@
       { t: 'Croix ici', i: 'g-cross', a: function () { SM.game.addAt('cross', p); } }];
     var vue = window.SMLumiere ? [{ t: 'Ce qu’on voit d’ici', i: 'eye', a: function () { SMLumiere.voirDici(p); } }] : [];
     if (vue.length && SMLumiere.vueAffichee()) vue.push({ t: 'Effacer « ce qu’on voit d’ici »', i: 'x', a: SMLumiere.effacerVue });
-    if (window.SMCiel) vue.unshift({ t: 'Ciel et météo ici', i: 'cloud', a: function () { SMCiel.ouvrir(p); } });
+    if (window.SMCiel) vue.unshift({ t: 'Ciel et météo ici', i: 'cloud', a: function () { SMCiel.ouvrir(p); } }, { t: 'Photos au sol ici', i: 'bonhomme', a: function () { SMCiel.ouvrir(p, 'rue'); } });
     return m.concat(m.length ? [CSEP] : []).concat(vue).concat(commonPt(p).slice(1)).concat([CSEP,
       { t: 'Annuler', i: 'undo', k: 'Ctrl+Z', dis: function () { return !H.undo.length; }, a: undoAction },
       { t: 'Rétablir', i: 'redo', k: 'Ctrl+Y', dis: function () { return !H.redo.length; }, a: redoAction }
@@ -4764,7 +4764,7 @@
       $('.pane[data-pane=library] .pane-title').textContent = 'Mes tracés';
       var g = document.createElement('div'); g.id = 'm-poignee'; g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Agrandir, réduire ou fermer'); $('#panel').prepend(g);
       mobRanger(); mobGlisser();
-      MB.nav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) mobAller(b.dataset.n); });
+      MB.nav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && window.SMCiel) SMCiel.fermer(); if (b) mobAller(b.dataset.n); });
       MB.fiche.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) mobAction(b.dataset.m); });
       MB.menu.addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; var x = MB.menu._l[+b.dataset.k]; mobCarte(); x.a(); mobEtat(); });
       MB.voile.addEventListener('click', function () { closePops(); });
@@ -4852,12 +4852,12 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.23.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.24.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,
     placeName: placeFor, lignes: sources,
-    showSub: showSub, subOpen: function () { return SUB; }, version: SITE_V,
+    showSub: showSub, closePops: closePops, mobCarte: function () { if (MB) mobCarte(); }, subOpen: function () { return SUB; }, version: SITE_V,
     S: S, RT: RT, G: G, map: map, esc: esc, ic: ic, sp: sp, toast: toast, ll: ll, pin: pin, tile: tile, LAYERS: LAYERS, SCALES: SCALES,
     profileFor: profileFor, lineKey: lineKey, renderProfileSvg: renderProfileSvg, stepText: stepText, stepMeta: stepMeta, stepName: stepName,
     loopOf: loopOf, effOf: effOf, lblOf: lblOf, clsOf: clsOf, titleOf: titleOf, nameOf: nameOf, azParams: azParams, azClosedOf: azClosedOf,
