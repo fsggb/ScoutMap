@@ -49,6 +49,8 @@ var l=document.querySelector('a[href="/ScoutHub/"]');if(l)l.href='/intranet/';}<
   <symbol id="i-pan" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></symbol>
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3C9 7 6 10 6 14a6 6 0 0 0 12 0C18 10 15 7 12 3Z"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2.5c.9 0 1.5 1.200 1.500 2.700v4l7 4.300v1.800l-7-2.200v4.200l2.300 1.700v1.500L12 19.600l-3.800.9V19l2.300-1.700v-4.200l-7 2.200v-1.800l7-4.300v-4c0-1.500.6-2.700 1.500-2.700z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></symbol>
   <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
   <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
@@ -423,7 +425,6 @@ var l=document.querySelector('a[href="/ScoutHub/"]');if(l)l.href='/intranet/';}<
       <dl class="ci-chiffres"></dl>
       <h3 class="sub">Dans le ciel</h3>
       <div class="ci-astres"></div>
-      <p class="ci-vols" hidden></p>
       <p class="ci-webcams" hidden></p>
       <button type="button" class="btn-ghost ci-regard" data-c="regard">Lever les yeux vers le ciel</button>
       <label class="field ci-haut"><span>Hauteur du regard : <output></output></span><input type="range" min="0" max="100" step="1" aria-label="Hauteur au-dessus du sol"></label>
@@ -704,6 +705,7 @@ var l=document.querySelector('a[href="/ScoutHub/"]');if(l)l.href='/intranet/';}<
 <script src="js/satellite.js?v=__V__"></script>
 <script src="js/neige.js?v=__V__"></script>
 <script src="js/avions.js?v=__V__"></script>
+<script src="js/reperes.js?v=__V__"></script>
 <script src="js/ciel3d.js?v=__V__"></script>
 <script src="js/ciel.js?v=__V__"></script>
 <script src="js/globe.js?v=__V__"></script>

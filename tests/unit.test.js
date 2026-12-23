@@ -330,3 +330,12 @@ test('avions : position entre deux réponses et direction du regard', () => {
   const v = A.vu({ lat: 48.1, lon: 2, alt: 10000 }, { lat: 48, lon: 2, alt: 0 }); assert.ok(Math.abs(v.cap) < 0.01 && v.haut > 40 && v.haut < 43, 'au nord, à 42° : ' + v.haut);
   assert.ok(A.vu({ lat: 52, lon: 2, alt: 10000 }, { lat: 48, lon: 2, alt: 0 }).haut < 0, 'à 445 km, caché par la rondeur de la Terre'); assert.deepEqual(A.lire(null), []);
 });
+
+test('sommets : nommés seulement si rien ne les cache, et champ de la caméra', () => {
+  const R = require('../js/reperes.js'), o = { lat: 45, lon: 6, alt: 502 }, nord = (km) => 45 + km / 111.195;
+  const l = [{ nom: 'Proche', imp: 3, lat: nord(4), lon: 6 }, { nom: 'Caché', imp: 1, lat: nord(9), lon: 6 }, { nom: 'Géant', imp: 1, lat: nord(20), lon: 6 }];
+  const en = (x, y) => Math.abs(y - 4000) < 200 ? 1200 : Math.abs(y - 9000) < 200 ? 1300 : Math.abs(y - 20000) < 500 ? 5000 : 500;
+  assert.deepEqual(R.visibles(l, o, en).map((s) => s.nom), ['Géant', 'Proche']);
+  assert.ok(Math.abs(R.champ(1280, 720, 1280, 720, 64) - 38.7) < 0.5, 'paysage'); assert.ok(Math.abs(R.champ(720, 1280, 390, 693, 64) - 64) < 0.2, 'portrait : le grand côté est vertical');
+  assert.equal(R.lire({ features: [{ geometry: { coordinates: [6, 45] }, properties: { toponyme: 'Mont', importance: '2', nature: 'Pic' } }, { properties: {} }] }).length, 1);
+});

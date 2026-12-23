@@ -170,12 +170,15 @@
     slope: { ign: true, label: 'Pentes', icon: 'slope', l: 'ELEVATION.SLOPES', f: 'jpeg', n: 14, o: { minZoom: 6, opacity: 0.5 } },
     cadastre: { ign: true, label: 'Cadastre', icon: 'parcel', l: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS', f: 'png', n: 19, o: { minZoom: 12, opacity: 0.85 } },
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
+    avions: { label: 'Avions en direct', icon: 'plane', vector: true, attente: true, n: 19, o: {} },   // attente : caché tant que le relais du serveur n'est pas en service
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
   };
   var BASES = Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base; });
   var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base; });
+  try { if (localStorage.getItem('scoutmap.essai')) delete LAYERS.avions.attente; } catch (e) { /* réglage illisible */ }
+  OVERS = OVERS.filter(function (k) { return !LAYERS[k].attente; });
   function srcUrl(key, z, x, y) {
     var d = LAYERS[key];
     if (d.scan) return s25ProxyUrl(z, x, y);   // SCAN 25 : serveur de tuiles ScoutHub (utilisé pour l'enregistrement hors connexion)
@@ -697,7 +700,7 @@
   }
   // Ce que le SCAN 25 dessine déjà : inutile (et gênant) de le superposer.
   var SCAN_HAS = { hiking: true, contour: true };
-  function ovOn(k) { return !!S.ov[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
+  function ovOn(k) { return !!S.ov[k] && !LAYERS[k].attente && !(S.base === 'scan25' && SCAN_HAS[k]); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -715,6 +718,7 @@
     renderDates(); hkRefresh(); wtRefresh();
     if (window.SM3D) SM3D.fondChange();
     if (window.SMLumiere) SMLumiere.soleilChange();
+    if (window.SMVols) SMVols.change();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }
@@ -4852,7 +4856,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.26.1', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.27.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, srcUrl: srcUrl, scan25Tuile: scan25Tuile,

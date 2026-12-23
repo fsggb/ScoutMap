@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 2.27.0 (23 décembre 2026)
+
+- **Avec la caméra (réalité augmentée)** : depuis la météo, « Voir le ciel d'ici » puis « Avec la caméra ». Le nom et la distance des sommets, votre itinéraire, ses étapes et les astres se posent sur l'image filmée par le téléphone. Si les noms sont décalés, glissez le doigt pour les remettre en place. L'image reste sur le téléphone : rien n'est enregistré ni envoyé.
+- **Nom des sommets et des cols** aussi sur le paysage calculé, sur téléphone et ordinateur. Seuls ceux qu'aucune montagne ne cache sont nommés (en France, d'après l'IGN).
+
 ## 2.26.1 (23 décembre 2026)
 
 - Corrigé : pendant un déplacement avec la météo, le ciel devenait blanc un instant. Il reste maintenant en place, et la météo affichée ne s'efface plus avant l'arrivée de la nouvelle.

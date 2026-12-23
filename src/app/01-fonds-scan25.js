@@ -30,12 +30,15 @@
     slope: { ign: true, label: 'Pentes', icon: 'slope', l: 'ELEVATION.SLOPES', f: 'jpeg', n: 14, o: { minZoom: 6, opacity: 0.5 } },
     cadastre: { ign: true, label: 'Cadastre', icon: 'parcel', l: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS', f: 'png', n: 19, o: { minZoom: 12, opacity: 0.85 } },
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
+    avions: { label: 'Avions en direct', icon: 'plane', vector: true, attente: true, n: 19, o: {} },   // attente : caché tant que le relais du serveur n'est pas en service
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
   };
   var BASES = Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base; });
   var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base; });
+  try { if (localStorage.getItem('scoutmap.essai')) delete LAYERS.avions.attente; } catch (e) { /* réglage illisible */ }
+  OVERS = OVERS.filter(function (k) { return !LAYERS[k].attente; });
   function srcUrl(key, z, x, y) {
     var d = LAYERS[key];
     if (d.scan) return s25ProxyUrl(z, x, y);   // SCAN 25 : serveur de tuiles ScoutHub (utilisé pour l'enregistrement hors connexion)

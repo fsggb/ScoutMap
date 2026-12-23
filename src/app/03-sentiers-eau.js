@@ -195,7 +195,7 @@
   }
   // Ce que le SCAN 25 dessine déjà : inutile (et gênant) de le superposer.
   var SCAN_HAS = { hiking: true, contour: true };
-  function ovOn(k) { return !!S.ov[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
+  function ovOn(k) { return !!S.ov[k] && !LAYERS[k].attente && !(S.base === 'scan25' && SCAN_HAS[k]); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -213,6 +213,7 @@
     renderDates(); hkRefresh(); wtRefresh();
     if (window.SM3D) SM3D.fondChange();
     if (window.SMLumiere) SMLumiere.soleilChange();
+    if (window.SMVols) SMVols.change();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }

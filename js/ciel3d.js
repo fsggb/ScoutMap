@@ -280,9 +280,10 @@
 
     // ---------- Dessin : seulement quand quelque chose change ; plus fin dès que l'image se pose ----------
     var file = 0, tFin = 0, avant = 0, lent = 30, qualite = [0.35, mobile ? 0.55 : 0.8, mobile ? 0.8 : 1][niv], bouge = 0, horloge = 0;
+    var pause = false;   // la caméra du téléphone remplace le paysage dessiné : inutile de le calculer
     function demander(mouvement) { if (morte) return; if (mouvement) bouge = performance.now(); if (!file) file = requestAnimationFrame(image); }
     function image(t) {
-      file = 0; if (morte) return;
+      file = 0; if (morte || pause) return;
       var dt = t - avant; avant = t;
       if (performance.now() - bouge < 250 && dt < 400) { lent += (dt - lent) * 0.15; if (lent > 42 && qualite > 0.22) { qualite *= 0.85; lent = 30; } else if (lent < 19 && qualite < 1) { qualite *= 1.03; } }
       dessiner(performance.now() - bouge > 250); if (api.dessine && performance.now() - bouge > 250) api.dessine();
@@ -373,7 +374,7 @@
     var api = {
       lieu: lieu, temps: temps, demander: demander, lire: function () { return V; }, etat: function () { return { qualite: qualite, lent: lent, sol: zSol }; },
       vue: function (v) { Object.assign(V, v); V.cap = (V.cap % 360 + 360) % 360; if (!V.libre) { V.haut = borne(V.haut, -80, 88); V.champ = borne(V.champ, 1.5, 85); V.alt = borne(V.alt, 1.7, 5000); } demander(true); },
-      dessiner: function () { dessiner(true); }, sol: function (h) { zSol = h; },
+      dessiner: function () { dessiner(true); }, pause: function (v) { pause = v; demander(); }, sol: function (h) { zSol = h; },
       horizon: function () { return teinte ? teinte.hor : [0.6, 0.7, 0.8]; },
       // im : image équirectangulaire (ou null pour revenir au paysage) ; az : cap du milieu de l'image
       photo: function (im, az, tangage, roulis) {
