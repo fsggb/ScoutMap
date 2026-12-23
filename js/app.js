@@ -4730,11 +4730,13 @@
     act.className = 'm-act';
     act.innerHTML = [['sim', 'play', 'Survoler'], ['pdf', 'printer', 'Imprimer'], ['gpx', 'export', 'GPX'], ['inv', 'swap', 'Inverser']].map(function (x) { return '<button type="button" data-x="' + x[0] + '">' + ic(x[1]) + x[2] + '</button>'; }).join('');
     act.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; ({ sim: mobSim, pdf: function () { openPdf(); }, gpx: function () { openExport(); }, inv: reverseRoute })[b.dataset.x](); });
-    var opt = document.createElement('details'); opt.className = 'm-opt'; opt.innerHTML = '<summary>Options du parcours</summary>';
-    ['#route-mode', '#mask-field', '#route-opt', '#max-on'].forEach(function (s) { var e = $(s); opt.appendChild(s === '#route-opt' ? e.closest('.field') : s === '#max-on' ? e.closest('.group') : e); });
     var suite = [$('#route-stats'), act, $('#dock')]; suite.reverse().forEach(function (e) { tete.after(e); });
-    $('#wps-help').after(opt);
   }
+  (function () {   // réglages rarement utiles : repliés sous les points, sur téléphone comme sur ordinateur
+    var opt = document.createElement('details'); opt.className = 'm-opt'; opt.innerHTML = '<summary>Options du parcours</summary>';
+    ['#mask-field', '#route-opt', '#max-on'].forEach(function (s) { var e = $(s); opt.appendChild(s === '#route-opt' ? e.closest('.field') : s === '#max-on' ? e.closest('.group') : e); });
+    $('#wps-help').after(opt);
+  })();
   function mobGlisser() {   // la poignée du volet : tirer vers le haut l'agrandit, vers le bas le ferme ; une simple touche fait pareil
     var g = $('#m-poignee'), p = $('#panel'), y0 = null, h0 = 0, t0 = 0, dy = 0;
     g.addEventListener('pointerdown', function (e) { y0 = e.clientY; h0 = p.offsetHeight; t0 = e.timeStamp; dy = 0; g.setPointerCapture(e.pointerId); p.style.transition = 'none'; });
