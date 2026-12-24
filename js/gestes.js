@@ -32,6 +32,9 @@
     return this;
   };
 
+  // Entre deux positions des deux doigts : combien ils se sont écartés (zoom) et de combien ils ont tourné (deg, sens des aiguilles d'une montre).
+  function entre(p, q) { var u = [p[1][0] - p[0][0], p[1][1] - p[0][1]], v = [q[1][0] - q[0][0], q[1][1] - q[0][1]]; return { zoom: (Math.hypot(v[0], v[1]) || 1) / (Math.hypot(u[0], u[1]) || 1), deg: angle(v, u) }; }
+
   // Souris (glisser avec le bouton droit) : tourner OU incliner. dx, dy : déplacement total depuis l'appui.
   function Souris() { this.cap = this.pente = false; }
   Souris.prototype.bouge = function (dx, dy) {
@@ -56,6 +59,6 @@
   // Inclinaison maximale selon le zoom : de loin on survole, tout près on peut regarder l'horizon comme debout sur place.
   function penteMax(z) { var P = [[0, 0], [4, 25], [8, 60], [12, 72], [16, 82], [18, 85]]; for (var i = 1; i < P.length; i++) if (z <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (z - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 85; }
 
-  var api = { Doigts: Doigts, Souris: Souris, Molette: Molette, penteMax: penteMax, REGLAGES: REGLAGES };
+  var api = { Doigts: Doigts, Souris: Souris, Molette: Molette, entre: entre, penteMax: penteMax, REGLAGES: REGLAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.SMGestes = api;
 })(this);

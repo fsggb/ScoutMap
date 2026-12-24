@@ -57,7 +57,7 @@
   var MODE_INFO = { route: { label: 'Itinéraire', icon: 'route' }, az: { label: 'Azimuts', icon: 'compass' }, meas: { label: 'Mesure', icon: 'ruler' }, game: { label: 'Grand jeu', icon: 'flag' } };
   var S = {
     name: '', pid: 0, mode: null, rail: 'route', panelOpen: true,
-    ver: 8, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: false, lidar: false },
+    ver: 8, base: 'scan25', ov: { contour: false, shade: false, slope: false, cadastre: false, hiking: false },
     detail: 'auto', speed: DEF.route.speed, profileSrc: 'route', dockOpen: true, dockH: 230,
     vis: { route: true, az: true, meas: true, game: true }, grid: { type: 'none' },
     route: freshRoute(null, 1), az: freshAz(null, 1), meas: freshMeas(null, 1), game: freshGame(null, 1), layers: [],
@@ -94,9 +94,10 @@
     var v = '', t = ''; try { v = (localStorage.getItem('scoutmap.scan25key') || '').trim(); t = localStorage.getItem('scouthub.token') || ''; } catch (e) { /* ignoré */ }
     return v || (/^[0-9a-f]{32}$/i.test(SCAN25_BUILD) ? SCAN25_BUILD : '') || 'hub';   // « hub » : tuiles demandées au serveur ScoutHub (clé IGN gardée côté serveur), sans connexion nécessaire
   }
+  function baseActuelle(b) { return /^lidar/.test(b) ? 'planhd' : b; }   // les anciens fonds LiDAR ont laissé la place au Plan IGN HD
   var SCAN25_OK = /^(hub|[0-9a-f]{32}|https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)$/i;
-  if (S.base === 'lidarsol') S.base = 'lidarsurf';   // ancien fond « sol nu », retiré en 2.12.1
-  if (['plan', 'ortho', 'lidarsurf', 'otm', 'osm', 'osmfr', 'cyclosm', 'etat', 'esri', 'cassini', 'cassiniroi', 'carte1950', 'photo1950'].indexOf(S.base) < 0 && !(S.base === 'scan25' && SCAN25_OK.test(scan25Src()))) S.base = 'otm';
+  S.base = baseActuelle(S.base);
+  if (['plan', 'planhd', 'ortho', 'otm', 'osm', 'osmfr', 'cyclosm', 'etat', 'esri', 'cassini', 'cassiniroi', 'carte1950', 'photo1950'].indexOf(S.base) < 0 && !(S.base === 'scan25' && SCAN25_OK.test(scan25Src()))) S.base = 'otm';
   if (TYPES.indexOf(S.rail) >= 0 && S.mode && S.rail !== S.mode) S.rail = S.mode;
   if (!S.game.shapes) S.game.shapes = [];
   S.layers.forEach(function (l) { if (l.type === 'game' && !l.data.shapes) l.data.shapes = []; });
@@ -146,6 +147,8 @@
      les autres sont des serveurs de tuiles libres (OpenStreetMap…) réservés à la consultation. */
   var LAYERS = {
     plan: { base: true, ign: true, label: 'Plan IGN', l: 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', f: 'png', n: 19 },
+    // Nouveau plan de l'IGN, dessiné avec le LiDAR HD. Encore à l'essai chez eux : sans noms de lieux et sans la Bretagne, complétés par planHD().
+    planhd: { base: true, ign: true, peint: planHD, label: 'Plan IGN HD (essai)', n: 18, vignette: 'https://data.geopf.fr/tms/1.0.0/IGNF_PLAN-IGN-HD/12/2126/1458.jpeg' },
     ortho: { base: true, ign: true, label: 'Photographies', l: 'ORTHOIMAGERY.ORTHOPHOTOS', f: 'jpeg', n: 19 },
     otm: { base: true, label: 'Topo (OpenTopoMap)', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', n: 17,
       attr: OSMA + ' contributors · © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' },
@@ -162,26 +165,24 @@
     cassiniroi: { base: true, ign: true, label: 'Cassini, exemplaire du roi', l: 'AN-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', f: 'jpeg', n: 14 },
     carte1950: { base: true, ign: true, label: 'Carte de 1950', l: 'GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', f: 'jpeg', n: 15 },
     photo1950: { base: true, ign: true, label: 'Photos aériennes 1950-65', l: 'ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', f: 'png', n: 18 },
-    // Fond LiDAR : dessiné sur l'appareil, formes du LiDAR et couleurs de la photo aérienne (js/altitudes.js). « l » : image de secours de l'IGN (hors connexion).
-    lidarsurf: { base: true, ign: true, lidar: 'surf', label: 'LiDAR en relief', l: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar.jpg' },
     contour: { ign: true, label: 'Courbes de niveau', icon: 'contour', l: 'ELEVATION.CONTOUR.LINE', f: 'png', n: 18, o: { minZoom: 12, opacity: 0.9 } },
     shade: { ign: true, label: 'Ombrage du relief', icon: 'shade', l: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 15, o: { opacity: 0.55 } },
-    lidar: { ign: true, label: 'Relief LiDAR HD', icon: 'mountain', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, o: { opacity: 0.55 } },
     slope: { ign: true, label: 'Pentes', icon: 'slope', l: 'ELEVATION.SLOPES', f: 'jpeg', n: 14, o: { minZoom: 6, opacity: 0.5 } },
     cadastre: { ign: true, label: 'Cadastre', icon: 'parcel', l: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS', f: 'png', n: 19, o: { minZoom: 12, opacity: 0.85 } },
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
-    avions: { label: 'Avions en direct', icon: 'plane', vector: true, attente: true, n: 19, o: {} },   // attente : caché tant que le relais du serveur n'est pas en service
+    // rues où l'on peut voir une photo au sol : affichées par le bouton des photos (js/rues.js), pas dans la liste des informations
+    rues: { interne: true, label: 'Photos au sol', peint: function (z, x, y) { return SMRues.tuile(z, x, y); }, n: 19, attr: 'Photos : <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>', o: { minZoom: 12, opacity: 0.85 } },
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
   };
   var BASES = Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base; });
-  var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base; });
-  try { if (localStorage.getItem('scoutmap.essai')) delete LAYERS.avions.attente; } catch (e) { /* réglage illisible */ }
-  OVERS = OVERS.filter(function (k) { return !LAYERS[k].attente; });
+  var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base && !LAYERS[k].interne; });
   function srcUrl(key, z, x, y) {
     var d = LAYERS[key];
     if (d.scan) return s25ProxyUrl(z, x, y);   // SCAN 25 : serveur de tuiles ScoutHub (utilisé pour l'enregistrement hors connexion)
+    if (d.interne) return '';
+    if (d.peint) return srcUrl('plan', z, x, y);   // hors connexion, le plan ordinaire prend le relais
     if (d.url) return d.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
     return GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=' + d.l + '&STYLE=normal&FORMAT=image/' + d.f +
       '&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x;
@@ -401,24 +402,32 @@
       return s25Fetch(z, x, y).then(function (d) { return fetch('data:image/jpeg;base64,' + d); }).then(function (r) { return r.blob(); });
     });
   }
-  function lidarLayer(d, extra) {
-    var G = L.GridLayer.extend({ createTile: function (co, done) {
-      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
-      SMAlti.dessin(d.lidar, co.z, co.x, co.y).then(function (im) { cv.getContext('2d').putImageData(im, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
-      return cv;
-    } });
-    return new G(Object.assign({ maxZoom: 19, maxNativeZoom: d.n, attribution: ATTR, keepBuffer: 1 }, extra || {}));
+  // Une tuile du Plan IGN HD : le dessin (ou le plan ordinaire là où il manque) et les noms de lieux par-dessus
+  function planHD(z, x, y) {
+    function img(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.blob(); }).then(createImageBitmap); }
+    var hd = img('https://data.geopf.fr/tms/1.0.0/IGNF_PLAN-IGN-HD/' + z + '/' + x + '/' + y + '.jpeg').then(function (a) {
+      return img(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALNAMES.NAMES&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_6_18&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x).catch(function () { return null; }).then(function (n) { return [a, n]; });
+    });
+    return hd.catch(function () { return img(srcUrl('plan', z, x, y)).then(function (p) { return [p]; }); }).then(function (l) {
+      var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256;
+      l.forEach(function (i) { if (i) g.drawImage(i, 0, 0, 256, 256); }); return c;
+    });
   }
+  // Couche dont chaque tuile est dessinée sur l'appareil par « peint »
+  var CouchePeinte = L.TileLayer.extend({ createTile: function (co, done) {
+    var cv = document.createElement('canvas'), z = this._getZoomForUrl();
+    this.options.peint(z, co.x, co.y).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
+    return cv;
+  } });
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
-    if (d.lidar && window.SMAlti && navigator.onLine) return lidarLayer(d, extra);
-    var layer = L.tileLayer(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
-      maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous',
+    var layer = new (d.peint ? CouchePeinte : L.TileLayer)(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
+      maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous', peint: d.peint,
       subdomains: 'abc'
     }, d.o || {}, extra || {}));
     // Une tuile en erreur (panne ponctuelle du serveur) est redemandée jusqu'à 3 fois : pas de trou sur une carte imprimée.
-    layer.on('tileerror', function (e) {
+    if (!d.peint) layer.on('tileerror', function (e) {
       var t = e.tile; t._retry = (t._retry || 0) + 1;
       if (t._retry <= 3) setTimeout(function () { var u = t.src; t.src = ''; t.src = u; }, 500 * t._retry);
     });
@@ -455,7 +464,7 @@
   }
   // ---------- Date de mise à jour des données (catalogue IGN, CSW de la Géoplateforme) ----------
   var DSET = { scan25: 'IGNF_SCAN-25', plan: 'IGNF_PLAN-IGN', ortho: 'IGNF_BD-ORTHO', etat: 'IGNF_SCAN-EM-40K', contour: 'IGNF_COURBES-DE-NIVEAU', shade: 'IGNF_BD-ALTI',
-    lidar: 'IGNF_MNT-LIDAR-HD', lidarsurf: 'IGNF_MNS-LIDAR-HD', slope: 'IGNF_BD-ALTI', cadastre: 'IGNF_PARCELLAIRE-EXPRESS-PCI' };
+    slope: 'IGNF_BD-ALTI', cadastre: 'IGNF_PARCELLAIRE-EXPRESS-PCI' };
   var DDATE = {};   // identifiant de jeu de données -> 'AAAA-MM-JJ' (dernière date connue, affichée tout de suite puis revérifiée à chaque ouverture)
   try { var dc = JSON.parse(localStorage.getItem('scoutmap.dates') || '{}'); if (dc && dc.d) DDATE = dc.d; } catch (e) { /* ignore */ }
   function fmtDate(iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -705,7 +714,7 @@
   }
   // Ce que le SCAN 25 dessine déjà : inutile (et gênant) de le superposer.
   var SCAN_HAS = { hiking: true, contour: true };
-  function ovOn(k) { return !!S.ov[k] && !LAYERS[k].attente && !(S.base === 'scan25' && SCAN_HAS[k]); }
+  function ovOn(k) { if (k === 'rues') return !!window.SMRues && SMRues.actif(); return !!S.ov[k] && !!LAYERS[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -723,7 +732,6 @@
     renderDates(); hkRefresh(); wtRefresh();
     if (window.SM3D) SM3D.fondChange();
     if (window.SMLumiere) SMLumiere.soleilChange();
-    if (window.SMVols) SMVols.change();
     var nOv = OVERS.filter(ovOn).length;
     [$('#tab-badge'), $('#lb-badge')].forEach(function (b) { b.hidden = !nOv; b.textContent = '+' + nOv; });
   }
@@ -922,7 +930,7 @@
   // ---------- Outils, panneau, rail ----------
   function setTool(t) {
     if (EDITLOCK && t !== 'pan') t = 'pan';
-    RT.tool = t;
+    RT.tool = t; AZD = '';
     var c = map.getContainer();
     c.classList.toggle('tool-draw', t !== 'pan' && t !== 'game'); c.classList.toggle('tool-pan', t === 'pan'); c.classList.toggle('tool-game', t === 'game');
     renderRouteMarkers(); renderAz(); updateHint(); updateEditUi(); syncRbar();
@@ -960,9 +968,8 @@
       var t = b.dataset.rt;
       var curOn = RT.tool === 'route' && (segOf() === 'az' ? 'az' : 'route') === t;
       if (curOn) { setTool('pan'); return; }
-      S.route.seg = t; persist();
+      S.route.seg = t; AZD = ''; persist();
       if (RT.tool !== 'route') setTool('route'); else { syncRbar(); updateHint(); }
-      if (t === 'az' && S.route.wps.length) toast('Azimut : le prochain point sera relié en ligne droite, avec son azimut et sa distance. Vous pouvez aussi le placer par azimut et distance dans le panneau.', { level: 'discret' });
     });
   });
   document.addEventListener('keydown', function (e) {
@@ -1075,12 +1082,17 @@
     if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
   }
 
+  function azConsigne(verbe) {
+    var n = S.route.wps.length, de = azDepart(), nom = lblOf(S.route, de);
+    if (n > 1 && !AZD) return 'Azimut depuis ' + nom + ' : ' + verbe + ' l’arrivée. Pour partir d’ailleurs, ' + verbe + ' d’abord le tracé.';
+    return 'Azimut depuis ' + nom + ' : ' + verbe + ' l’arrivée, sur la carte ou sur le tracé.';
+  }
   function hintText() {
     var r = S.rail, n = S.route.wps.length;
     if (r === 'route') {
       var sg = segOf();
       if (sg === 'spot') return 'Point seul : cliquez pour poser un repère isolé (il n’est relié à aucun chemin) · Échap : terminer.';
-      if (n >= 1 && sg === 'az') return 'Azimut : cliquez le point suivant (ligne droite avec azimut et distance) · Échap : terminer.';
+      if (n >= 1 && sg === 'az') return azConsigne('cliquez');
       if (n >= 1 && sg === 'direct') return 'Ligne droite : cliquez le point suivant (à vol d’oiseau) · Échap : terminer.';
       if (S.route.loop) return n === 0 ? 'Boucle : cliquez sur la carte pour poser le départ.' : 'Ajoutez des points de passage : le retour au départ est automatique.';
       if (n === 0) return 'Cliquez sur la carte pour poser le départ (A).';
@@ -1093,7 +1105,9 @@
   function updateHint() {
     var el = $('#toolhint'), r = S.rail; mobFiche();
     if (!S.mode || VIEWER || ($('#home') && !$('#home').hidden)) { el.hidden = true; return; }
-    el.classList.toggle('is-game', r === 'game');
+    var rues = !!window.SMRues && SMRues.actif(), az = r === 'route' && RT.tool === 'route' && segOf() === 'az' && S.route.wps.length > 0;
+    el.classList.toggle('is-game', r === 'game' || rues || az);   // sur ordinateur, la consigne n'apparaît que lorsqu'elle est utile
+    if (rues) { el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-bonhomme"/>'; $('#hint-txt').textContent = SMRues.consigne().replace('Touchez', 'Cliquez'); $('#hint-btn').textContent = 'Terminer'; $('#hint-btn').hidden = false; return; }
     if (r === 'game' && window.SM && SM.game) {
       el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-flag"/>';
       $('#hint-txt').textContent = SM.game.hint(); $('#hint-btn').textContent = SM.game.hintBtn(); $('#hint-btn').hidden = !SM.game.hintBtn();
@@ -1126,7 +1140,7 @@
     ['#wps', '#wps-empty', '#wps-help'].forEach(function (s) { $(s).classList.toggle('collapsed', c); });
     $('#wps-toggle').innerHTML = ic(c ? 'chev-down' : 'chev-up'); $('#wps-toggle').title = c ? 'Afficher la liste des points' : 'Réduire la liste des points';
   }
-  $('#hint-btn').addEventListener('click', function () { if (S.rail === 'game' && window.SM && SM.game) { SM.game.hintAction(); return; } setTool(RT.tool === 'pan' ? S.rail : 'pan'); });
+  $('#hint-btn').addEventListener('click', function () { if (window.SMRues && SMRues.actif()) { SMRues.montrer(false); return; } if (S.rail === 'game' && window.SM && SM.game) { SM.game.hintAction(); return; } setTool(RT.tool === 'pan' ? S.rail : 'pan'); });
 
   /* ==== src/app/05-calques.js : modèle des calques (tracé ouvert + tracés stockés), empreinte d'un tracé ==== */
   // ---------- Calques : modèle ----------
@@ -1736,7 +1750,7 @@
       routeLinks.push(L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { interactive: false, icon: L.divIcon({ className: 'az-label', html: '<span>' + m.az + '° · ' + G.fmtDist(m.dist) + '</span>', iconSize: [0, 0] }) }).addTo(gRoute));
     });
     S.route.wps.forEach(function (q) { if (q.anchor) { var ln = L.polyline([[q.lat, q.lon], [q.anchor.lat, q.anchor.lon]], { color: S.route.color, weight: 3, opacity: 0.95, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(gRoute); routeLinks.push(ln); } });
-    var d = S.route, w = d.wps, closable = RT.tool === 'route' && w.length >= 3 && !d.loop;
+    var d = S.route, w = d.wps, closable = RT.tool === 'route' && segOf() !== 'az' && w.length >= 3 && !d.loop;
     w.forEach(function (p, i) {
       var m = L.marker([p.lat, p.lon], { draggable: !VIEWER && !EDITLOCK, icon: pin(lblOf(d, i), clsOf(d, i), i === 0 && closable ? 'closable' : ''), zIndexOffset: 1000 }).addTo(gRoute);
       m.bindTooltip(i === 0 && closable ? 'Cliquer pour fermer la boucle' : esc(nameOf(d, i)), { direction: 'top', offset: [0, -14] });
@@ -1747,7 +1761,7 @@
         if (old.az) S.route.wps[i].az = true;
         renderWpList(); computeRoute(); persist(); fillPlaces(S.route); ensureAnchor(S.route.wps[i]); reorderFree(S.route.wps[i]);
       });
-      m.on('click', function () { if (i === 0 && closable) closeLoop(); select('route', i, true); });
+      m.on('click', function () { if (RT.tool === 'route' && segOf() === 'az') { azTouche([p.lat, p.lon], i, true); return; } if (i === 0 && closable) closeLoop(); select('route', i, true); });
       m.on('contextmenu', function (e) { L.DomEvent.stop(e); select('route', i, true); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, routePtMenu(i)); });
       routeMarkers.push(m);
     });
@@ -1930,14 +1944,14 @@
       });
     }, 250);
   }
-  // Placer le point suivant par azimut (degrés, boussole) et distance, depuis le dernier point de l'itinéraire
+  // Placer le point suivant par azimut (degrés, boussole) et distance, depuis le point choisi (sinon le dernier)
   $('#raim-add').addEventListener('click', function () {
     var w = S.route.wps, az = parseFloat(String($('#raim-az').value).replace(',', '.')), d = parseFloat(String($('#raim-d').value).replace(',', '.'));
     if (!w.length) { toast('Posez d’abord le point de départ sur la carte.', { kind: 'warn' }); return; }
     if (!isFinite(az) || az < 0 || az > 360) { toast('Azimut : un nombre de degrés entre 0 et 360.', { kind: 'warn' }); return; }
     if (!isFinite(d) || d <= 0 || d > 50000) { toast('Distance : un nombre de mètres (jusqu’à 50 km).', { kind: 'warn' }); return; }
-    var last = w[w.length - 1], p = G.fromMagAz([last.lat, last.lon], az % 360, d);
-    addWp(p, null, null, 'az'); $('#raim-d').value = ''; $('#raim-d').focus();
+    var de = azDepart(), p = G.fromMagAz([w[de].lat, w[de].lon], az % 360, d);
+    addWp(p, null, de + 1, 'az'); AZD = 'suite'; updateHint(); $('#raim-d').value = ''; $('#raim-d').focus();
     panToIfHidden(L.latLng(p[0], p[1]));
   });
   $('#raim-d').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#raim-add').click(); } });
@@ -2202,6 +2216,7 @@
     routeLine.on('click', function (e) {
       if (RT.tool !== 'route') return;
       L.DomEvent.stopPropagation(e);
+      if (segOf() === 'az') { azTouche([e.latlng.lat, e.latlng.lng], null, true); return; }
       insertOnRoute([e.latlng.lat, e.latlng.lng]);
     });
     routeLine.on('contextmenu', function (e) { L.DomEvent.stop(e); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, routeLineMenu(e.latlng)); });
@@ -2212,11 +2227,36 @@
     routeMarkers.forEach(function (m) { m.setZIndexOffset(1000); });
   }
   // Insère un point dans le tronçon du tracé le plus proche : la numérotation suit l'ordre de passage.
-  function insertOnRoute(p) {
+  function insertOnRoute(p, simple) {
     var r = RT.route, s = nearestSegment(r.line, p), leg = legOfSeg(r, s);
     var dir = (r.directs || []).some(function (u) { return s >= u.from && s < u.to; });   // le point cliqué sur un tronçon en ligne droite est lui aussi en ligne droite
     var at = Math.min(leg + 1, S.route.wps.length), nx = S.route.wps[at];
-    addWp(p, null, at, dir ? (nx && nx.az ? 'az' : 'direct') : (segOf() === 'route' ? null : segOf()));
+    addWp(p, null, at, dir ? (nx && nx.az ? 'az' : 'direct') : (simple || segOf() === 'route' ? null : segOf()));
+  }
+  /* À la boussole. L'azimut part du point choisi (sinon du dernier). Toucher le tracé, ou un de ses points, choisit d'où il part ;
+     toucher ensuite la carte pose son arrivée. Si l'arrivée est elle aussi sur le tracé, l'azimut remplace ce morceau.
+     AZD : '' (rien de choisi), 'pose' (départ choisi du doigt), 'suite' (on enchaîne depuis l'azimut qu'on vient de poser). */
+  var AZD = '';
+  function azDepart() { var n = S.route.wps.length; return SEL && SEL.k === 'route' && SEL.i < n ? SEL.i : n - 1; }
+  function azTouche(p, i, dessus) {
+    var w = S.route.wps, de = azDepart(), leg = 0;
+    if (!w.length) { addWp(p); updateHint(); return; }
+    if (i == null && !(dessus && RT.route)) { addWp(p, null, de + 1, 'az'); AZD = 'suite'; updateHint(); return; }
+    if (i == null) leg = legOfSeg(RT.route, nearestSegment(RT.route.line, p));
+    var apres = i == null ? leg >= de : i > de;
+    if (!AZD || (AZD === 'suite' && !apres)) {   // départ
+      if (i == null) insertOnRoute(p, true); else select('route', i, true);
+      AZD = 'pose'; updateHint(); return;
+    }
+    if (i === de) return;
+    if (i === 0 && de === w.length - 1 && w.length > 2 && !S.route.loop) { AZD = ''; closeLoop(); return; }
+    // arrivée sur le tracé : les étapes sautées sont retirées
+    var but = w[i], fin = i, q = null;
+    if (i == null) { var nx = w[leg + 1]; q = { lat: p[0], lon: p[1] }; if (!apres && nx && nx.direct) { q.direct = true; if (nx.az) q.az = true; } fin = leg + 1; w.splice(fin, 0, q); if (!apres) de++; but = q; }
+    var vers = apres ? but : w[de], ot = apres ? w.splice(de + 1, fin - de - 1) : w.splice(fin + 1, de - fin - 1);
+    vers.direct = true; vers.az = true; AZD = '';
+    renderRouteMarkers(); computeRoute(); persist(); fillPlaces(S.route); select('route', w.indexOf(but), true); updateHint();
+    if (ot.length) toast(ot.length > 1 ? ot.length + ' étapes remplacées par l’azimut.' : 'Une étape remplacée par l’azimut.', { action: { label: 'Annuler', fn: undoAction } });
   }
   // Segment du tracé le plus proche d'un point (distance au segment, pas au sommet : un clic près d'une jonction ne change pas de tronçon).
   function nearestSegment(line, p) {
@@ -2828,6 +2868,7 @@
       var seen = {}; ['route', 'az'].forEach(function (t) { seen[traceSig(t, S[t])] = 1; });
       S.layers = S.layers.filter(function (l) { var k = traceSig(l.type, l.data); if (!k) return true; if (seen[k]) return false; seen[k] = 1; return true; });
     })();
+    if (o.base) o.base = baseActuelle(o.base);
     if (o.base && LAYERS[o.base] && LAYERS[o.base].base && !LAYERS[o.base].hidden) S.base = o.base;
     S.grid = o.grid && o.grid.type ? { type: o.grid.type } : { type: 'none' }; if (window.SM && SM.grid) SM.grid.apply();
     sansInfos(); if (o.ov) Object.assign(S.ov, o.ov);
@@ -2974,7 +3015,7 @@
     Promise.all(jobs).catch(function () {}).then(function () { toast('Mise à jour… rechargement'); setTimeout(function () { location.reload(); }, 400); });
   }
   function togglePop(id, force) {
-    if (id === 'layer-pop') loadThumbs();
+    if (id === 'layer-pop') { loadThumbs(); $('#lp-sources').innerHTML = 'Sources : ' + attrCtl.getContainer().innerHTML; }
     if (id === 'off-pop' && window.SM && SM.offRender) SM.offRender();
     ['layer-pop', 'scale-pop', 'off-pop'].forEach(function (p) { $('#' + p).hidden = p !== id ? true : (force ? false : !$('#' + p).hidden); });
   }
@@ -2994,7 +3035,7 @@
   });
   $('#ov-grid').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.ov[b.dataset.ov] = !S.ov[b.dataset.ov]; applyLayers(); persist(); } });
   // Groupes de fonds : cartes actuelles, photographies, cartes anciennes (du plus récent au plus ancien)
-  var BASEGROUPS = [['Cartes actuelles', ['plan', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Relief LiDAR', ['lidarsurf']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
+  var BASEGROUPS = [['Cartes actuelles', ['plan', 'planhd', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
   var BASEYEAR = { carte1950: '≈ 1950', etat: '1820-1866', cassiniroi: 'XVIIIe siècle', cassini: 'XVIIIe siècle', photo1950: '1950-1965' };
   // Un fond est déconseillé quand l'échelle demandée oblige à l'agrandir bien au-delà de sa finesse d'origine
   function baseFit(k, scale, lat) {
@@ -3006,8 +3047,8 @@
   function baseOrdered() { var out = []; BASEGROUPS.forEach(function (g) { g[1].forEach(function (k) { if (LAYERS[k] && !LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); }); BASES.forEach(function (k) { if (!LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); return out; }
   function groupOf(k) { for (var i = 0; i < BASEGROUPS.length; i++) if (BASEGROUPS[i][1].indexOf(k) >= 0) return BASEGROUPS[i][0]; return 'Autres'; }
   window.SM_baseMeta = { groups: BASEGROUPS, year: BASEYEAR, fit: baseFit, ordered: baseOrdered, groupOf: groupOf };
-  // Choix par défaut : SCAN 25, photos aériennes récentes, puis le relief LiDAR ; tous les autres fonds sont dans « Tous les fonds de carte… ».
-  var BASE_MAIN = ['scan25', 'ortho', 'lidarsurf'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
+  // Choix par défaut : SCAN 25, photos aériennes récentes, puis le Plan IGN HD ; tous les autres fonds sont dans « Tous les fonds de carte… ».
+  var BASE_MAIN = ['scan25', 'ortho', 'planhd'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
   function baseBtn(k, sc, lat, lbl) {
     var f = baseFit(k, sc, lat), name = lbl || LAYERS[k].label;
     return '<button type="button" data-base="' + k + '" class="' + (f.ok ? '' : 'poor') + '" title="' + esc(LAYERS[k].label + (BASEYEAR[k] ? ' (' + BASEYEAR[k] + ')' : '') + (f.ok ? '' : ' : ' + f.text)) + '"><img alt="" data-src="' + thumbUrl(k) + '"><span>' + esc(name) + '</span>' + (f.ok ? '' : '<i class="bg-w">Déconseillé à cette échelle</i>') + '</button>';
@@ -3124,13 +3165,16 @@
   map.on('click', function (e) {
     var p = [e.latlng.lat, e.latlng.lng];
     closePops();
+    if (window.SMRues && SMRues.actif()) { SMRues.toucher(e.latlng); return; }
     if (RT.tool === 'route') {
       // Un clic tout près du tracé insère le point dans le tronçon concerné (ordre de passage respecté).
       if (e.originalEvent && e.originalEvent.shiftKey && S.route.wps.length) { placeAs('direct', p); return; }
       var sg = segOf();
       if (sg === 'spot') { addSpot(p); return; }
-      if (RT.route && pixelDistToRoute(e.latlng) <= 14) insertOnRoute(p);
-      else if (sg !== 'route' && S.route.wps.length) addWp(p, null, null, sg);   // ligne droite ou azimut : le point reste là où on a cliqué
+      var pres = RT.route && pixelDistToRoute(e.latlng) <= (isMobile() ? 20 : 14);
+      if (sg === 'az') azTouche(p, null, pres);
+      else if (pres) insertOnRoute(p);
+      else if (sg !== 'route' && S.route.wps.length) addWp(p, null, null, sg);   // ligne droite : le point reste là où on a cliqué
       else { addWp(p); var nw = S.route.wps[S.route.wps.length - 1]; afterRoute(function () { return snapToChurch(nw); }).then(function () { reorderFree(nw); }); }
     }
     else if (RT.tool === 'az') addAz(p);
@@ -3228,13 +3272,16 @@
   }
   function routeLineMenu(latlng) {
     var p = [latlng.lat, latlng.lng];
+    var lg = RT.route ? legOfSeg(RT.route, nearestSegment(RT.route.line, p)) : -1, fin = S.route.wps[lg + 1];
     return [
-      { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p); } },
+      { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p, true); } },
+      { t: 'Partir d’ici à la boussole', i: 'compass', a: function () { insertOnRoute(p, true); var s = SEL; S.route.seg = 'az'; setTool('route'); SEL = s; applySel(); AZD = 'pose'; updateHint(); } }
+    ].concat(fin ? [fin.az ? { t: 'Refaire ce tronçon par les chemins', i: 'route', a: function () { setDirect(lg + 1, false); } } : { t: 'Refaire ce tronçon à la boussole', i: 'compass', a: function () { setDirect(lg + 1, 'az'); } }] : [], [
       { t: 'Inverser le sens', i: 'swap', a: reverseRoute },
       { t: 'Simulation du parcours…', i: 'play', a: simOpen },
       { t: 'Survol en 3D', i: 'mountain', a: survol },
       { t: 'Feuille de route en PDF…', i: 'printer', a: function () { openPdf('simple'); } }
-    ].concat(commonPt(p));
+    ], commonPt(p));
   }
   function storedMenu(id) {
     var key = 'L' + id;
@@ -3526,7 +3573,7 @@
     SM3D.vol([lat, lon], Math.abs(dx) + Math.abs(dy) < 1e-7 ? null : Math.atan2(dx, dy) * 180 / Math.PI, VOL.haut, dt, SIM.rec ? null : VOL.regard);
   }
   // Tourner le téléphone pour regarder autour de soi pendant le survol ; la position du téléphone au départ correspond à « droit devant ».
-  var bTel = document.createElement('button'); bTel.type = 'button'; bTel.id = 'vol-tel'; bTel.className = 'ci-b'; bTel.innerHTML = ic('compass') + '<span>Bouger le téléphone</span>'; bTel.setAttribute('aria-pressed', false); $('#mapwrap').appendChild(bTel);
+  var bTel = $('#tel-btn');
   function volTelephone(oui) {
     function pose(v) { bTel.classList.toggle('on', v); bTel.setAttribute('aria-pressed', v); }
     if (!oui) { VOL.regard = null; if (VOL.sansTel) VOL.sansTel(); VOL.sansTel = null; pose(false); return; }
@@ -3538,7 +3585,6 @@
       requestAnimationFrame(function () { prevu = false; if (SIM.trace && !SIM.playing && !VOL.boucle && VOL.regard) volCamera(0); });
     }, function () { volTelephone(false); bTel.hidden = true; toast('Ce téléphone ne donne pas son orientation.', { kind: 'info' }); }).then(function (f) { if (!SIM.trace || VOL.sansTel) { f(); return; } VOL.sansTel = f; pose(true); }).catch(function () { toast('Accès aux capteurs refusé.', { kind: 'info' }); });
   }
-  bTel.addEventListener('click', function () { volTelephone(!VOL.sansTel); });
   function survol() {
     if (!currentProfile) { toast('Tracez d’abord un itinéraire (ou des azimuts) pour le survoler.'); return; }
     if (!window.SM3D) return;
@@ -3654,7 +3700,7 @@
     lays.sort(function (a, b) { return (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0); });
     lays.forEach(function (lay) {
       var op = parseFloat(getComputedStyle(lay).opacity); ctx.globalAlpha = isNaN(op) ? 1 : op;
-      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (LiDAR)
+      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (Plan IGN HD)
         if (img.tagName === 'IMG' && (!img.complete || !img.naturalWidth)) return;
         var r = img.getBoundingClientRect();
         ctx.drawImage(img, Math.floor(r.left - mr.left), Math.floor(r.top - mr.top), Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);
@@ -4451,10 +4497,10 @@
       btn.classList.toggle('orient', !!(typeof CMP !== 'undefined' && CMP.orient));
       if (watchId !== null && follow && typeof CMP !== 'undefined') btn.title = CMP.orient ? 'Arrêter le suivi de ma position' : (CMP.live ? 'Orienter la carte dans ma direction' : 'Arrêter le suivi de ma position');
     }
-    function stop() { if (watchId !== null) { try { watchId(); } catch (e) { /* déjà arrêté */ } } watchId = null; follow = false; gLoc.clearLayers(); circ = dot = null; prevFix = null; CMP.why = false; setOrient(false); compassOff(); paint(); }
+    function stop() { if (watchId !== null) { try { watchId(); } catch (e) { /* déjà arrêté */ } } watchId = null; follow = false; gLoc.clearLayers(); circ = dot = null; prevFix = null; CMP.why = false; if (CMP.orient) setOrient(false); compassOff(); paint(); }
     /* ---- Direction (boussole du téléphone) et carte orientée, comme l'application Cartes IGN :
        1er appui : position, carte au nord ; 2e appui (téléphone avec boussole) : la carte tourne pour suivre la direction du téléphone ;
-       3e appui : arrêt. Le bouton « N » remet le nord en haut ; faire glisser la carte la remet aussi au nord. */
+       3e appui : arrêt. Le bouton « N » remet le nord en haut ; faire glisser la carte arrête seulement de suivre le téléphone. */
     var CMP = { abs: false, h: null, live: false, src: '', orient: false, rot: 0, on: false, status: '', why: false, cone: 0 }, prevFix = null;
     function bearingOf(a, b) { var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; }
     function screenAngle() { return (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0); }
@@ -4517,14 +4563,16 @@
         var mp = map.getPane('mapPane'); mp.parentNode.insertBefore(rotWrap, mp); rotWrap.appendChild(mp);
       }
       var d = ((deg - CMP.rot + 540) % 360) - 180; CMP.rot = CMP.rot + d;   // chemin le plus court (pas de tour complet à 0°/360°)
-      rotWrap.style.transform = CMP.rot ? 'rotate(' + CMP.rot + 'deg)' : '';
-      map._smRot = CMP.rot;
-      var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + CMP.rot + 'deg)'; nb.classList.toggle('on', CMP.orient); nb.classList.toggle('droit', !CMP.orient && Math.abs((CMP.rot + 540) % 360 - 180) < 1); }
+      if (Math.abs(((CMP.rot % 360) + 540) % 360 - 180) < 0.01) CMP.rot = Math.round(CMP.rot / 360) * 360;
+      var droite = CMP.rot % 360 === 0; rotWrap.style.transform = CMP.rot ? 'rotate(' + CMP.rot + 'deg)' : ''; rotWrap.style.setProperty('--droit', -CMP.rot + 'deg');
+      if (!map._smRot !== droite) deborder(!droite); map._smRot = droite ? 0 : CMP.rot; aiguille(CMP.rot);
     }
-    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); nb.classList.toggle('droit', !CMP.orient && Math.abs((rot + 540) % 360 - 180) < 1); } }
+    function deborder(oui) { map.eachLayer(function (l) { if (l instanceof L.Renderer) { l.options.padding = oui ? 0.6 : 0.1; if (l._update && l._map) l._update(); } }); }   // carte tournée : on dessine aussi les coins
+    function aiguille(rot) { var nb = $('#north-btn'); if (nb) { nb.firstElementChild.style.transform = 'rotate(' + rot + 'deg)'; nb.classList.toggle('on', CMP.orient); nb.classList.toggle('droit', !CMP.orient && Math.abs(((rot % 360) + 540) % 360 - 180) < 1); } }
     map.on('smcap', function (e) { CMP.rot = -e.cap; aiguille(CMP.rot); });
     map.on('smrelief', function (e) {
-      map._smRot = 0; CMP.rot = 0; if (rotWrap) rotWrap.style.transform = ''; aiguille(0);
+      map._smRot = 0; CMP.rot = e.on ? -(e.cap || 0) : 0; if (rotWrap) { rotWrap.style.transform = ''; rotWrap.style.setProperty('--droit', '0deg'); } aiguille(CMP.rot);
+      if (!e.on && e.cap) { setRot(-e.cap); map.fire('moveend'); }   // en quittant la 3D, la carte garde son orientation
       if (CMP.orient && CMP.h !== null) setRot(-CMP.h);
     });
     // tuiles : on charge aussi les coins (la vue tournée dépasse le rectangle de la carte)
@@ -4540,24 +4588,63 @@
       return L.point(c.x + dx * Math.cos(a) - dy * Math.sin(a), c.y + dx * Math.sin(a) + dy * Math.cos(a));
     };
     function setOrient(on) {
-      CMP.orient = !!on;
-      document.body.classList.toggle('map-oriented', CMP.orient);
-      map.eachLayer(function (l) { if (l instanceof L.Renderer) { l.options.padding = CMP.orient ? 0.6 : 0.1; if (l._update && l._map) l._update(); } });
-      if (CMP.orient) { if (map.dragging) map.dragging.disable(); if (CMP.h !== null) setRot(-CMP.h); }
-      else { if (map.dragging) map.dragging.enable(); setRot(0); }
-      map.fire('moveend');
-      paint();
+      CMP.orient = !!on; if (rotWrap) rotWrap.classList.remove('vif');
+      if (!on) setRot(0); else if (CMP.h !== null) setRot(-CMP.h);
+      map.fire('moveend'); paint();
     }
+    function lacher() { if (!CMP.orient) return; CMP.orient = false; follow = false; aiguille(CMP.rot); paint(); nbTitle(); }   // la main reprend la carte : elle garde son orientation
+
+    // ---------- Tourner la carte à plat : deux doigts, clic droit, ou Maj + flèches. Mêmes gestes qu'en 3D (js/gestes.js) ----------
+    function tourner(deg) { lacher(); if (rotWrap) rotWrap.classList.add('vif'); setRot(deg); if (rotWrap) rotWrap.classList.add('vif'); }
+    function xy(t) { return [t.clientX, t.clientY]; }
+    var TZ = L.Map.TouchZoom.prototype, debut = TZ._onTouchStart, D = L.Draggable.prototype, glisser = D._onMove, posDrag = D._updatePosition;
+    var pince = map.touchZoom.enabled(); if (pince) map.touchZoom.disable();   // Leaflet a déjà retenu l'ancien geste : on le lui fait oublier
+    TZ._onTouchStart = function (e) { debut.call(this, e); if (this._zooming && e.touches && e.touches.length === 2) { this._prec = [xy(e.touches[0]), xy(e.touches[1])]; this._deux = new SMGestes.Doigts(this._prec[0], this._prec[1]); this._cap = CMP.rot; this._ech = 1; } };
+    TZ._onTouchMove = function (e) {
+      if (!e.touches || e.touches.length !== 2 || !this._zooming) return; L.DomEvent.preventDefault(e);
+      var m = this._map, p = [xy(e.touches[0]), xy(e.touches[1])], d = this._deux.bouge(p[0], p[1]), g = SMGestes.entre(this._prec, p); this._prec = p; if (!d.mode) return;
+      if (d.zoom) this._ech *= g.zoom; if (d.cap) { this._cap += g.deg; tourner(this._cap); }
+      var z = Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), m.getScaleZoom(this._ech, this._startZoom))), o = m.mouseEventToContainerPoint({ clientX: (p[0][0] + p[1][0]) / 2, clientY: (p[0][1] + p[1][1]) / 2 });
+      this._zoom = z; this._center = m.unproject(m.project(this._pinchStartLatLng, z).subtract(o.subtract(this._centerPoint)), z);   // ce qui est entre les doigts y reste
+      if (!this._moved) { m._moveStart(true, false); this._moved = true; } L.Util.cancelAnimFrame(this._animRequest);
+      this._animRequest = L.Util.requestAnimFrame(function () { m._move(this._center, this._zoom, { pinch: true, round: false }); }, this, true);
+    };
+    if (pince) map.touchZoom.enable();
+    // glisser la carte (ou un point) quand elle est tournée : le mouvement du doigt est remis dans le sens de la carte
+    D._onMove = function (e) {
+      if (!map._smRot || !rotWrap || !rotWrap.contains(this._element) || e.touches && e.touches.length > 1 || !this._startPoint) return glisser.call(this, e);
+      var f = e.touches ? e.touches[0] : e, s = this._startPoint, a = -map._smRot * Math.PI / 180, dx = f.clientX - s.x, dy = f.clientY - s.y, q = { clientX: s.x + dx * Math.cos(a) - dy * Math.sin(a), clientY: s.y + dx * Math.sin(a) + dy * Math.cos(a) };
+      this._parentScale = { x: 1, y: 1 }; glisser.call(this, { type: e.type, touches: e.touches ? [q] : undefined, clientX: q.clientX, clientY: q.clientY, target: e.target, preventDefault: function () { if (e.cancelable !== false) e.preventDefault(); }, stopPropagation: function () { e.stopPropagation(); } });
+    };
+    // points, étiquettes et bulles restent droits sur une carte tournée
+    function redresser(el, origine) { if (!el) return; el.style.transformOrigin = origine; el.style.transform = el.style.transform.replace(/ rotate\(.*$/, '') + ' rotate(var(--droit,0deg))'; }
+    function pied(el) { return -(parseFloat(el.style.marginLeft) || 0) + 'px ' + -(parseFloat(el.style.marginTop) || 0) + 'px'; }
+    D._updatePosition = function () { posDrag.call(this); if (this._element.classList.contains('leaflet-marker-icon')) redresser(this._element, pied(this._element)); };
+    var posM = L.Marker.prototype._setPos; L.Marker.prototype._setPos = function (p) { posM.call(this, p); if (this._icon) redresser(this._icon, pied(this._icon)); };
+    ['_updatePosition', '_animateZoom'].forEach(function (n) { var f = L.Popup.prototype[n]; L.Popup.prototype[n] = function (e) { f.call(this, e); var c = this._container; if (c) redresser(c, -(parseFloat(c.style.left) || 0) + 'px calc(100% + ' + (parseFloat(c.style.bottom) || 0) + 'px)'); }; });
+    var posT = L.Tooltip.prototype._setPosition; L.Tooltip.prototype._setPosition = function (p) { posT.call(this, p); var c = this._container, q = c && L.DomUtil.getPosition(c); if (q) redresser(c, p.x - q.x - (parseFloat(getComputedStyle(c).marginLeft) || 0) + 'px ' + (p.y - q.y - (parseFloat(getComputedStyle(c).marginTop) || 0)) + 'px'); };
+    // clic droit maintenu : à droite ou à gauche, la carte tourne (le menu ne s'ouvre qu'au relâchement, voir js/relief3d.js)
+    var droit = null; function enRelief() { return !!(window.SM3D && SM3D.actif()); }
+    map.getContainer().addEventListener('mousedown', function (e) { droit = e.button === 2 && !enRelief() ? { x: e.clientX, rot: CMP.rot, bouge: false } : null; }, true);
+    window.addEventListener('mousemove', function (e) { if (!droit) return; if (!(e.buttons & 2)) { fini(); return; } var dx = e.clientX - droit.x; if (!droit.bouge && Math.abs(dx) < 6) return; droit.bouge = true; tourner(droit.rot - dx * 0.35); }, true);
+    window.addEventListener('mouseup', function () { if (droit) fini(); }, true);
+    function fini() { var b = droit.bouge; droit = null; if (b) map.fire('moveend'); }
+    function adoucir(deg) { lacher(); if (rotWrap) rotWrap.classList.remove('vif'); setRot(deg); clearTimeout(adoucir.t); adoucir.t = setTimeout(function () { map.fire('moveend'); }, 250); }
+    document.addEventListener('keydown', function (e) {
+      var s = e.shiftKey && !enRelief() && !e.ctrlKey && !e.altKey && !e.metaKey ? { ArrowLeft: 1, ArrowRight: -1 }[e.key] : 0, a = document.activeElement;
+      if (!s || e.defaultPrevented || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.body.classList.contains('ciel-ouvert') || a && a.closest('input,select,textarea,[contenteditable],[role=menu],[role=listbox],.dropdown')) return;
+      e.preventDefault(); e.stopPropagation(); adoucir(CMP.rot + s * 15);
+    }, true);
     /* Bouton boussole, toujours visible avec les boutons de la carte (comme Google Maps ou Cartes IGN) :
        carte au nord → un appui oriente la carte dans la direction du téléphone (et démarre la position si besoin) ;
        carte orientée → un appui remet le nord en haut. L'aiguille montre toujours où est le nord. */
     var nb0 = document.createElement('button'); nb0.type = 'button'; nb0.id = 'north-btn'; nb0.className = 'droit';
     nb0.innerHTML = '<span class="nb-needle"><i></i><b>N</b></span>';
     btn.parentNode.insertBefore(nb0, btn.nextSibling);
-    function nbTitle() { nb0.title = CMP.orient ? 'Boussole : remettre le nord en haut' : 'Boussole : orienter la carte dans ma direction'; nb0.setAttribute('aria-label', nb0.title); }
+    function nbTitle() { nb0.title = CMP.orient || !nb0.classList.contains('droit') ? 'Boussole : remettre le nord en haut' : 'Boussole : orienter la carte dans ma direction'; nb0.setAttribute('aria-label', nb0.title); }
     nbTitle();
     nb0.addEventListener('click', function () {
-      if (!CMP.orient && window.SM3D && SM3D.actif() && Math.abs(CMP.rot) > 2) { SM3D.nord(); return; }
+      if (!CMP.orient && !nb0.classList.contains('droit')) { if (enRelief()) SM3D.nord(); else adoucir(0); return; }
       if (CMP.orient) { setOrient(false); toast('Carte orientée au nord.', { level: 'discret' }); nbTitle(); return; }
       if (watchId === null) { firstFix = true; follow = true; watchId = SMGeo.subscribe(onFix, onErr); }
       follow = true; CMP.why = false;
@@ -4570,9 +4657,9 @@
       });
       paint();
     });
-    // glisser la carte tournée : retour au nord, carte libre (on reprend la main)
-    map.getContainer().addEventListener('touchmove', function (e) { if (CMP.orient && e.touches && e.touches.length === 1) { setOrient(false); follow = false; paint(); } }, { passive: true });
-    map.getContainer().addEventListener('mousedown', function () { if (CMP.orient) { setOrient(false); follow = false; paint(); } });
+    // glisser la carte pendant qu'elle suit la boussole : on reprend la main, sans perdre l'orientation
+    map.getContainer().addEventListener('touchmove', function (e) { if (CMP.orient && e.touches) lacher(); }, { passive: true });
+    map.getContainer().addEventListener('mousedown', function (e) { if (e.button === 0) lacher(); });
     // La position vient du service filtré SMGeo (js/position.js), commun avec le partage en direct : plus de saut de plusieurs kilomètres, plus de recentrage intempestif
     function onFix(pos) {
       var c = [pos.lat, pos.lon], acc = pos.acc || 0;
@@ -4624,7 +4711,7 @@
   })();
 
   /* ==== src/app/16-telephone.js : l'interface sur téléphone ====
-     Une carte plein écran, la recherche en haut, trois boutons à droite, une fiche en bas (toujours au même endroit, elle dit quoi faire)
+     Une carte plein écran, la recherche en haut, une barre d'outils à droite, une fiche en bas (toujours au même endroit, elle dit quoi faire)
      et quatre onglets fixes : Carte, Mes tracés, Partage, Menu. « Carte » ramène toujours à la carte. Sur ordinateur, rien de tout ceci. */
   var INVITE = VIEWER && !!window.SM_LIVE_ROOM;   // invité d'un partage en direct : même écran, sans ce qui modifie le tracé
   function MOB() { return isMobile() && (!VIEWER || INVITE); }
@@ -4642,6 +4729,7 @@
   function mobConsigne() {
     var n = S.mode === 'az' ? S.az.pts.length : S.route.wps.length;
     if (!n) return 'Touchez la carte pour poser le départ.';
+    if (S.mode === 'route' && segOf() === 'az') return azConsigne('touchez');
     if (n === 1) return 'Touchez la carte pour poser le point suivant.';
     return '';
   }
@@ -4653,7 +4741,8 @@
     if (INVITE) {
       h = '<div class="mf-tete"><b>' + esc(n ? d.name || 'Carte partagée' : 'Partage en direct') + '</b><small>' + esc(n ? (jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres()) : 'La carte du chef apparaîtra ici.') + '</small></div><div class="mf-l">' +
         (n ? '<button type="button" class="mf-b" data-m="cadrer">' + ic('target') + 'Voir tout</button>' : '') + '<button type="button" class="mf-b fort" data-m="partage">' + ic('people') + 'Messages</button></div>';
-    } else if (jeu) {
+    } else if (window.SMRues && SMRues.actif()) h = '<div class="mf-l"><p class="mf-txt">' + esc(SMRues.consigne()) + '</p><button type="button" class="mf-b fort" data-m="rues-fin">Terminer</button></div>';
+    else if (jeu) {
       var g = window.SM && SM.game, b = g && g.hintBtn ? g.hintBtn() : '', sel = g && g.hasSel && g.hasSel();
       if (!sel) document.body.classList.remove('m-style');
       h = sel ? '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="jeu-sup" aria-label="Supprimer l’élément">' + ic('trash') + '</button><button type="button" class="mf-b" data-m="jeu-style">Apparence</button><button type="button" class="mf-b fort" data-m="jeu-ok">Terminer</button></div>'
@@ -4742,6 +4831,7 @@
     else if (a === 'alertes') showSub('notif');
     else if (a === 'partage') mobAller('share');
     else if (a === 'cadrer') { var b = layerBounds(S.mode); if (b && b.isValid && b.isValid()) fit(b, { maxZoom: 17 }); }
+    else if (a === 'rues-fin') SMRues.montrer(false);
     else if (a === 'jeu-fin') SM.game.hintAction();
     else if (a === 'jeu-sup') { SM.game.deleteSel(); mobFiche(); }
     else if (a === 'jeu-style') document.body.classList.toggle('m-style');
@@ -4873,14 +4963,15 @@
   // API interne pour doc.js
   window.SM_test = { bestBlockOrder: bestBlockOrder, blocksOf: blocksOf };
   window.SM = {
+    volTelephone: function () { volTelephone(!VOL.sansTel); },
     occupe: function () {   // l'application Android attend que ce soit faux pour se mettre à jour
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '2.28.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '3.0.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
-    layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile,
+    layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 
     placeName: placeFor, lignes: sources,
     showSub: showSub, closePops: closePops, mobCarte: function () { if (MB) mobCarte(); }, subOpen: function () { return SUB; }, version: SITE_V,
     S: S, RT: RT, G: G, map: map, esc: esc, ic: ic, sp: sp, toast: toast, ll: ll, pin: pin, tile: tile, LAYERS: LAYERS, SCALES: SCALES,

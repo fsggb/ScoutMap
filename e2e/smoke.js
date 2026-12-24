@@ -56,9 +56,16 @@ srv.listen(0, async () => {
     ok(await t.evaluate(() => SM.navCloseTop() && !document.querySelector('#ciel')), 'ciel et météo : Retour ferme l’écran');
     await t.tap('#meteo-btn'); await t.waitForTimeout(400); await t.tap('#ciel [data-c=details]'); ok(await vu('#ci-panneau .ci-astres') && /lune|quartier|croissant|gibbeuse/i.test(await t.textContent('.ci-astres')), 'ciel et météo : le soleil et la lune dans les détails');
     ok(await t.evaluate(() => SM.navCloseTop() && !!document.querySelector('#ciel')), 'ciel et météo : Retour ferme d’abord les détails'); await t.tap('#meteo-btn'); await t.waitForTimeout(200);
-    ok(await t.evaluate(() => !SM3D.enCours() && !SM.ovOn('soleil')), 'ciel et météo : la 3D et le soleil s’éteignent en sortant');
+    await t.waitForTimeout(1100); ok(await t.evaluate(() => !SM3D.enCours() && !SM.ovOn('soleil')), 'ciel et météo : la 3D et le soleil s’éteignent en sortant');
     await t.waitForTimeout(1100); await t.tap('#meteo-btn'); await t.waitForTimeout(60); await t.tap('#meteo-btn'); await t.waitForTimeout(1500); ok(await t.evaluate(() => !SM3D.enCours() && !document.querySelector('#ciel')), 'ciel et météo : fermée pendant le chargement, la 3D ne revient pas');
     ok(!(await vu('#ciel')) && await vu('#mfiche') && await t.getAttribute('#meteo-btn', 'aria-pressed') === 'false', 'ciel et météo : un deuxième appui ramène à la carte');
+    await t.tap('#rue-btn'); await t.waitForTimeout(400); ok(await t.evaluate(() => SMRues.actif() && /rue/.test(document.querySelector('#mfiche').textContent) && !document.querySelector('#ciel')), 'photos au sol : on montre d’abord où il y en a');
+    ok(await t.evaluate(() => SM.navCloseTop() && !SMRues.actif()), 'photos au sol : Retour les range');
+    // l'azimut part de l'endroit touché, même au milieu
+    await t.evaluate(() => { SM.S.route.loop = false; }); await t.tap('[data-m=tracer]'); await t.tap('[data-m=azimut]'); await t.touchscreen.tap(300, 480); await t.waitForTimeout(500);
+    const pa = await t.evaluate(() => { const w = SM.S.route.wps[0], q = SM.map.latLngToContainerPoint([w.lat, w.lon]), r = SM.map.getContainer().getBoundingClientRect(); return [q.x + r.x, q.y + r.y - 14]; });
+    await t.touchscreen.tap(pa[0], pa[1]); await t.waitForTimeout(500); await t.touchscreen.tap(90, 480); await t.waitForTimeout(500);
+    ok(await t.evaluate(() => { const w = SM.S.route.wps; return w.length === 3 && w[1].az && w[1].lon < w[2].lon; }), 'azimut : part du point touché, pas du dernier');
     await c.close();
   } finally {
     ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

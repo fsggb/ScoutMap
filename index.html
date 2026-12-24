@@ -50,7 +50,8 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3C9 7 6 10 6 14a6 6 0 0 0 12 0C18 10 15 7 12 3Z"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2.5c.9 0 1.5 1.200 1.500 2.700v4l7 4.300v1.800l-7-2.200v4.200l2.300 1.700v1.500L12 19.600l-3.800.9V19l2.300-1.700v-4.200l-7 2.200v-1.800l7-4.300v-4c0-1.500.6-2.700 1.500-2.700z"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+  <symbol id="i-tourner" viewBox="0 0 24 24"><rect x="8.5" y="4" width="7" height="13" rx="1.6"/><path d="M4.5 14.5C2.7 15.4 2 16.5 2.6 17.6c1 1.8 5 3 9.4 3s8.400-1.200 9.400-3c.6-1.100-.1-2.200-1.900-3.100M19 17.500l.500-3 3 .400"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></symbol>
   <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
   <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
@@ -316,7 +317,7 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
       <p class="empty" id="wps-empty">Cliquez sur la carte pour poser le départ, puis les étapes.</p>
       <fieldset class="aim" id="raim" hidden><legend>Placer le point suivant par azimut et distance</legend>
         <div class="two"><label class="field"><span>Azimut (°)</span><input id="raim-az" type="number" min="0" max="360" step="1" placeholder="0–360"></label><label class="field"><span>Distance (m)</span><input id="raim-d" type="number" min="1" step="any" placeholder="ex. 250"></label></div>
-        <button type="button" class="btn-ghost block" id="raim-add"><svg class="ic"><use href="#i-target"/></svg>Placer depuis le dernier point</button>
+        <button type="button" class="btn-ghost block" id="raim-add"><svg class="ic"><use href="#i-target"/></svg>Placer depuis le point choisi</button>
         <p class="note" id="raim-decl"></p>
       </fieldset>
       <div id="spots-box" hidden><h3 class="sub">Points seuls <span class="count" id="spot-count"></span></h3><ol class="wps" id="spots"></ol></div>
@@ -426,9 +427,8 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
       <h3 class="sub">Dans le ciel</h3>
       <div class="ci-astres"></div>
       <p class="ci-webcams" hidden></p>
-      <label class="field ci-haut"><span>Hauteur du regard : <output></output></span><input type="range" min="0" max="100" step="1" aria-label="Hauteur au-dessus du sol"></label>
       <p class="ci-source"></p>
-      <p class="ci-source">Relief et photos aériennes : IGN. Lune : NASA. Poussières de l’air : Copernicus. Neige au sol : satellites de la NASA. Webcams : © OpenStreetMap. Avions : adsb.lol (ODbL).</p>
+      <p class="ci-source">Relief et photos aériennes : IGN. Lune : NASA. Poussières de l’air : Copernicus. Neige au sol : satellites de la NASA. Webcams : © OpenStreetMap.</p>
     </section>
 
     <section class="pane" data-pane="sim" hidden>
@@ -488,6 +488,8 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
         <button type="button" id="relief-btn" title="Mettre la carte en relief" aria-label="Mettre la carte en relief">3D</button>
         <button type="button" id="meteo-btn" aria-pressed="false" title="Voir la météo et le ciel" aria-label="Voir la météo et le ciel"><svg class="ic"><use href="#i-meteo"/></svg></button>
         <button type="button" id="rue-btn" aria-pressed="false" title="Voir les photos prises au sol" aria-label="Voir les photos prises au sol"><svg class="ic"><use href="#i-bonhomme"/></svg></button>
+        <button type="button" id="tel-btn" aria-pressed="false" title="Regarder en bougeant le téléphone" aria-label="Regarder en bougeant le téléphone"><svg class="ic"><use href="#i-tourner"/></svg></button>
+        <button type="button" id="cam-btn" aria-pressed="false" title="Nom des montagnes avec la caméra" aria-label="Nom des montagnes avec la caméra" hidden><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
 
       <div class="bl">
@@ -512,6 +514,7 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
         <section class="pop-sec" data-tab="base">
           <p class="note first">Le dessin de la carte (un seul à la fois).</p>
           <div class="base-grid" id="base-grid"></div>
+          <p class="note" id="lp-sources"></p>
         </section>
         <section class="pop-sec" data-tab="grid" hidden>
           <p class="note first">Quadrillage affiché sur la carte et imprimé avec elle. La taille des cases suit l’échelle.</p>
@@ -703,7 +706,7 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
 <script src="js/astres.js?v=__V__"></script>
 <script src="js/satellite.js?v=__V__"></script>
 <script src="js/neige.js?v=__V__"></script>
-<script src="js/avions.js?v=__V__"></script>
+<script src="js/rues.js?v=__V__"></script>
 <script src="js/reperes.js?v=__V__"></script>
 <script src="js/telephone.js?v=__V__"></script>
 <script src="js/calage.js?v=__V__"></script>

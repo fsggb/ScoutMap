@@ -1,5 +1,5 @@
   /* ==== src/app/16-telephone.js : l'interface sur téléphone ====
-     Une carte plein écran, la recherche en haut, trois boutons à droite, une fiche en bas (toujours au même endroit, elle dit quoi faire)
+     Une carte plein écran, la recherche en haut, une barre d'outils à droite, une fiche en bas (toujours au même endroit, elle dit quoi faire)
      et quatre onglets fixes : Carte, Mes tracés, Partage, Menu. « Carte » ramène toujours à la carte. Sur ordinateur, rien de tout ceci. */
   var INVITE = VIEWER && !!window.SM_LIVE_ROOM;   // invité d'un partage en direct : même écran, sans ce qui modifie le tracé
   function MOB() { return isMobile() && (!VIEWER || INVITE); }
@@ -17,6 +17,7 @@
   function mobConsigne() {
     var n = S.mode === 'az' ? S.az.pts.length : S.route.wps.length;
     if (!n) return 'Touchez la carte pour poser le départ.';
+    if (S.mode === 'route' && segOf() === 'az') return azConsigne('touchez');
     if (n === 1) return 'Touchez la carte pour poser le point suivant.';
     return '';
   }
@@ -28,7 +29,8 @@
     if (INVITE) {
       h = '<div class="mf-tete"><b>' + esc(n ? d.name || 'Carte partagée' : 'Partage en direct') + '</b><small>' + esc(n ? (jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres()) : 'La carte du chef apparaîtra ici.') + '</small></div><div class="mf-l">' +
         (n ? '<button type="button" class="mf-b" data-m="cadrer">' + ic('target') + 'Voir tout</button>' : '') + '<button type="button" class="mf-b fort" data-m="partage">' + ic('people') + 'Messages</button></div>';
-    } else if (jeu) {
+    } else if (window.SMRues && SMRues.actif()) h = '<div class="mf-l"><p class="mf-txt">' + esc(SMRues.consigne()) + '</p><button type="button" class="mf-b fort" data-m="rues-fin">Terminer</button></div>';
+    else if (jeu) {
       var g = window.SM && SM.game, b = g && g.hintBtn ? g.hintBtn() : '', sel = g && g.hasSel && g.hasSel();
       if (!sel) document.body.classList.remove('m-style');
       h = sel ? '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="jeu-sup" aria-label="Supprimer l’élément">' + ic('trash') + '</button><button type="button" class="mf-b" data-m="jeu-style">Apparence</button><button type="button" class="mf-b fort" data-m="jeu-ok">Terminer</button></div>'
@@ -117,6 +119,7 @@
     else if (a === 'alertes') showSub('notif');
     else if (a === 'partage') mobAller('share');
     else if (a === 'cadrer') { var b = layerBounds(S.mode); if (b && b.isValid && b.isValid()) fit(b, { maxZoom: 17 }); }
+    else if (a === 'rues-fin') SMRues.montrer(false);
     else if (a === 'jeu-fin') SM.game.hintAction();
     else if (a === 'jeu-sup') { SM.game.deleteSel(); mobFiche(); }
     else if (a === 'jeu-style') document.body.classList.toggle('m-style');

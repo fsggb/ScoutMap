@@ -6,6 +6,8 @@
      les autres sont des serveurs de tuiles libres (OpenStreetMap…) réservés à la consultation. */
   var LAYERS = {
     plan: { base: true, ign: true, label: 'Plan IGN', l: 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', f: 'png', n: 19 },
+    // Nouveau plan de l'IGN, dessiné avec le LiDAR HD. Encore à l'essai chez eux : sans noms de lieux et sans la Bretagne, complétés par planHD().
+    planhd: { base: true, ign: true, peint: planHD, label: 'Plan IGN HD (essai)', n: 18, vignette: 'https://data.geopf.fr/tms/1.0.0/IGNF_PLAN-IGN-HD/12/2126/1458.jpeg' },
     ortho: { base: true, ign: true, label: 'Photographies', l: 'ORTHOIMAGERY.ORTHOPHOTOS', f: 'jpeg', n: 19 },
     otm: { base: true, label: 'Topo (OpenTopoMap)', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', n: 17,
       attr: OSMA + ' contributors · © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' },
@@ -22,26 +24,24 @@
     cassiniroi: { base: true, ign: true, label: 'Cassini, exemplaire du roi', l: 'AN-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', f: 'jpeg', n: 14 },
     carte1950: { base: true, ign: true, label: 'Carte de 1950', l: 'GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', f: 'jpeg', n: 15 },
     photo1950: { base: true, ign: true, label: 'Photos aériennes 1950-65', l: 'ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', f: 'png', n: 18 },
-    // Fond LiDAR : dessiné sur l'appareil, formes du LiDAR et couleurs de la photo aérienne (js/altitudes.js). « l » : image de secours de l'IGN (hors connexion).
-    lidarsurf: { base: true, ign: true, lidar: 'surf', label: 'LiDAR en relief', l: 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, vignette: 'assets/fond-lidar.jpg' },
     contour: { ign: true, label: 'Courbes de niveau', icon: 'contour', l: 'ELEVATION.CONTOUR.LINE', f: 'png', n: 18, o: { minZoom: 12, opacity: 0.9 } },
     shade: { ign: true, label: 'Ombrage du relief', icon: 'shade', l: 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 15, o: { opacity: 0.55 } },
-    lidar: { ign: true, label: 'Relief LiDAR HD', icon: 'mountain', l: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', f: 'png', n: 18, o: { opacity: 0.55 } },
     slope: { ign: true, label: 'Pentes', icon: 'slope', l: 'ELEVATION.SLOPES', f: 'jpeg', n: 14, o: { minZoom: 6, opacity: 0.5 } },
     cadastre: { ign: true, label: 'Cadastre', icon: 'parcel', l: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS', f: 'png', n: 19, o: { minZoom: 12, opacity: 0.85 } },
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
-    avions: { label: 'Avions en direct', icon: 'plane', vector: true, attente: true, n: 19, o: {} },   // attente : caché tant que le relais du serveur n'est pas en service
+    // rues où l'on peut voir une photo au sol : affichées par le bouton des photos (js/rues.js), pas dans la liste des informations
+    rues: { interne: true, label: 'Photos au sol', peint: function (z, x, y) { return SMRues.tuile(z, x, y); }, n: 19, attr: 'Photos : <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>', o: { minZoom: 12, opacity: 0.85 } },
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
   };
   var BASES = Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base; });
-  var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base; });
-  try { if (localStorage.getItem('scoutmap.essai')) delete LAYERS.avions.attente; } catch (e) { /* réglage illisible */ }
-  OVERS = OVERS.filter(function (k) { return !LAYERS[k].attente; });
+  var OVERS = Object.keys(LAYERS).filter(function (k) { return !LAYERS[k].base && !LAYERS[k].interne; });
   function srcUrl(key, z, x, y) {
     var d = LAYERS[key];
     if (d.scan) return s25ProxyUrl(z, x, y);   // SCAN 25 : serveur de tuiles ScoutHub (utilisé pour l'enregistrement hors connexion)
+    if (d.interne) return '';
+    if (d.peint) return srcUrl('plan', z, x, y);   // hors connexion, le plan ordinaire prend le relais
     if (d.url) return d.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
     return GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=' + d.l + '&STYLE=normal&FORMAT=image/' + d.f +
       '&TILEMATRIXSET=PM&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x;
@@ -261,24 +261,32 @@
       return s25Fetch(z, x, y).then(function (d) { return fetch('data:image/jpeg;base64,' + d); }).then(function (r) { return r.blob(); });
     });
   }
-  function lidarLayer(d, extra) {
-    var G = L.GridLayer.extend({ createTile: function (co, done) {
-      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
-      SMAlti.dessin(d.lidar, co.z, co.x, co.y).then(function (im) { cv.getContext('2d').putImageData(im, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
-      return cv;
-    } });
-    return new G(Object.assign({ maxZoom: 19, maxNativeZoom: d.n, attribution: ATTR, keepBuffer: 1 }, extra || {}));
+  // Une tuile du Plan IGN HD : le dessin (ou le plan ordinaire là où il manque) et les noms de lieux par-dessus
+  function planHD(z, x, y) {
+    function img(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.blob(); }).then(createImageBitmap); }
+    var hd = img('https://data.geopf.fr/tms/1.0.0/IGNF_PLAN-IGN-HD/' + z + '/' + x + '/' + y + '.jpeg').then(function (a) {
+      return img(GP + '/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALNAMES.NAMES&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_6_18&TILEMATRIX=' + z + '&TILEROW=' + y + '&TILECOL=' + x).catch(function () { return null; }).then(function (n) { return [a, n]; });
+    });
+    return hd.catch(function () { return img(srcUrl('plan', z, x, y)).then(function (p) { return [p]; }); }).then(function (l) {
+      var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256;
+      l.forEach(function (i) { if (i) g.drawImage(i, 0, 0, 256, 256); }); return c;
+    });
   }
+  // Couche dont chaque tuile est dessinée sur l'appareil par « peint »
+  var CouchePeinte = L.TileLayer.extend({ createTile: function (co, done) {
+    var cv = document.createElement('canvas'), z = this._getZoomForUrl();
+    this.options.peint(z, co.x, co.y).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
+    return cv;
+  } });
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
-    if (d.lidar && window.SMAlti && navigator.onLine) return lidarLayer(d, extra);
-    var layer = L.tileLayer(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
-      maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous',
+    var layer = new (d.peint ? CouchePeinte : L.TileLayer)(srcUrl(key, '{z}', '{x}', '{y}'), Object.assign({
+      maxZoom: 19, maxNativeZoom: d.n - off, tileSize: 256 / Math.pow(2, off), zoomOffset: off, attribution: d.attr || ATTR, keepBuffer: 2, crossOrigin: 'anonymous', peint: d.peint,
       subdomains: 'abc'
     }, d.o || {}, extra || {}));
     // Une tuile en erreur (panne ponctuelle du serveur) est redemandée jusqu'à 3 fois : pas de trou sur une carte imprimée.
-    layer.on('tileerror', function (e) {
+    if (!d.peint) layer.on('tileerror', function (e) {
       var t = e.tile; t._retry = (t._retry || 0) + 1;
       if (t._retry <= 3) setTimeout(function () { var u = t.src; t.src = ''; t.src = u; }, 500 * t._retry);
     });

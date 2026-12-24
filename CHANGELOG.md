@@ -3,6 +3,19 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 3.0.0 (24 décembre 2026)
+
+Tout a été repris pour ne faire qu'une seule application, avec les mêmes gestes et les mêmes boutons partout.
+
+- **Les mêmes gestes partout** (carte, 3D, ciel, photos) : un doigt déplace, deux doigts zooment, tournent et inclinent. À l'ordinateur : clic droit, ou Maj + flèches.
+- **La carte à plat tourne avec deux doigts**, sans passer en 3D. Le bouton Nord la remet droite.
+- **En 3D, on peut toujours lever les yeux vers le ciel**, même sans la météo : continuez d'incliner. Le ciel du moment apparaît tout seul.
+- **Azimut au milieu d'un itinéraire** : outil Azimut, touchez le tracé là où il doit partir, puis l'arrivée. Si l'arrivée est aussi sur le tracé, l'azimut remplace ce morceau. L'application dit toujours d'où part l'azimut.
+- **Photos au sol : on voit d'abord où il y en a.** Le bouton colorie en bleu les rues photographiées ; touchez l'endroit voulu.
+- **Téléphone : beaucoup plus de place pour la carte.** Une seule barre d'outils, des dessins à la place des textes, la météo sur un petit bandeau collé en bas. Les sources sont rangées dans « Fonds et informations ».
+- **Plan IGN HD (essai)** : le nouveau plan de l'IGN, dessiné avec le LiDAR HD. Là où il n'existe pas encore (la Bretagne par exemple), le plan ordinaire prend le relais. Il remplace les deux fonds LiDAR.
+- **Retiré** : les avions en direct (jamais mis en service, travail conservé dans `docs/avions`).
+
 ## 2.28.0 (23 décembre 2026)
 
 - **Regarder le ciel sans bouton** : avec la météo, inclinez la carte vers le haut et continuez, vous levez les yeux vers le ciel. Regardez vers le sol, et vous revenez à la carte. Touchez un endroit du paysage pour vous y rendre.

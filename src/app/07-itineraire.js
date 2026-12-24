@@ -285,7 +285,7 @@
       routeLinks.push(L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { interactive: false, icon: L.divIcon({ className: 'az-label', html: '<span>' + m.az + '° · ' + G.fmtDist(m.dist) + '</span>', iconSize: [0, 0] }) }).addTo(gRoute));
     });
     S.route.wps.forEach(function (q) { if (q.anchor) { var ln = L.polyline([[q.lat, q.lon], [q.anchor.lat, q.anchor.lon]], { color: S.route.color, weight: 3, opacity: 0.95, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(gRoute); routeLinks.push(ln); } });
-    var d = S.route, w = d.wps, closable = RT.tool === 'route' && w.length >= 3 && !d.loop;
+    var d = S.route, w = d.wps, closable = RT.tool === 'route' && segOf() !== 'az' && w.length >= 3 && !d.loop;
     w.forEach(function (p, i) {
       var m = L.marker([p.lat, p.lon], { draggable: !VIEWER && !EDITLOCK, icon: pin(lblOf(d, i), clsOf(d, i), i === 0 && closable ? 'closable' : ''), zIndexOffset: 1000 }).addTo(gRoute);
       m.bindTooltip(i === 0 && closable ? 'Cliquer pour fermer la boucle' : esc(nameOf(d, i)), { direction: 'top', offset: [0, -14] });
@@ -296,7 +296,7 @@
         if (old.az) S.route.wps[i].az = true;
         renderWpList(); computeRoute(); persist(); fillPlaces(S.route); ensureAnchor(S.route.wps[i]); reorderFree(S.route.wps[i]);
       });
-      m.on('click', function () { if (i === 0 && closable) closeLoop(); select('route', i, true); });
+      m.on('click', function () { if (RT.tool === 'route' && segOf() === 'az') { azTouche([p.lat, p.lon], i, true); return; } if (i === 0 && closable) closeLoop(); select('route', i, true); });
       m.on('contextmenu', function (e) { L.DomEvent.stop(e); select('route', i, true); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, routePtMenu(i)); });
       routeMarkers.push(m);
     });
@@ -479,14 +479,14 @@
       });
     }, 250);
   }
-  // Placer le point suivant par azimut (degrés, boussole) et distance, depuis le dernier point de l'itinéraire
+  // Placer le point suivant par azimut (degrés, boussole) et distance, depuis le point choisi (sinon le dernier)
   $('#raim-add').addEventListener('click', function () {
     var w = S.route.wps, az = parseFloat(String($('#raim-az').value).replace(',', '.')), d = parseFloat(String($('#raim-d').value).replace(',', '.'));
     if (!w.length) { toast('Posez d’abord le point de départ sur la carte.', { kind: 'warn' }); return; }
     if (!isFinite(az) || az < 0 || az > 360) { toast('Azimut : un nombre de degrés entre 0 et 360.', { kind: 'warn' }); return; }
     if (!isFinite(d) || d <= 0 || d > 50000) { toast('Distance : un nombre de mètres (jusqu’à 50 km).', { kind: 'warn' }); return; }
-    var last = w[w.length - 1], p = G.fromMagAz([last.lat, last.lon], az % 360, d);
-    addWp(p, null, null, 'az'); $('#raim-d').value = ''; $('#raim-d').focus();
+    var de = azDepart(), p = G.fromMagAz([w[de].lat, w[de].lon], az % 360, d);
+    addWp(p, null, de + 1, 'az'); AZD = 'suite'; updateHint(); $('#raim-d').value = ''; $('#raim-d').focus();
     panToIfHidden(L.latLng(p[0], p[1]));
   });
   $('#raim-d').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#raim-add').click(); } });

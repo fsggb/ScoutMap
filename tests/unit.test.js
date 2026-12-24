@@ -323,14 +323,6 @@ test('changement de nom de ScoutHub : les deux adresses sont prévues partout', 
   assert.match(html, /function hubAutre/); assert.match(lit('sw.js'), /\(ScoutHub\|intranet\)/); assert.match(lit('src/app/01-fonds-scan25.js'), /\/intranet\/config\.js/);
 });
 
-test('avions : position entre deux réponses et direction du regard', () => {
-  const A = require('../js/avions.js'), l = A.lire({ t: 1e6, avions: [['AF1', 'A320', 48, 2, 10000, 900, 90, 0], ['X', '', null, 'a']] });
-  assert.equal(l.length, 1, 'ligne illisible écartée');
-  const p = A.avancer(l[0], 1e6 + 40000), km = (p.lon - 2) * 111.32 * Math.cos(48 * Math.PI / 180); assert.ok(Math.abs(km - 10) < 0.1 && Math.abs(p.lat - 48) < 1e-6, '900 km/h pendant 40 s : 10 km vers l’est');
-  const v = A.vu({ lat: 48.1, lon: 2, alt: 10000 }, { lat: 48, lon: 2, alt: 0 }); assert.ok(Math.abs(v.cap) < 0.01 && v.haut > 40 && v.haut < 43, 'au nord, à 42° : ' + v.haut);
-  assert.ok(A.vu({ lat: 52, lon: 2, alt: 10000 }, { lat: 48, lon: 2, alt: 0 }).haut < 0, 'à 445 km, caché par la rondeur de la Terre'); assert.deepEqual(A.lire(null), []);
-});
-
 test('sommets : nommés seulement si rien ne les cache, et champ de la caméra', () => {
   const R = require('../js/reperes.js'), o = { lat: 45, lon: 6, alt: 502 }, nord = (km) => 45 + km / 111.195;
   const l = [{ nom: 'Proche', imp: 3, lat: nord(4), lon: 6 }, { nom: 'Caché', imp: 1, lat: nord(9), lon: 6 }, { nom: 'Géant', imp: 1, lat: nord(20), lon: 6 }];
@@ -351,4 +343,17 @@ test('caméra : l’erreur de la boussole est retrouvée d’après la ligne de 
   const m = C.caler(C.crete(px, w, h), w, h, H, { cap: 163, haut: 7, champ: 64 }, 35, 7);
   assert.ok(m.sur); assert.ok(Math.abs(m.dc + 13) <= 1, 'cap ' + m.dc); assert.ok(Math.abs(m.dh - 2) < 1, 'hauteur ' + m.dh);
   const plat = C.caler(C.crete(px, w, h), w, h, new Float32Array(720), { cap: 163, haut: 7, champ: 64 }, 35, 7); assert.ok(!plat || !plat.sur, 'horizon plat : rien à caler');
+});
+
+test('gestes : deux doigts qui tournent et s’écartent', () => {
+  const G = require('../js/gestes.js'), p = [[-50, 0], [50, 0]], q = [[0, -100], [0, 100]], e = G.entre(p, q);
+  assert.ok(Math.abs(e.zoom - 2) < 1e-9 && Math.abs(Math.abs(e.deg) - 90) < 1e-9, JSON.stringify(e));
+});
+
+test('rues photographiées : lecture d’une tuile vectorielle', () => {
+  const lire = require('../js/rues.js').lire;
+  const bloc = (n, o) => [n << 3 | 2, o.length, ...o], nom = [...Buffer.from('sequences')];
+  const formes = bloc(4, [9, 0, 0, 10, 128, 32, 0]), couche = [...bloc(1, nom), ...bloc(2, formes), 40, 128, 32];
+  assert.deepEqual(lire(Uint8Array.from(bloc(3, couche)).buffer), [[0, 0, 0.5, 0]]);
+  assert.deepEqual(lire(new ArrayBuffer(0)), []);
 });

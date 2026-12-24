@@ -257,7 +257,7 @@
         })();
       });
       setTimeout(fin, 90000);   // toutes les feuilles chargent en même temps : on laisse plus de temps
-      Object.keys(SM.LAYERS).forEach(function (k) { var d = SM.LAYERS[k]; if (!d.base && !d.vector && SM.ovOn(k) && (!o.ignOnly || d.ign) && (k !== 'hiking' || SM.hikeFailed())) SM.tile(k, off).addTo(m); });
+      Object.keys(SM.LAYERS).forEach(function (k) { var d = SM.LAYERS[k]; if (!d.base && !d.vector && !d.interne && SM.ovOn(k) && (!o.ignOnly || d.ign) && (k !== 'hiking' || SM.hikeFailed())) SM.tile(k, off).addTo(m); });
     });
     m._ready._tiles = true;   // (l'aperçu n'attend pas ces tuiles feuille par feuille)
     docMaps.push(m); return m;

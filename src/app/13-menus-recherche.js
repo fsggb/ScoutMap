@@ -60,13 +60,16 @@
   }
   function routeLineMenu(latlng) {
     var p = [latlng.lat, latlng.lng];
+    var lg = RT.route ? legOfSeg(RT.route, nearestSegment(RT.route.line, p)) : -1, fin = S.route.wps[lg + 1];
     return [
-      { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p); } },
+      { t: 'Ajouter une étape ici', i: 'pin', a: function () { insertOnRoute(p, true); } },
+      { t: 'Partir d’ici à la boussole', i: 'compass', a: function () { insertOnRoute(p, true); var s = SEL; S.route.seg = 'az'; setTool('route'); SEL = s; applySel(); AZD = 'pose'; updateHint(); } }
+    ].concat(fin ? [fin.az ? { t: 'Refaire ce tronçon par les chemins', i: 'route', a: function () { setDirect(lg + 1, false); } } : { t: 'Refaire ce tronçon à la boussole', i: 'compass', a: function () { setDirect(lg + 1, 'az'); } }] : [], [
       { t: 'Inverser le sens', i: 'swap', a: reverseRoute },
       { t: 'Simulation du parcours…', i: 'play', a: simOpen },
       { t: 'Survol en 3D', i: 'mountain', a: survol },
       { t: 'Feuille de route en PDF…', i: 'printer', a: function () { openPdf('simple'); } }
-    ].concat(commonPt(p));
+    ], commonPt(p));
   }
   function storedMenu(id) {
     var key = 'L' + id;

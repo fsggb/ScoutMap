@@ -125,7 +125,7 @@
     SM3D.vol([lat, lon], Math.abs(dx) + Math.abs(dy) < 1e-7 ? null : Math.atan2(dx, dy) * 180 / Math.PI, VOL.haut, dt, SIM.rec ? null : VOL.regard);
   }
   // Tourner le téléphone pour regarder autour de soi pendant le survol ; la position du téléphone au départ correspond à « droit devant ».
-  var bTel = document.createElement('button'); bTel.type = 'button'; bTel.id = 'vol-tel'; bTel.className = 'ci-b'; bTel.innerHTML = ic('compass') + '<span>Bouger le téléphone</span>'; bTel.setAttribute('aria-pressed', false); $('#mapwrap').appendChild(bTel);
+  var bTel = $('#tel-btn');
   function volTelephone(oui) {
     function pose(v) { bTel.classList.toggle('on', v); bTel.setAttribute('aria-pressed', v); }
     if (!oui) { VOL.regard = null; if (VOL.sansTel) VOL.sansTel(); VOL.sansTel = null; pose(false); return; }
@@ -137,7 +137,6 @@
       requestAnimationFrame(function () { prevu = false; if (SIM.trace && !SIM.playing && !VOL.boucle && VOL.regard) volCamera(0); });
     }, function () { volTelephone(false); bTel.hidden = true; toast('Ce téléphone ne donne pas son orientation.', { kind: 'info' }); }).then(function (f) { if (!SIM.trace || VOL.sansTel) { f(); return; } VOL.sansTel = f; pose(true); }).catch(function () { toast('Accès aux capteurs refusé.', { kind: 'info' }); });
   }
-  bTel.addEventListener('click', function () { volTelephone(!VOL.sansTel); });
   function survol() {
     if (!currentProfile) { toast('Tracez d’abord un itinéraire (ou des azimuts) pour le survoler.'); return; }
     if (!window.SM3D) return;
@@ -253,7 +252,7 @@
     lays.sort(function (a, b) { return (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0); });
     lays.forEach(function (lay) {
       var op = parseFloat(getComputedStyle(lay).opacity); ctx.globalAlpha = isNaN(op) ? 1 : op;
-      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (LiDAR)
+      [].forEach.call(lay.querySelectorAll('.leaflet-tile'), function (img) {   // image, ou dessin fait sur l'appareil (Plan IGN HD)
         if (img.tagName === 'IMG' && (!img.complete || !img.naturalWidth)) return;
         var r = img.getBoundingClientRect();
         ctx.drawImage(img, Math.floor(r.left - mr.left), Math.floor(r.top - mr.top), Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);

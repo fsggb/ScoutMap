@@ -168,7 +168,7 @@
   // ---------- Outils, panneau, rail ----------
   function setTool(t) {
     if (EDITLOCK && t !== 'pan') t = 'pan';
-    RT.tool = t;
+    RT.tool = t; AZD = '';
     var c = map.getContainer();
     c.classList.toggle('tool-draw', t !== 'pan' && t !== 'game'); c.classList.toggle('tool-pan', t === 'pan'); c.classList.toggle('tool-game', t === 'game');
     renderRouteMarkers(); renderAz(); updateHint(); updateEditUi(); syncRbar();
@@ -206,9 +206,8 @@
       var t = b.dataset.rt;
       var curOn = RT.tool === 'route' && (segOf() === 'az' ? 'az' : 'route') === t;
       if (curOn) { setTool('pan'); return; }
-      S.route.seg = t; persist();
+      S.route.seg = t; AZD = ''; persist();
       if (RT.tool !== 'route') setTool('route'); else { syncRbar(); updateHint(); }
-      if (t === 'az' && S.route.wps.length) toast('Azimut : le prochain point sera relié en ligne droite, avec son azimut et sa distance. Vous pouvez aussi le placer par azimut et distance dans le panneau.', { level: 'discret' });
     });
   });
   document.addEventListener('keydown', function (e) {
@@ -321,12 +320,17 @@
     if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
   }
 
+  function azConsigne(verbe) {
+    var n = S.route.wps.length, de = azDepart(), nom = lblOf(S.route, de);
+    if (n > 1 && !AZD) return 'Azimut depuis ' + nom + ' : ' + verbe + ' l’arrivée. Pour partir d’ailleurs, ' + verbe + ' d’abord le tracé.';
+    return 'Azimut depuis ' + nom + ' : ' + verbe + ' l’arrivée, sur la carte ou sur le tracé.';
+  }
   function hintText() {
     var r = S.rail, n = S.route.wps.length;
     if (r === 'route') {
       var sg = segOf();
       if (sg === 'spot') return 'Point seul : cliquez pour poser un repère isolé (il n’est relié à aucun chemin) · Échap : terminer.';
-      if (n >= 1 && sg === 'az') return 'Azimut : cliquez le point suivant (ligne droite avec azimut et distance) · Échap : terminer.';
+      if (n >= 1 && sg === 'az') return azConsigne('cliquez');
       if (n >= 1 && sg === 'direct') return 'Ligne droite : cliquez le point suivant (à vol d’oiseau) · Échap : terminer.';
       if (S.route.loop) return n === 0 ? 'Boucle : cliquez sur la carte pour poser le départ.' : 'Ajoutez des points de passage : le retour au départ est automatique.';
       if (n === 0) return 'Cliquez sur la carte pour poser le départ (A).';
@@ -339,7 +343,9 @@
   function updateHint() {
     var el = $('#toolhint'), r = S.rail; mobFiche();
     if (!S.mode || VIEWER || ($('#home') && !$('#home').hidden)) { el.hidden = true; return; }
-    el.classList.toggle('is-game', r === 'game');
+    var rues = !!window.SMRues && SMRues.actif(), az = r === 'route' && RT.tool === 'route' && segOf() === 'az' && S.route.wps.length > 0;
+    el.classList.toggle('is-game', r === 'game' || rues || az);   // sur ordinateur, la consigne n'apparaît que lorsqu'elle est utile
+    if (rues) { el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-bonhomme"/>'; $('#hint-txt').textContent = SMRues.consigne().replace('Touchez', 'Cliquez'); $('#hint-btn').textContent = 'Terminer'; $('#hint-btn').hidden = false; return; }
     if (r === 'game' && window.SM && SM.game) {
       el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-flag"/>';
       $('#hint-txt').textContent = SM.game.hint(); $('#hint-btn').textContent = SM.game.hintBtn(); $('#hint-btn').hidden = !SM.game.hintBtn();
@@ -372,5 +378,5 @@
     ['#wps', '#wps-empty', '#wps-help'].forEach(function (s) { $(s).classList.toggle('collapsed', c); });
     $('#wps-toggle').innerHTML = ic(c ? 'chev-down' : 'chev-up'); $('#wps-toggle').title = c ? 'Afficher la liste des points' : 'Réduire la liste des points';
   }
-  $('#hint-btn').addEventListener('click', function () { if (S.rail === 'game' && window.SM && SM.game) { SM.game.hintAction(); return; } setTool(RT.tool === 'pan' ? S.rail : 'pan'); });
+  $('#hint-btn').addEventListener('click', function () { if (window.SMRues && SMRues.actif()) { SMRues.montrer(false); return; } if (S.rail === 'game' && window.SM && SM.game) { SM.game.hintAction(); return; } setTool(RT.tool === 'pan' ? S.rail : 'pan'); });
 

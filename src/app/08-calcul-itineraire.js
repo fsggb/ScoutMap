@@ -258,6 +258,7 @@
     routeLine.on('click', function (e) {
       if (RT.tool !== 'route') return;
       L.DomEvent.stopPropagation(e);
+      if (segOf() === 'az') { azTouche([e.latlng.lat, e.latlng.lng], null, true); return; }
       insertOnRoute([e.latlng.lat, e.latlng.lng]);
     });
     routeLine.on('contextmenu', function (e) { L.DomEvent.stop(e); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, routeLineMenu(e.latlng)); });
@@ -268,11 +269,36 @@
     routeMarkers.forEach(function (m) { m.setZIndexOffset(1000); });
   }
   // Insère un point dans le tronçon du tracé le plus proche : la numérotation suit l'ordre de passage.
-  function insertOnRoute(p) {
+  function insertOnRoute(p, simple) {
     var r = RT.route, s = nearestSegment(r.line, p), leg = legOfSeg(r, s);
     var dir = (r.directs || []).some(function (u) { return s >= u.from && s < u.to; });   // le point cliqué sur un tronçon en ligne droite est lui aussi en ligne droite
     var at = Math.min(leg + 1, S.route.wps.length), nx = S.route.wps[at];
-    addWp(p, null, at, dir ? (nx && nx.az ? 'az' : 'direct') : (segOf() === 'route' ? null : segOf()));
+    addWp(p, null, at, dir ? (nx && nx.az ? 'az' : 'direct') : (simple || segOf() === 'route' ? null : segOf()));
+  }
+  /* À la boussole. L'azimut part du point choisi (sinon du dernier). Toucher le tracé, ou un de ses points, choisit d'où il part ;
+     toucher ensuite la carte pose son arrivée. Si l'arrivée est elle aussi sur le tracé, l'azimut remplace ce morceau.
+     AZD : '' (rien de choisi), 'pose' (départ choisi du doigt), 'suite' (on enchaîne depuis l'azimut qu'on vient de poser). */
+  var AZD = '';
+  function azDepart() { var n = S.route.wps.length; return SEL && SEL.k === 'route' && SEL.i < n ? SEL.i : n - 1; }
+  function azTouche(p, i, dessus) {
+    var w = S.route.wps, de = azDepart(), leg = 0;
+    if (!w.length) { addWp(p); updateHint(); return; }
+    if (i == null && !(dessus && RT.route)) { addWp(p, null, de + 1, 'az'); AZD = 'suite'; updateHint(); return; }
+    if (i == null) leg = legOfSeg(RT.route, nearestSegment(RT.route.line, p));
+    var apres = i == null ? leg >= de : i > de;
+    if (!AZD || (AZD === 'suite' && !apres)) {   // départ
+      if (i == null) insertOnRoute(p, true); else select('route', i, true);
+      AZD = 'pose'; updateHint(); return;
+    }
+    if (i === de) return;
+    if (i === 0 && de === w.length - 1 && w.length > 2 && !S.route.loop) { AZD = ''; closeLoop(); return; }
+    // arrivée sur le tracé : les étapes sautées sont retirées
+    var but = w[i], fin = i, q = null;
+    if (i == null) { var nx = w[leg + 1]; q = { lat: p[0], lon: p[1] }; if (!apres && nx && nx.direct) { q.direct = true; if (nx.az) q.az = true; } fin = leg + 1; w.splice(fin, 0, q); if (!apres) de++; but = q; }
+    var vers = apres ? but : w[de], ot = apres ? w.splice(de + 1, fin - de - 1) : w.splice(fin + 1, de - fin - 1);
+    vers.direct = true; vers.az = true; AZD = '';
+    renderRouteMarkers(); computeRoute(); persist(); fillPlaces(S.route); select('route', w.indexOf(but), true); updateHint();
+    if (ot.length) toast(ot.length > 1 ? ot.length + ' étapes remplacées par l’azimut.' : 'Une étape remplacée par l’azimut.', { action: { label: 'Annuler', fn: undoAction } });
   }
   // Segment du tracé le plus proche d'un point (distance au segment, pas au sommet : un clic près d'une jonction ne change pas de tronçon).
   function nearestSegment(line, p) {

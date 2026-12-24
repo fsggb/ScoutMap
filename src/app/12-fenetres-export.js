@@ -11,7 +11,7 @@
     Promise.all(jobs).catch(function () {}).then(function () { toast('Mise à jour… rechargement'); setTimeout(function () { location.reload(); }, 400); });
   }
   function togglePop(id, force) {
-    if (id === 'layer-pop') loadThumbs();
+    if (id === 'layer-pop') { loadThumbs(); $('#lp-sources').innerHTML = 'Sources : ' + attrCtl.getContainer().innerHTML; }
     if (id === 'off-pop' && window.SM && SM.offRender) SM.offRender();
     ['layer-pop', 'scale-pop', 'off-pop'].forEach(function (p) { $('#' + p).hidden = p !== id ? true : (force ? false : !$('#' + p).hidden); });
   }
@@ -31,7 +31,7 @@
   });
   $('#ov-grid').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.ov[b.dataset.ov] = !S.ov[b.dataset.ov]; applyLayers(); persist(); } });
   // Groupes de fonds : cartes actuelles, photographies, cartes anciennes (du plus récent au plus ancien)
-  var BASEGROUPS = [['Cartes actuelles', ['plan', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Relief LiDAR', ['lidarsurf']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
+  var BASEGROUPS = [['Cartes actuelles', ['plan', 'planhd', 'scan25', 'otm', 'osm', 'osmfr', 'cyclosm']], ['Photographies aériennes', ['ortho', 'esri', 'photo1950']], ['Cartes anciennes', ['carte1950', 'etat', 'cassiniroi', 'cassini']]];
   var BASEYEAR = { carte1950: '≈ 1950', etat: '1820-1866', cassiniroi: 'XVIIIe siècle', cassini: 'XVIIIe siècle', photo1950: '1950-1965' };
   // Un fond est déconseillé quand l'échelle demandée oblige à l'agrandir bien au-delà de sa finesse d'origine
   function baseFit(k, scale, lat) {
@@ -43,8 +43,8 @@
   function baseOrdered() { var out = []; BASEGROUPS.forEach(function (g) { g[1].forEach(function (k) { if (LAYERS[k] && !LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); }); BASES.forEach(function (k) { if (!LAYERS[k].hidden && out.indexOf(k) < 0) out.push(k); }); return out; }
   function groupOf(k) { for (var i = 0; i < BASEGROUPS.length; i++) if (BASEGROUPS[i][1].indexOf(k) >= 0) return BASEGROUPS[i][0]; return 'Autres'; }
   window.SM_baseMeta = { groups: BASEGROUPS, year: BASEYEAR, fit: baseFit, ordered: baseOrdered, groupOf: groupOf };
-  // Choix par défaut : SCAN 25, photos aériennes récentes, puis le relief LiDAR ; tous les autres fonds sont dans « Tous les fonds de carte… ».
-  var BASE_MAIN = ['scan25', 'ortho', 'lidarsurf'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
+  // Choix par défaut : SCAN 25, photos aériennes récentes, puis le Plan IGN HD ; tous les autres fonds sont dans « Tous les fonds de carte… ».
+  var BASE_MAIN = ['scan25', 'ortho', 'planhd'], BASE_MAIN_LBL = { scan25: 'SCAN 25 (carte IGN)', ortho: 'Photos aériennes récentes' }, baseMore = false;
   function baseBtn(k, sc, lat, lbl) {
     var f = baseFit(k, sc, lat), name = lbl || LAYERS[k].label;
     return '<button type="button" data-base="' + k + '" class="' + (f.ok ? '' : 'poor') + '" title="' + esc(LAYERS[k].label + (BASEYEAR[k] ? ' (' + BASEYEAR[k] + ')' : '') + (f.ok ? '' : ' : ' + f.text)) + '"><img alt="" data-src="' + thumbUrl(k) + '"><span>' + esc(name) + '</span>' + (f.ok ? '' : '<i class="bg-w">Déconseillé à cette échelle</i>') + '</button>';
@@ -161,13 +161,16 @@
   map.on('click', function (e) {
     var p = [e.latlng.lat, e.latlng.lng];
     closePops();
+    if (window.SMRues && SMRues.actif()) { SMRues.toucher(e.latlng); return; }
     if (RT.tool === 'route') {
       // Un clic tout près du tracé insère le point dans le tronçon concerné (ordre de passage respecté).
       if (e.originalEvent && e.originalEvent.shiftKey && S.route.wps.length) { placeAs('direct', p); return; }
       var sg = segOf();
       if (sg === 'spot') { addSpot(p); return; }
-      if (RT.route && pixelDistToRoute(e.latlng) <= 14) insertOnRoute(p);
-      else if (sg !== 'route' && S.route.wps.length) addWp(p, null, null, sg);   // ligne droite ou azimut : le point reste là où on a cliqué
+      var pres = RT.route && pixelDistToRoute(e.latlng) <= (isMobile() ? 20 : 14);
+      if (sg === 'az') azTouche(p, null, pres);
+      else if (pres) insertOnRoute(p);
+      else if (sg !== 'route' && S.route.wps.length) addWp(p, null, null, sg);   // ligne droite : le point reste là où on a cliqué
       else { addWp(p); var nw = S.route.wps[S.route.wps.length - 1]; afterRoute(function () { return snapToChurch(nw); }).then(function () { reorderFree(nw); }); }
     }
     else if (RT.tool === 'az') addAz(p);
