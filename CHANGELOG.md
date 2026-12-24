@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 3.0.1 (24 décembre 2026)
+
+- **LiDAR de retour**, parmi les données supplémentaires : le fond « LiDAR en relief » dans « Tous les fonds de carte… », et « Relief LiDAR HD » dans les informations à superposer. Le bouton 3D met en relief les arbres et les bâtiments.
+
 ## 3.0.0 (24 décembre 2026)
 
 Tout a été repris pour ne faire qu'une seule application, avec les mêmes gestes et les mêmes boutons partout.

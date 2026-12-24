@@ -46,7 +46,7 @@
     var d = SM.LAYERS[k], t = d.peint ? ['peint://' + k + '/{z}/{x}/{y}'] : d.scan ? ['scan://s/{z}/{x}/{y}'] : null;
     if (!t) { var u = SM.srcUrl(k, '{z}', '{x}', '{y}'); t = u.indexOf('{s}') < 0 ? [u] : ['a', 'b', 'c'].map(function (s) { return u.replace('{s}', s); }); }
     // même netteté que la carte 2D (voir wantOff)
-    return { type: 'raster', tiles: t, tileSize: !SM.wantOff() ? 256 : 128, minzoom: d.scan ? 6 : 0, maxzoom: d.n };
+    return { type: 'raster', tiles: t, tileSize: d.lidar || !SM.wantOff() ? 256 : 128, minzoom: d.scan ? 6 : 0, maxzoom: d.n };
   }
   var OMBRE = { plan: 1, osm: 1, osmfr: 1, cyclosm: 1 };   // fonds sans ombrage dessiné : le nôtre fait ressortir le relief
   var vus = {}, terrain = '';
@@ -64,7 +64,7 @@
       vus[k] = veut[k];
     });
     gl.setLayoutProperty('ombre', 'visibility', OMBRE[SM.S.base] ? 'visible' : 'none'); neige();
-    var t = 'alti-alti';
+    var t = SM.LAYERS[SM.S.base].lidar ? 'alti-surf' : 'alti-alti';   // fond LiDAR : arbres et bâtiments en relief
     if (t !== terrain) { gl.setTerrain({ source: t, exaggeration: 1 }); if (!mobile) gl.terrain.meshSize = 192; altitudeSure(gl.terrain); terrain = t; }   // maillage plus serré sur ordinateur
   }
   // En arrivant d'un bond dans une région pas encore chargée, MapLibre croit le sol au niveau de la mer : il juge les montagnes
@@ -91,7 +91,7 @@
     return {
       version: 8, projection: { type: 'globe' },
       sources: {
-        'alti-alti': altiSource('alti', 15), ombre: altiSource('alti', 15),
+        'alti-alti': altiSource('alti', 15), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
         monde: { type: 'raster', tiles: [SM.srcUrl('ortho', '{z}', '{x}', '{y}')], tileSize: 256, maxzoom: 5 },
         traces: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 18, tolerance: 0.2 }
       },
