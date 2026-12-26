@@ -2019,3 +2019,4 @@ body.mob .ci-pl button{min-height:44px;padding:0 14px;font-size:15px}body.mob .c
 @media (prefers-reduced-motion:reduce){.ci-att i{animation-duration:4s}}
 .espace-toile{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.relief-gl.espace{background:#03061c}
 .set-prec{display:flex;gap:4px;max-width:420px;padding:4px;border-radius:14px;background:var(--navy-3)}.set-prec label{flex:1;position:relative;cursor:pointer}.set-prec input{position:absolute;opacity:0}.set-prec span{display:grid;place-items:center;min-height:44px;border-radius:11px;font-weight:600;color:#454a68}.set-prec input:checked+span{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,7,97,.22)}.set-prec input:focus-visible+span{outline:3px solid var(--gold)}
+.relief-gl.espace,.maplibregl-map.espace{background:#0b1026!important}.espace .ci-fond{visibility:hidden}

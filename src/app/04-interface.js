@@ -168,6 +168,7 @@
   // ---------- Outils, panneau, rail ----------
   function setTool(t) {
     if (EDITLOCK && t !== 'pan') t = 'pan';
+    if (t !== 'pan') { if (window.SMRues && SMRues.actif()) SMRues.montrer(false); if (window.SMCiel && SMCiel.ouvert()) SMCiel.fermer(); }   // reprendre le tracé, c'est quitter la météo ou les photos
     RT.tool = t; AZD = '';
     var c = map.getContainer();
     c.classList.toggle('tool-draw', t !== 'pan' && t !== 'game'); c.classList.toggle('tool-pan', t === 'pan'); c.classList.toggle('tool-game', t === 'game');

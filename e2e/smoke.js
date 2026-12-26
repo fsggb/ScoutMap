@@ -59,6 +59,9 @@ srv.listen(0, async () => {
     await t.waitForTimeout(1100); ok(await t.evaluate(() => !SM3D.enCours() && !SM.ovOn('soleil')), 'ciel et météo : la 3D et le soleil s’éteignent en sortant');
     await t.waitForTimeout(1100); await t.tap('#meteo-btn'); await t.waitForTimeout(60); await t.tap('#meteo-btn'); await t.waitForTimeout(1500); ok(await t.evaluate(() => !SM3D.enCours() && !document.querySelector('#ciel')), 'ciel et météo : fermée pendant le chargement, la 3D ne revient pas');
     ok(!(await vu('#ciel')) && await vu('#mfiche') && await t.getAttribute('#meteo-btn', 'aria-pressed') === 'false', 'ciel et météo : un deuxième appui ramène à la carte');
+    await t.evaluate(() => { SM.setTool('route'); SMCiel.ouvrir(); }); await t.waitForTimeout(500); const nb = await t.evaluate(() => SM.S.route.wps.length); await t.touchscreen.tap(180, 330); await t.waitForTimeout(500);
+    ok(await t.evaluate(n => SM.toolNow() === 'pan' && SM.S.route.wps.length === n, nb), 'consultation : la météo met le tracé en pause'); await t.evaluate(() => SMCiel.fermer()); ok(await t.evaluate(() => SM.toolNow()) === 'route', 'consultation : le tracé reprend en sortant');
+    await t.evaluate(() => { SMCiel.ouvrir(); SM.setTool('route'); }); ok(await t.evaluate(() => !SMCiel.ouvert() && SM.toolNow() === 'route'), 'consultation : reprendre le tracé ferme la météo'); await t.evaluate(() => SM.setTool('pan')); await t.waitForTimeout(1300);
     await t.tap('#rue-btn'); await t.waitForTimeout(400); ok(await t.evaluate(() => SMRues.actif() && /rue/.test(document.querySelector('#mfiche').textContent) && !document.querySelector('#ciel')), 'photos au sol : on montre d’abord où il y en a');
     ok(await t.evaluate(() => SM.navCloseTop() && !SMRues.actif()), 'photos au sol : Retour les range');
     // en 3D : un geste ordinaire ne lève jamais la tête et ne fait pas sauter la carte ; il faut pousser exprès, et l'on revient au même endroit

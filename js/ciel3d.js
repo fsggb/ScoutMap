@@ -111,12 +111,9 @@
     'float h=(p.z-h0)/uBas.z;float re=texture(uBruit,vec3((p.xy-uVent)/5200.,.4)).r*.65+texture(uBruit,vec3((p.xy-uVent)/1900.,.8)).g*.35;vec3 co=L*lu*ph*1.25+clair*mix(.55+.57*h,.82+.36*h,uAir.w*uClair)*mix(1.,.62+.8*re,uAir.w);co=min(co,vec3(.72))+(1.-exp(-max(co-.72,0.)*1.2))*.26;if(uMer>.5){vec2 qo=p.xy*vec2(1.,-1.);float ra=max(abs(p.x),abs(p.y)),ca=ra<11000.?texture(uOmbre,vec3(qo/24000.+.5,0.)).r:texture(uOmbre,vec3(qo/120000.+.5,1.)).r;vec2 z1=(p.xy-uVent)/1300.,z2=uSol.xy*.09;float pe=texture(uBruit,vec3(z1,.8)).g-texture(uBruit,vec3(z1+z2,.8)).g+.6*(texture(uBruit,vec3(z1*3.1,.3)).g-texture(uBruit,vec3(z1*3.1+z2,.3)).g);co=clair*(.62+.35*re)*.95+uCouSol*ca*(.2+.25*max(uSol.z,0.)+clamp(pe,-.3,.3)*.5);}float at=1.-exp(-de*uBas.w*dt);som+=co*at*T;kl+=t*at*T;sk+=at*T;T*=1.-at;if(T<.02)break;}\n' +
     'float al=1.-T;if(al>.001){float k=kl/max(sk,.0001);float v=voileAir(uOeil.z,d.z,k);bas=vec4(mix(lointain(d)*al,som,v),al);bas*=smoothstep(5.2e4,2.6e4,t0);}}}\n' +
     'o=vec4(bas.rgb+acc.rgb*(1.-bas.a),bas.a+acc.a*(1.-bas.a));}'];
-  // pose les nuages (en adoucissant leur grain) ; puis pluie ou neige devant l'œil
+  // pose les nuages, en adoucissant leur grain
   var S_POSE = [PLEIN, TETE + 'in vec2 e;out vec4 o;uniform sampler2D uImg;uniform vec2 uPix;void main(){vec2 u=e*.5+.5;vec4 c=texture(uImg,u)*.36;c+=(texture(uImg,u+uPix*vec2(.9,.35))+texture(uImg,u+uPix*vec2(-.35,.9))+texture(uImg,u+uPix*vec2(-.9,-.35))+texture(uImg,u+uPix*vec2(.35,-.9)))*.16;o=c;}'];
-  var S_PLUIE = [PLEIN, TETE + 'in vec2 e;out vec4 o;uniform vec4 uPluie;uniform vec2 uTemps;float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\n' +   // uPluie : force, neige, penchant, format de l'écran
-    'void main(){float a=0.;for(float i=0.;i<3.;i++){float z=1.+i*.8;vec2 p=vec2(e.x*uPluie.w,e.y);p.x+=p.y*uPluie.z;if(uPluie.y>.5){p*=5.*z;p.y+=uTemps.x*1.1*(1.+i*.2);p.x+=sin(uTemps.x*.7+p.y*.6+i)*.25;vec2 g=floor(p),f=fract(p)-.5;float r=h(g+i*17.);vec2 k=vec2(h(g+3.1),h(g+7.7))-.5;a+=step(1.-uPluie.x*.8,r)*smoothstep(.13,.03,length(f-k*.7))*.75/z;}\n' +
-    'else{p*=vec2(46.*z,2.2*z);float c=floor(p.x);p.y+=uTemps.x*(9.+4.*h(vec2(c,i)))+h(vec2(c,i+5.))*9.;vec2 g=vec2(c,floor(p.y)),f=fract(p);a+=step(1.-uPluie.x*.5,h(g+i*9.))*smoothstep(.5,.1,abs(f.x-.5))*smoothstep(0.,.35,f.y)*smoothstep(1.,.65,f.y)*.2/z;}}\n' +
-    'float l=uTemps.y;o=vec4(vec3(.85,.9,.97)*l*a,a);}'];
+
 
   // étoiles (points) et constellations (traits), à leur vraie place
   // uF : netteté de l'air, taille des points, éclat du plus faible astre visible (magnitude) ; uAstre : couleur d'une planète. L'air affaiblit les astres bas.
@@ -136,7 +133,7 @@
       var u = {}; for (var i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { var x = gl.getActiveUniform(p, i).name; u[x.replace('[0]', '')] = gl.getUniformLocation(p, x); }
       return { p: p, u: u };
     }
-    var pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pR = programme(S_PLUIE, ['p']), pX = programme(S_PANO, ['p']), pS = programme(S_ASTRES, ['a']), pano = null, tAst = null, nEt = 0, nTr = 0, tCiel = null, cleCiel = '', teinte = null, tLune = null, tSat = null, sat = null;
+    var pC = programme(S_CIEL, ['p']), pN = programme(S_NUAGES, ['p']), pP = programme(S_POSE, ['p']), pX = programme(S_PANO, ['p']), pS = programme(S_ASTRES, ['a']), pano = null, tAst = null, nEt = 0, nTr = 0, tCiel = null, cleCiel = '', teinte = null, tLune = null, tSat = null, sat = null;
     var carre = gl.createVertexArray(), tBruit = null, seuil = null, morte = false, zSol = 0;
     gl.bindVertexArray(carre); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     function toile(filtre) { var t = gl.createTexture(), f = gl.createFramebuffer(), z = gl.createRenderbuffer(), w = 0, h = 0; return { t: t, prete: function (l, m) {
@@ -182,7 +179,7 @@
     }
 
     // ---------- Dessin : seulement quand quelque chose change ; plus fin dès que l'image se pose ----------
-    var file = 0, tFin = 0, avant = 0, lent = 30, qualite = [0.35, mobile ? 0.55 : 0.8, mobile ? 0.8 : 1][niv], bouge = 0, horloge = 0;
+    var file = 0, tFin = 0, avant = 0, lent = 30, qualite = [0.35, mobile ? 0.55 : 0.8, mobile ? 0.8 : 1][niv], bouge = 0;
     var pause = false;   // la caméra du téléphone remplace le paysage dessiné : inutile de le calculer
     function demander(mouvement) { if (morte) return; if (mouvement) bouge = performance.now(); if (!file) file = requestAnimationFrame(image); }
     function image(t) {
@@ -191,7 +188,6 @@
       if (performance.now() - bouge < 250 && dt < 400) { lent += (dt - lent) * 0.15; if (lent > 42 && qualite > 0.22) { qualite *= 0.85; lent = 30; } else if (lent < 19 && qualite < 1) { qualite *= 1.03; } }
       dessiner(performance.now() - bouge > 250); if (api.dessine && performance.now() - bouge > 250) api.dessine();
       clearTimeout(tFin); if (performance.now() - bouge <= 250) tFin = setTimeout(demander, 280);
-      if (M && M.o.pluie >= 0.1 && qualite > 0.3 && !matchMedia('(prefers-reduced-motion:reduce)').matches) { clearTimeout(tFin); tFin = setTimeout(demander, 45); }
     }
     function vers(cap, haut) { return [Math.sin(cap) * Math.cos(haut), Math.cos(cap) * Math.cos(haut), Math.sin(haut)]; }
     function base() { var c = V.cap * RAD, h = V.haut * RAD, f = vers(c, h), r = [Math.cos(c), -Math.sin(c), 0], u = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; return { f: f, r: r, u: u }; }
@@ -254,10 +250,6 @@
       }
       function poser() { if (!nuages) return; gl.useProgram(pP.p); gl.bindTexture(gl.TEXTURE_2D, fN.t); gl.uniform1i(pP.u.uImg, 2); gl.uniform2f(pP.u.uPix, 1 / w, 1 / h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plein(); gl.disable(gl.BLEND); }
       poser();
-      if (o.pluie >= 0.1 && oeil[2] < bas[1] + ep) {
-        horloge = performance.now() / 1000 % 1000; var tr = Math.cos((V.cap - (o.dir + 90)) * RAD) * borne(o.vent / 45, 0, 1.2);
-        gl.useProgram(pR.p); gl.uniform4f(pR.u.uPluie, borne(0.25 + o.pluie / 6, 0, 1), o.temp < 1 ? 1 : 0, tr, W / H); gl.uniform2f(pR.u.uTemps, horloge, 0.25 + 0.75 * jour); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plein(); gl.disable(gl.BLEND);
-      }
     }
     canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); morte = true; if (api.perdu) api.perdu(); });
     var api = {

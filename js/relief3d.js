@@ -28,6 +28,15 @@
     });
     return libP;
   }
+  // Vue de loin, la carte au 1:25 000 est toute blanche au-delà des frontières : on y laisse voir la Terre
+  function ajourer(im) {
+    var c = document.createElement('canvas'), n = c.width = im.width, h = c.height = im.height, g = c.getContext('2d', { willReadFrequently: true }), p = 16, x, y, i, j; g.drawImage(im, 0, 0); var I = g.getImageData(0, 0, n, h), d = I.data, pile = [];
+    function blanc(q) { q *= 4; return d[q + 3] && d[q] + d[q + 1] + d[q + 2] > 750; }
+    for (y = 0; y < h; y += p) for (x = 0; x < n; x += p) { var tout = true; for (j = y; tout && j < Math.min(h, y + p); j++) for (i = x; i < Math.min(n, x + p); i++) if (!blanc(j * n + i)) { tout = false; break; } if (tout) pile.push(y * n + x); }
+    if (!pile.length) return c; while (pile.length) { var k = pile.pop(); if (!blanc(k)) continue; d[k * 4 + 3] = 0; i = k % n; if (i) pile.push(k - 1); if (i < n - 1) pile.push(k + 1); if (k >= n) pile.push(k - n); if (k < n * (h - 1)) pile.push(k + n); }   // de proche en proche, jusqu'au dessin
+    g.putImageData(I, 0, 0);
+    return c;
+  }
   function protocoles() {
     function morceaux(u) { var m = /:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/.exec(u); return [m[1], +m[2], +m[3], +m[4]]; }
     function sert(f) {
@@ -38,7 +47,7 @@
     }
     ML.addProtocol('alti', sert(SMAlti.codee));
     ML.addProtocol('peint', function (p) { var m = morceaux(p.url); return SM.LAYERS[m[0]].peint(m[1], m[2], m[3]).then(createImageBitmap).then(function (b) { return { data: b }; }); });
-    ML.addProtocol('scan', function (p) { var m = morceaux(p.url); return scan(m[1], m[2], m[3]).then(createImageBitmap).then(function (b) { return { data: b }; }); });
+    ML.addProtocol('scan', function (p) { var m = morceaux(p.url); return scan(m[1], m[2], m[3]).then(createImageBitmap).then(function (c) { return m[1] <= 10 ? createImageBitmap(ajourer(c)) : c; }).then(function (b) { return { data: b }; }); });
   }
 
   // ---------- Fond et informations affichés (les mêmes que la carte 2D) ----------
@@ -92,12 +101,12 @@
       version: 8, projection: { type: 'globe' },
       sources: {
         'alti-alti': altiSource('alti', 15), 'alti-surf': altiSource('surf', 18), ombre: altiSource('alti', 15),
-        monde: { type: 'raster', tiles: [SM.srcUrl('ortho', '{z}', '{x}', '{y}')], tileSize: 256, maxzoom: 5 },
+        monde: { type: 'raster', tiles: [SM.srcUrl('ortho', '{z}', '{x}', '{y}')], tileSize: 256, maxzoom: 8 },
         traces: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 18, tolerance: 0.2 }
       },
       layers: [
         { id: 'papier', type: 'background', paint: { 'background-color': '#d9d2c0' } },
-        { id: 'monde', type: 'raster', source: 'monde', maxzoom: 7, paint: { 'raster-fade-duration': 0 } },   // la Terre vue de loin, là où le fond choisi n'a rien
+        { id: 'monde', type: 'raster', source: 'monde', maxzoom: 11, paint: { 'raster-fade-duration': 0 } },   // la Terre vue de loin, là où le fond choisi n'a rien
         { id: 'ombre', type: 'hillshade', source: 'ombre', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#3c4460', 'hillshade-highlight-color': '#ffffff' } },
         { id: 'reperes', type: 'background', layout: { visibility: 'none' } }
       ],

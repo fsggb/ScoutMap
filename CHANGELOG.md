@@ -3,6 +3,15 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 3.1.0 (26 décembre 2026)
+
+- **Pluie et neige dans le paysage** : les gouttes et les flocons tombent entre les nuages et le sol, plus ou moins serrés selon la météo. En prenant de la hauteur, ils disparaissent : plus de pluie devant le globe.
+- **Les vrais nuages vus d'en haut** : dézoomez avec la météo activée. Leur place, leur étendue et leur altitude viennent des satellites, jusqu'au globe entier. Ils ont du volume, une ombre, et la lumière de l'heure choisie. Pour les jours à venir, ils suivent la prévision et leur forme est une illustration.
+- **La nuit suit l'heure choisie** sur le globe aussi, et la carte reste lisible.
+- **Consulter sans gêner le tracé** : météo, photos au sol et caméra mettent le tracé en pause. Un appui sur la carte n'ajoute plus de point, et le tracé reprend quand vous en sortez.
+- **Au-delà des frontières**, la carte au 1:25 000 laisse voir la photo aérienne au lieu d'une zone blanche (en 3D, vue de loin).
+- **Appareils modestes** : moins de gouttes et des nuages plus simples, allégés d'eux-mêmes si l'image ralentit.
+
 ## 3.0.2 (26 décembre 2026)
 
 - **La navigation en 3D remarche comme avant.** Depuis la 3.0.0, incliner un peu la carte faisait basculer dans le ciel, sauter la vue et ralentir l'appareil.
