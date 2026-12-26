@@ -13,11 +13,12 @@ Site statique servi par GitHub Pages. Aucun framework : JavaScript « classique 
 | `js/paginate.js` | Découpage d'un tracé en feuilles A4/A3 (calcul pur, `window.Paginate`). |
 | `js/doc.js` | Impression : fenêtre de choix, aperçu éditable, feuilles de route, cartes, onglets de l'impression groupée. |
 | `js/grid.js` | Grilles (Lambert-93, UTM, carroyage bleu IGN, lat/lon, quadrillage de jeu). |
+| `js/reseau.js` | Réseau faible : mode économe, réserve d'altitudes et de prévisions sur l'appareil. |
 | `js/offline.js` | Installation, cartes hors connexion (téléchargement, vérification, stockage), service worker. |
 | `js/notif.js`, `js/live.js`, `js/chat.js`, `js/appel.js` | Partage en direct (WebSocket chiffré, discussion, appel WebRTC). |
 | `js/settings.js` | Page Réglages (catégories, valeurs par défaut). |
 | `js/nav.js` | Bouton Retour du navigateur (ne quitte jamais l'application). |
-| `sw.js` | Service worker : application en cache (réseau d'abord), tuiles enregistrées (cache d'abord). |
+| `sw.js` | Service worker : fichiers de la version en cours servis depuis le cache ; page : réseau 2,5 s au plus, puis cache ; tuiles enregistrées, puis tuiles déjà vues (30 jours), puis réseau. |
 
 Les modules après `app.js` n'accèdent au moteur que par `window.SM` (état `SM.S`, carte `SM.map`, `SM.toast`, `SM.LAYERS`…).
 
@@ -31,7 +32,7 @@ Les modules après `app.js` n'accèdent au moteur que par `window.SM` (état `SM
 | 01 | Fonds et couches (`LAYERS`), SCAN 25, avis de nouvelle version |
 | 02 | Carte Leaflet, dates de mise à jour IGN |
 | 03 | Sentiers balisés, points d'eau |
-| 04 | Échelle, notifications (`toast`), sélection, outils, panneau, barre latérale, accueil |
+| 04 | Échelle, notifications (`toast`), sélection, outils, panneau, barre latérale, ateliers, plein écran |
 | 05 | Calques (tracé ouvert + tracés affichés), empreinte `traceSig` |
 | 06 | Altitudes, profil, noms de lieux |
 | 07–08 | Itinéraire : points, ordre, calcul par tronçons, secours, alertes |
@@ -49,7 +50,9 @@ Les modules après `app.js` n'accèdent au moteur que par `window.SM` (état `SM
 - **État courant** : `localStorage['scoutmap.v3']` (le tracé ouvert, l'interface).
 - **Bibliothèque** : `localStorage['scoutmap.projects']`, 40 travaux au plus. Chaque travail peut afficher des tracés d'autres travaux (`S.layers[].pid`) ; à l'ouverture ils sont relus depuis la bibliothèque (jamais de copie périmée), et l'impression écarte les doublons (`traceSig`).
 - **Valeurs par défaut** : `localStorage['scoutmap.defaults']` (`route`, `az`, `print`).
-- **Cartes hors connexion** : liste dans `localStorage['scoutmap.offline']`, tuiles dans le cache `sm-tiles-v1` (Cache Storage).
+- **Cartes hors connexion** : liste dans `localStorage['scoutmap.offline']`, tuiles dans le cache `sm-tiles-v1` (Cache Storage). Tuiles vues : `sm-vues-v1` (1 500 au plus). Relief : `sm-relief-garde` (cartes préparées, jusqu'au niveau 13) et `sm-relief-vu` (400 carrés) ; un carré absent est agrandi depuis celui d'au-dessus. Prévisions : `sm-meteo-v1`.
+- **Ateliers** : `S.voir` (consultation, au démarrage) prime sur `S.mode` ; `atelier()` / `setAtelier()` dans la partie 04. Choisir un outil de tracé fait sortir de la consultation.
+- **Caméra 3D** : jusqu'au ciel, c'est le même mouvement (`libre` dans `js/relief3d.js`) ; un changement de taille de la page ne déplace pas le regard (`retaille`).
 - **Fichiers** : la page web exportée contient tout le site et le travail ; un PDF imprimé contient le travail dans un lien invisible (rouvert par « Ouvrir »).
 
 ## Services externes

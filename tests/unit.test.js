@@ -357,3 +357,13 @@ test('rues photographiées : lecture d’une tuile vectorielle', () => {
   assert.deepEqual(lire(Uint8Array.from(bloc(3, couche)).buffer), [[0, 0, 0.5, 0]]);
   assert.deepEqual(lire(new ArrayBuffer(0)), []);
 });
+
+test('réserve de relief : les altitudes ressortent à quelques centimètres près, les trous restent des trous', () => {
+  const ctx = { window: {}, navigator: {}, localStorage: { getItem: () => null } }; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/reseau.js'), 'utf8'), ctx);
+  const V = ctx.window.SMReseau, g = new Float32Array(260 * 260).map((v, i) => 1000 + 3800 * Math.abs(Math.sin(i / 900)) + (i % 7) / 10); g[500] = -99999;
+  const o = V.decoder(V.coder(g));
+  assert.equal(o.length, g.length); assert.equal(o[500], -99999);
+  g.forEach((v, i) => { if (i !== 500) assert.ok(Math.abs(v - o[i]) < 0.05, i + ' ' + v + ' ' + o[i]); });
+  assert.equal(V.econome(), false);
+});

@@ -216,7 +216,7 @@
     SIM.open = false; SIM.playing = false; cancelAnimationFrame(SIM.raf); traceFin();
     if (SIM.marker) { gCursor.removeLayer(SIM.marker); SIM.marker = null; } if (SIM.trail) { gCursor.removeLayer(SIM.trail); SIM.trail = null; }
     var c = $('#profile').querySelector('.cur'); if (c) c.setAttribute('visibility', 'hidden');
-    if (!keepRail) setRail(S.mode || 'route');
+    if (!keepRail) { if (S.voir) showSub(null); else setRail(S.mode || 'route'); }
   }
   // Le tracé affiché dans le profil a changé : on repart du début (ou on ferme s'il n'y a plus de tracé).
   function simSync() {

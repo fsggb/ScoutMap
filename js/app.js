@@ -51,7 +51,7 @@
     return { id: nid(), name: 'Mesure ' + n, color: MEAS_PAL[(n - 1) % MEAS_PAL.length], mode: prev ? prev.mode : 'dist', pts: [] };
   }
   var GAME_PAL = ['#c0262d', '#2563eb', '#1a7f37', '#d97706', '#7a3db8'];
-  function freshGame(prev, n) { return { id: nid(), name: 'Grand jeu ' + n, color: GAME_PAL[(n - 1) % GAME_PAL.length], shapes: [] }; }
+  function freshGame(prev, n) { return { id: nid(), name: 'Grand jeu ' + n, color: GAME_PAL[(n - 1) % GAME_PAL.length], shapes: [], images: [], teams: [] }; }
   var FRESH = { route: freshRoute, az: freshAz, meas: freshMeas, game: freshGame };
   var TYPES = ['route', 'az', 'game'];
   var MODE_INFO = { route: { label: 'Itinéraire', icon: 'route' }, az: { label: 'Azimuts', icon: 'compass' }, meas: { label: 'Mesure', icon: 'ruler' }, game: { label: 'Grand jeu', icon: 'flag' } };
@@ -87,6 +87,7 @@
     }
   } catch (e) { /* stockage indisponible */ }
   if (TYPES.indexOf(S.mode) < 0) S.mode = 'route';
+  S.voir = !VIEWER;   // on arrive en consultation : la carte seule, sans rien qui la modifie (voir « Ateliers » dans 04-interface.js)
   if (!S.pid) S.pid = nid();
   // Clé SCAN 25 : celle de l'appareil (collée dans l'appli) ou, à défaut, celle injectée au déploiement par le secret GitHub SCAN25_KEY.
   var SCAN25_BUILD = '__SCAN25_KEY__';
@@ -99,7 +100,7 @@
   S.base = baseActuelle(S.base);
   if (['plan', 'planhd', 'lidarsurf', 'ortho', 'otm', 'osm', 'osmfr', 'cyclosm', 'etat', 'esri', 'cassini', 'cassiniroi', 'carte1950', 'photo1950'].indexOf(S.base) < 0 && !(S.base === 'scan25' && SCAN25_OK.test(scan25Src()))) S.base = 'otm';
   if (TYPES.indexOf(S.rail) >= 0 && S.mode && S.rail !== S.mode) S.rail = S.mode;
-  if (!S.game.shapes) S.game.shapes = [];
+  ['shapes', 'images', 'teams'].forEach(function (k) { if (!S.game[k]) S.game[k] = []; });
   S.layers.forEach(function (l) { if (l.type === 'game' && !l.data.shapes) l.data.shapes = []; });
   var MQ_TEL = '(max-width:860px),(max-height:520px) and (pointer:coarse)';   // téléphone, debout ou couché (mêmes règles dans css/style.css)
   function isMobile() { return !!(window.matchMedia && window.matchMedia(MQ_TEL).matches); }
@@ -116,6 +117,7 @@
   function hButtons() {
     var u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
     if (u) u.disabled = !H.undo.length; if (r) r.disabled = !H.redo.length;
+    $$('[data-defaire]').forEach(function (b) { b.disabled = !H[b.dataset.defaire].length; });
   }
   // Appelée après chaque modification : les modifications rapprochées (frappe, glissement) forment une seule étape.
   function hTrack() {
@@ -125,6 +127,7 @@
     if (H.lastSnap && now - H.lastT > 500) { H.undo.push(H.lastSnap); if (H.undo.length > 60) H.undo.shift(); }
     H.redo = []; H.lastT = now; H.lastKey = k; H.lastSnap = hSnap(); hButtons();
   }
+  function hSuite() { H.lastT = Date.now(); }   // ce qui suit complète l'étape précédente (un point ramené sur le chemin s'annule en une fois)
   var saveTimer;
   function persist() {
     updateHint(); hTrack();
@@ -463,7 +466,7 @@
 
   // Netteté : automatique = fond standard quand on voit une grande étendue, détaillé quand on s'approche.
   // Netteté toujours automatique : fond détaillé dès qu'on s'approche, sauf sur un écran à faible densité de pixels où cela ne changerait rien à l'œil.
-  function wantOff() { var dpr = window.devicePixelRatio || 1; return curScale() >= 200000 || dpr < 1.25 ? 0 : 1; }
+  function wantOff() { var dpr = window.devicePixelRatio || 1; return curScale() >= 200000 || dpr < 1.25 || (window.SMReseau && SMReseau.econome()) ? 0 : 1; }
   function buildTiles() {
     Object.keys(tiles).forEach(function (k) { map.removeLayer(tiles[k]); });
     tiles = {};
@@ -939,7 +942,7 @@
   function setTool(t) {
     if (EDITLOCK && t !== 'pan') t = 'pan';
     if (t !== 'pan') { if (window.SMRues && SMRues.actif()) SMRues.montrer(false); if (window.SMCiel && SMCiel.ouvert()) SMCiel.fermer(); }   // reprendre le tracé, c'est quitter la météo ou les photos
-    RT.tool = t; AZD = '';
+    RT.tool = t; AZD = ''; if (t !== 'pan' && S.voir) { S.voir = false; montrerPane(); updateRailMode(); }   // tracer, c'est entrer dans l'atelier
     var c = map.getContainer();
     c.classList.toggle('tool-draw', t !== 'pan' && t !== 'game'); c.classList.toggle('tool-pan', t === 'pan'); c.classList.toggle('tool-game', t === 'game');
     renderRouteMarkers(); renderAz(); updateHint(); updateEditUi(); syncRbar();
@@ -964,7 +967,7 @@
   function segOf() { return S.route.seg === 'direct' || S.route.seg === 'az' || S.route.seg === 'spot' ? S.route.seg : 'route'; }
   function syncRbar() {
     var bar = $('#rbar'); if (!bar) return;
-    var on = S.mode === 'route' && S.rail === 'route' && !VIEWER && !!($('#home') && $('#home').hidden) && !SUB;
+    var on = S.mode === 'route' && S.rail === 'route' && !VIEWER && !S.voir && !SUB;
     bar.hidden = !on; if (!on) return;
     var cur = RT.tool === 'pan' ? null : segOf() === 'az' ? 'az' : 'route';
     $$('#rbar [data-rt]').forEach(function (b) { b.classList.toggle('on', b.dataset.rt === cur); b.setAttribute('aria-pressed', b.dataset.rt === cur ? 'true' : 'false'); });
@@ -987,20 +990,71 @@
     if (document.querySelector('dialog[open]') || document.body.classList.contains('doc-open')) return;
     setTool('pan');
   });
+  /* Ateliers : on arrive en consultation (se promener, 3D, ciel, météo, photos), et l'on change d'atelier pour tracer un itinéraire ou
+     préparer un grand jeu. Le bouton est en haut à gauche : en haut du rail sur ordinateur, au début de la recherche sur téléphone.
+     S.voir : consultation ; sinon l'atelier est celui du travail en cours (S.mode). Changer d'atelier n'efface rien. */
+  var ATELIERS = {
+    voir: { nom: 'Consulter', icone: 'eye', panneau: 'Travaux', ip: 'file', dit: 'Se promener sur la carte, en 3D, dans le ciel et la météo' },
+    route: { nom: 'Itinéraire', icone: 'route', panneau: 'Parcours', ip: 'route', dit: 'Tracer par les chemins ou à la boussole' },
+    game: { nom: 'Grand jeu', icone: 'flag', panneau: 'Éléments', ip: 'flag', dit: 'Placer les équipes, les bases et les zones' }
+  };
+  function atelier() { return S.voir ? 'voir' : S.mode === 'game' ? 'game' : 'route'; }
+  function setAtelier(a) {
+    fermerAteliers(); if (a === atelier()) { if (SUB) showSub(null); return; }
+    if (a === 'voir') {
+      if (SIM.open) simClose(true); if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard();
+      S.voir = true; SUB = null; select(null); setTool('pan'); showSub(null); persist(); return;
+    }
+    if (window.SMCiel && SMCiel.ouvert()) SMCiel.fermer();
+    setRail(a === 'route' && S.mode === 'az' ? 'az' : a);
+    if (a === 'game' && !S.game.shapes.length && window.SM && SM.game && SM.game.wizard) SM.game.wizard();
+  }
+  function fermerAteliers() { var m = $('#ateliers'); if (m.hidden) return false; m.hidden = true; $$('[data-atelier-menu]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); return true; }
+  function ouvrirAteliers(b) {
+    var m = $('#ateliers'), r = b.getBoundingClientRect(), cur = atelier(); hideCtx(); closePops();
+    m.innerHTML = Object.keys(ATELIERS).map(function (k) { var x = ATELIERS[k]; return '<button type="button" role="menuitemradio" aria-checked="' + (k === cur) + '" data-atelier="' + k + '"><i>' + ic(x.icone) + '</i><span><b>' + x.nom + '</b><small>' + x.dit + '</small></span></button>'; }).join('');
+    m.hidden = false; b.setAttribute('aria-expanded', 'true');
+    if (MOB()) { m.style.left = '12px'; m.style.top = r.bottom + 10 + 'px'; } else { m.style.left = r.right + 8 + 'px'; m.style.top = r.top + 'px'; }
+    $('[aria-checked=true]', m).focus({ preventScroll: true });
+  }
+  $$('[data-atelier-menu]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); if (!fermerAteliers()) ouvrirAteliers(b); }); });
+  $('#ateliers').addEventListener('click', function (e) { var b = e.target.closest('[data-atelier]'); if (b) setAtelier(b.dataset.atelier); });
+  $('#ateliers').addEventListener('keydown', function (e) {
+    var l = $$('button', this), i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (d) { e.preventDefault(); e.stopPropagation(); l[(i + d + l.length) % l.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermerAteliers(); $$('[data-atelier-menu]').filter(function (b) { return b.offsetParent; }).slice(0, 1).forEach(function (b) { b.focus(); }); }
+  });
+  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('#ateliers,[data-atelier-menu]')) fermerAteliers(); }, true);
   function updateRailMode() {
     syncRbar();
-    var info = MODE_INFO[S.mode || 'route'];
-    $('#rail-mode-l').textContent = info.label; $('#rail-mode use').setAttribute('href', '#i-' + info.icon);
+    var a = ATELIERS[atelier()]; document.body.classList.toggle('voir', !!S.voir); document.body.dataset.atelier = atelier();
+    $$('[data-atelier-menu]').forEach(function (b) { $('use', b).setAttribute('href', '#i-' + a.icone); var t = $('span', b); if (t) t.textContent = a.nom; b.setAttribute('aria-label', 'Atelier ' + a.nom + ' : changer d’atelier'); });
+    $('#rail-mode-l').textContent = a.panneau; $('#rail-mode use').setAttribute('href', '#i-' + a.ip);
   }
+  // ---------- Plein écran : la carte seule, avec ses boutons ----------
+  function plein() { return document.body.classList.contains('plein'); }
+  function setPlein(on) {
+    var d = document, e = d.documentElement; if (on !== plein()) {
+      d.body.classList.toggle('plein', on); var b = $('#plein-btn'); b.setAttribute('aria-pressed', on); b.title = on ? 'Quitter le plein écran' : 'Plein écran : la carte seule'; b.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran'); $('use', b).setAttribute('href', on ? '#i-reduire' : '#i-plein');
+      if (on) { fermerAteliers(); closePops(); hideCtx(); if (MOB() && MB) mobCarte(); }
+    }
+    // là où le navigateur ne sait pas prendre tout l'écran (iPhone), la carte occupe au moins toute la page
+    try { var p = on ? !d.fullscreenElement && e.requestFullscreen && e.requestFullscreen() : d.fullscreenElement && d.exitFullscreen(); if (p && p.catch) p.catch(function () { /* refusé : la page suffit */ }); } catch (x) { /* idem */ }
+    [60, 350].forEach(function (t) { setTimeout(function () { map.invalidateSize(); }, t); });
+  }
+  $('#plein-btn').addEventListener('click', function () { setPlein(!plein()); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && plein()) setPlein(false); });
+  $$('[data-defaire]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.defaire === 'undo') undoAction(); else redoAction(); }); });
   var SUB = null;   // sous-panneau affiché à la place des outils : 'notif' (alertes) ou 'settings' (paramètres)
+  function montrerPane() { var n = SUB || (S.voir ? 'voir' : S.rail); $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== n; }); }
   function showSub(name) {
     SUB = name || null; if (SUB) S.panelOpen = true;
-    $$('.pane').forEach(function (pn) { pn.hidden = pn.dataset.pane !== (SUB || S.rail); });
+    montrerPane(); if (!SUB && S.voir) renderHome();
     $$('.rail-btn[data-rail]').forEach(function (b) { b.classList.toggle('on', b.dataset.rail === 'mode' ? !SUB : b.dataset.rail === SUB); });
     $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; });
     if (SUB === 'notif') renderNotes();
     if (SUB === 'library') renderMyLayers();
-    applyPanel(); updateHint(); syncRbar();
+    updateRailMode(); applyPanel(); updateHint();
   }
   // ----- Alertes : une liste unique (au lieu de bandeaux dans le panneau), avec un compteur sur le bouton
   var NOTES = NOTES || {};
@@ -1033,11 +1087,11 @@
     if (e.target.closest('#ntf-clear')) { NHIST = []; NUNREAD = 0; renderNotes(); }
   });
   function setMode(m) {
-    if (m === S.mode) { showHome(false); return; }
+    S.voir = false; if (m === S.mode) { updateRailMode(); return; }
     if (SIM.open) simClose(true);
     select(null);
     if (window.SM && SM.game && SM.game.leave) SM.game.leave();
-    S.mode = m; showHome(false); renderScaleList();
+    S.mode = m; renderScaleList();
     applyVis(); renderStored(); renderLayerList(); refreshProfile(); updateRailMode(); applyDock();
     if (window.SM && SM.game) SM.game.render();
     persist();
@@ -1045,9 +1099,8 @@
   function setRail(r) {
     if (r !== 'sim' && SIM.open) simClose(true);
     if (TYPES.indexOf(r) >= 0) setMode(r);
-    else if (!S.mode) { showHome(true); return; }
-    S.rail = r; S.panelOpen = !MOB() || TYPES.indexOf(r) < 0; SUB = null;   // téléphone : on reste sur la carte, les détails s'ouvrent depuis la fiche
-    $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== r; });
+    S.voir = false; S.rail = r; S.panelOpen = !MOB() || TYPES.indexOf(r) < 0; SUB = null;   // téléphone : on reste sur la carte, les détails s'ouvrent depuis la fiche
+    montrerPane();
     $$('.rail-btn[data-rail]').forEach(function (b) { b.classList.toggle('on', b.dataset.rail === 'mode'); });
     $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; });
     updateRailMode();
@@ -1065,31 +1118,22 @@
   $$('.rail-btn[data-rail]').forEach(function (b) {
     b.addEventListener('click', function () {
       var r = b.dataset.rail;
-      if (r === 'home') { showHome(true); return; }
       if (r === 'notif' || r === 'settings' || r === 'share' || r === 'library') { if (SUB === r && !S.panelOpen) { S.panelOpen = true; applyPanel(); persist(); return; } showSub(SUB === r ? null : r); return; }
       // bouton de l'application en cours : revient aux outils (ou rouvre le panneau)
       if (SUB) { showSub(null); return; }
       if (!S.panelOpen) { S.panelOpen = true; applyPanel(); persist(); return; }
-      if (RT.tool === 'pan' && TYPES.indexOf(S.rail) >= 0) setTool(S.rail); else togglePanel();
+      togglePanel();
     });
   });
-  // bouton Panneau : depuis Notifications, Tracés ou Partage, il ramène d'abord aux outils du travail en cours ; sinon il ouvre ou ferme le panneau
-  $('#rail-toggle').addEventListener('click', function () { if (SUB && S.panelOpen) { showSub(null); return; } togglePanel(); });
   $('#panel-close').addEventListener('click', function () { if (MOB()) { mobCarte(); return; } S.panelOpen = false; applyPanel(); persist(); });
 
-  // ---------- Accueil : choix du type de travail ----------
+  // « Mes travaux » : le panneau de la consultation (sur téléphone, le Menu)
   function showHome(show) {
-    var h = $('#home'); if (!h) return;
-    if (show && MOB()) { if (MB) mobAller('menu'); return; }   // téléphone : on choisit dans le Menu
-    h.hidden = !show;
-    if (show) { if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard(); renderHome(); if (SIM.open) simClose(true); closePops(); hideCtx(); map.closePopup(); }
-    updateHint(); syncRbar();
+    if (!show) return;
+    if (MOB()) { if (MB) mobAller('menu'); return; }
+    if (plein()) setPlein(false); closePops(); hideCtx(); map.closePopup(); S.panelOpen = true; if (!S.voir) setAtelier('voir'); else showSub(null);
   }
-  function startType(t) {
-    if (!$('#home').hidden) { newProject(t); return; }
-    setRail(t);
-    if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
-  }
+  function startType(t) { setAtelier(t); }
 
   function azConsigne(verbe) {
     var n = S.route.wps.length, de = azDepart(), nom = lblOf(S.route, de);
@@ -1113,7 +1157,7 @@
   }
   function updateHint() {
     var el = $('#toolhint'), r = S.rail; mobFiche();
-    if (!S.mode || VIEWER || ($('#home') && !$('#home').hidden)) { el.hidden = true; return; }
+    if (S.voir && !(window.SMRues && SMRues.actif()) || VIEWER) { el.hidden = true; return; }
     var rues = !!window.SMRues && SMRues.actif(), az = r === 'route' && RT.tool === 'route' && segOf() === 'az' && S.route.wps.length > 0;
     el.classList.toggle('is-game', r === 'game' || rues || az);   // sur ordinateur, la consigne n'apparaît que lorsqu'elle est utile
     if (rues) { el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-bonhomme"/>'; $('#hint-txt').textContent = SMRues.consigne().replace('Touchez', 'Cliquez'); $('#hint-btn').textContent = 'Terminer'; $('#hint-btn').hidden = false; return; }
@@ -1132,7 +1176,7 @@
   $$('[data-start]').forEach(function (b) { b.addEventListener('click', function () {
     var t = b.dataset.start;
     if (t === 'az') { newProject('route'); S.route.seg = 'az'; S.route.loop = false; syncRouteUi(); setTool('route'); persist(); toast('Azimuts : cliquez le point de départ, puis chaque point suivant. Chaque tronçon affiche son azimut (degrés, boussole), son contre-azimut et sa distance.', { level: 'discret' }); return; }
-    newProject(t);
+    projAutosave(); newProject(t);
   }); });
   $('#home-open').addEventListener('click', function () { $('#file-gpx').click(); });
   $('.brand').addEventListener('click', function (e) { if (VIEWER) return; e.preventDefault(); showHome(true); });
@@ -1597,7 +1641,7 @@
       if (!res) return ensureAnchor(w);                          // rien à proximité : on vérifie au moins la distance au chemin
       if (L.latLng(w.lat, w.lon).distanceTo(L.latLng(res.lat, res.lon)) < 8) return ensureAnchor(w);
       w.orig = o; w.moved = true; w.lat = res.lat; w.lon = res.lon; w.place = undefined;
-      renderRouteMarkers(); renderWpList(); computeRoute(); persist(); fillPlaces(S.route);
+      renderRouteMarkers(); renderWpList(); computeRoute(); hSuite(); persist(); fillPlaces(S.route);
       toast('Point placé sur ' + res.what + '. Clic droit sur le point pour le remettre où vous avez cliqué.', { kind: 'info', level: 'discret' });
       if (res.offtrail) ensureAnchor(w);
     }).catch(function () {});
@@ -3673,7 +3717,7 @@
     SIM.open = false; SIM.playing = false; cancelAnimationFrame(SIM.raf); traceFin();
     if (SIM.marker) { gCursor.removeLayer(SIM.marker); SIM.marker = null; } if (SIM.trail) { gCursor.removeLayer(SIM.trail); SIM.trail = null; }
     var c = $('#profile').querySelector('.cur'); if (c) c.setAttribute('visibility', 'hidden');
-    if (!keepRail) setRail(S.mode || 'route');
+    if (!keepRail) { if (S.voir) showSub(null); else setRail(S.mode || 'route'); }
   }
   // Le tracé affiché dans le profil a changé : on repart du début (ou on ferme s'il n'y a plus de tracé).
   function simSync() {
@@ -3980,7 +4024,7 @@
     if (S.rail === 'route') $('#route-undo').click(); else if (S.rail === 'az') $('#az-undo').click(); else if (S.rail === 'meas') $('#meas-undo').click();
   }
   function openTuto(key) {
-    if (typeof key !== 'string') key = S.mode === 'game' && $('#home').hidden ? 'game' : 'route';
+    if (typeof key !== 'string') key = atelier() === 'game' ? 'game' : 'route';
     var v = $('#tuto-video'); v.pause();
     v.setAttribute('poster', 'assets/tuto-poster-' + key + '.png'); v.setAttribute('src', 'assets/tuto-' + key + '.mp4'); v.load();
     $('#tuto-newtab').href = 'assets/tuto-' + key + '.mp4';
@@ -3994,7 +4038,9 @@
   $('#dlg-tuto').addEventListener('close', function () { $('#tuto-video').pause(); });
   var MENUS = {
     file: [
-      { t: 'Accueil : mes travaux', i: 'home', a: function () { showHome(true); } },
+      { t: 'Mes travaux', i: 'file', a: function () { showHome(true); } },
+      { t: 'Nouvel itinéraire', i: 'route', a: function () { projAutosave(); newProject('route'); } },
+      { t: 'Nouveau grand jeu', i: 'flag', a: function () { projAutosave(); newProject('game'); } },
       { t: 'Ouvrir un fichier (PDF ScoutMap, GPX, KML, GeoJSON)…', i: 'upload', k: 'Ctrl+O', a: function () { $('#file-gpx').click(); } },
       '-',
       { t: 'Enregistrer (page web .html : se rouvre ici, se partage)', i: 'download', k: 'Ctrl+S', a: function () { exportHtml(); } },
@@ -4020,6 +4066,7 @@
       { t: 'Fond de carte et informations…', i: 'map', a: function () { togglePop('layer-pop', true); popTab('base'); } },
       { t: 'Recadrer sur le tracé', i: 'target', a: function () { $('#fit-all').click(); } },
       '-',
+      { t: 'Plein écran', i: 'plein', a: function () { setPlein(true); } },
       { t: 'Panneau latéral', chk: function () { return S.panelOpen; }, a: togglePanel },
       { t: 'Profil d’altitude', chk: function () { return S.dockOpen; }, a: toggleDock },
       '-',
@@ -4081,7 +4128,7 @@
     if ((e.key === 'Delete' || e.key === 'Backspace') && window.SM && SM.game && S.mode === 'game' && SM.game.hasSel()) { e.preventDefault(); SM.game.deleteSel(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && SEL) { e.preventDefault(); deleteSelected(); return; }
     var k = e.key.toLowerCase();
-    if (k === 'escape') { hideMenu(); hideCtx(); closePops(); if (window.SM && SM.game && S.mode === 'game' && SM.game.escape()) return; if (SEL) select(null); else if (RT.tool !== 'pan') setTool('pan'); map.closePopup(); }
+    if (k === 'escape') { hideMenu(); hideCtx(); closePops(); if (plein() && RT.tool === 'pan') { setPlein(false); return; } if (window.SM && SM.game && S.mode === 'game' && SM.game.escape()) return; if (SEL) select(null); else if (RT.tool !== 'pan') setTool('pan'); map.closePopup(); }
 
   });
   window.addEventListener('beforeunload', function () { if (VIEWER) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignoré */ } });
@@ -4089,11 +4136,11 @@
   // ---------- Démarrage ----------
   applyWpsCollapse(); curOff = wantOff(); buildTiles(); applyVis(); syncRouteUi(); $('#proj-name').value = S.name || ''; applyDock();
   renderRouteMarkers(); renderAz(); renderMeas(); renderTracks(); renderStored(); showCoords(); updateScaleUI();
-  $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== S.rail; });
+  if (S.voir) S.panelOpen = false; montrerPane(); if (S.voir) renderHome();
   $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; }); updateRailMode();
   $('#app').classList.toggle('nopanel', !S.panelOpen);
   updateRailMode(); applyDock();
-  setTool(S.rail);
+  setTool(S.voir ? 'pan' : S.rail);
   if (S.route.wps.length > 1) computeRoute(); else refreshProfile();
   fillPlaces(S.route);
   H.ready = true; H.lastKey = hKey(); H.lastSnap = hSnap(); hButtons();
@@ -4119,8 +4166,8 @@
     // Lien de partage en direct (?direct=<salle>#k=<clé>) : on laisse js/live.js rejoindre et ouvrir le volet
     // « Partage », sans afficher l'accueil (sinon l'invité y resterait, le volet s'ouvrant par-dessus sans le fermer).
     var directRoom; try { directRoom = new URLSearchParams(location.search).get('direct'); } catch (e) { directRoom = null; }
-    if (directRoom && /[#&]k=/.test(hash)) { showHome(false); return; }
-    showHome(true);
+    if (directRoom && /[#&]k=/.test(hash)) S.voir = false;
+    updateRailMode(); updateHint();
   })();
 
   /* ==== src/app/16-pilotage-chatgdb.js : pilotage par ChatGDB (même canal que les applications Craft) et vue partielle ?vue=carte ==== */
@@ -4396,7 +4443,7 @@
       if (m === 'engine.commands') return Promise.resolve(commands());
       if (m === 'engine.execute') return execute(p.command || p.commande, p.params || p.parametres);
       if (m === 'document.inspect' || m === 'engine.inspect') return Promise.resolve(inspect());
-      if (m === 'ui.inspect') return Promise.resolve({ accueil: !$('#home').hidden, panneau: S.panelOpen, onglet: SUB || S.rail, outil: RT.tool, outil_itineraire: segOf(), apercu_impression: document.body.classList.contains('doc-open') });
+      if (m === 'ui.inspect') return Promise.resolve({ accueil: !!S.voir, atelier: atelier(), panneau: S.panelOpen, onglet: SUB || S.rail, outil: RT.tool, outil_itineraire: segOf(), apercu_impression: document.body.classList.contains('doc-open') });
       if (m === 'render.embed') return embedSpec(p);
       return Promise.reject(new Error('méthode inconnue « ' + m + ' » (engine.commands, engine.execute, document.inspect, ui.inspect, render.embed)'));
     }
@@ -4751,7 +4798,10 @@
       h = '<div class="mf-tete"><b>' + esc(n ? d.name || 'Carte partagée' : 'Partage en direct') + '</b><small>' + esc(n ? (jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres()) : 'La carte du chef apparaîtra ici.') + '</small></div><div class="mf-l">' +
         (n ? '<button type="button" class="mf-b" data-m="cadrer">' + ic('target') + 'Voir tout</button>' : '') + '<button type="button" class="mf-b fort" data-m="partage">' + ic('people') + 'Messages</button></div>';
     } else if (window.SMRues && SMRues.actif()) h = '<div class="mf-l"><p class="mf-txt">' + esc(SMRues.consigne()) + '</p><button type="button" class="mf-b fort" data-m="rues-fin">Terminer</button></div>';
-    else if (jeu) {
+    else if (S.voir) {
+      h = n ? '<div class="mf-l"><button type="button" class="mf-tete" data-m="details" aria-label="Ouvrir les détails"><b>' + esc(d.name) + '</b><small>' + esc(jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres() || '1 point') + '</small></button><button type="button" class="mf-b fort mf-mod" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('edit') + 'Modifier</button></div>'
+        : '<div class="mf-l"><button type="button" class="mf-b" data-m="at-route"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('route') + 'Itinéraire</button><button type="button" class="mf-b" data-m="at-game"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('flag') + 'Grand jeu</button></div>';
+    } else if (jeu) {
       var g = window.SM && SM.game, b = g && g.hintBtn ? g.hintBtn() : '', sel = g && g.hasSel && g.hasSel();
       if (!sel) document.body.classList.remove('m-style');
       h = sel ? '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="jeu-sup" aria-label="Supprimer l’élément">' + ic('trash') + '</button><button type="button" class="mf-b" data-m="jeu-style">Apparence</button><button type="button" class="mf-b fort" data-m="jeu-ok">Terminer</button></div>'
@@ -4759,7 +4809,7 @@
         : '<div class="mf-tete"><b>' + esc(d.name) + '</b><small>' + (n ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : 'Ajoutez les équipes, les bases, les zones…') + '</small></div><div class="mf-l"><button type="button" class="mf-b fort" data-m="details">' + ic('plus') + 'Éléments du jeu</button></div>';
     } else if (trace) {
       var seg = S.mode === 'route' ? '<div class="mf-seg" role="group" aria-label="Façon de relier les points"><button type="button" data-m="chemins" aria-pressed="' + (segOf() !== 'az') + '">' + ic('route') + 'Par les chemins</button><button type="button" data-m="azimut" aria-pressed="' + (segOf() === 'az') + '">' + ic('compass') + 'À la boussole</button></div>' : '';
-      h = seg + '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="annuler" aria-label="Annuler la dernière action"' + (H.undo.length ? '' : ' disabled') + '>' + ic('undo') + '</button><p class="mf-txt">' + esc(mobConsigne() || mobChiffres() || 'Calcul du chemin…') + '</p><button type="button" class="mf-b fort" data-m="terminer">Terminer</button></div>';
+      h = seg + '<div class="mf-l"><p class="mf-txt">' + esc(mobConsigne() || mobChiffres() || 'Calcul du chemin…') + '</p><button type="button" class="mf-b fort" data-m="terminer">Terminer</button></div>';
     } else if (!n) h = '<button type="button" class="mf-b fort grand" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('route') + 'Tracer un itinéraire</button>';
     else h = '<button type="button" class="mf-tete" data-m="details" aria-label="Ouvrir les détails du tracé"><b>' + esc(d.name) + '</b><small>' + esc(mobChiffres() || (n > 1 ? 'Calcul du chemin…' : '1 point')) + '</small>' + ic('chev-up') + '</button>' +
       '<div class="mf-l"><button type="button" class="mf-b" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('edit') + 'Modifier</button><button type="button" class="mf-b" data-m="details">' + ic('mountain') + 'Détails</button>' + alerte + '</div>';
@@ -4774,19 +4824,18 @@
     if (off && !MB.vue) MB.vue = { c: map.getCenter(), z: map.getZoom(), b: map.getBounds() };
     else if (!off && MB.vue) { var v = MB.vue; MB.vue = null; if (v.b.contains(map.getCenter()) && map.getZoom() < v.z) map.setView(v.c, v.z, { animate: false }); }
     c.toggle('m-off', off);
-    $('#app').dataset.volet = SUB || S.rail;
+    $('#app').dataset.volet = SUB || (S.voir ? 'voir' : S.rail);
     var on = !MB.menu.hidden || reg || (S.panelOpen && SUB === 'notif') ? 'menu' : S.panelOpen && (SUB === 'library' || SUB === 'share') ? SUB : 'carte';
     $$('button', MB.nav).forEach(function (b) { var x = b.dataset.n === on; b.classList.toggle('on', x); if (x) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   // Tout refermer : on se retrouve sur la carte, quel que soit l'endroit d'où l'on vient. Rend vrai si quelque chose était ouvert.
   function mobCarte() {
-    var ouvert = !MB.menu.hidden || S.panelOpen;
+    var ouvert = !MB.menu.hidden || S.panelOpen || fermerAteliers();
     MB.menu.hidden = true; closePops(); hideCtx();
     if (window.SM && SM.settings && SM.settings.isOpen()) { SM.settings.close(); ouvert = true; }
     if (SIM.open) simClose(true);
     SUB = null; S.panelOpen = false; mobHauteur('');
-    $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== S.rail; });
-    $('#home').hidden = true; applyPanel(); updateHint(); syncRbar(); persist();
+    montrerPane(); applyPanel(); updateHint(); syncRbar(); persist();
     return ouvert;
   }
   function mobAller(n) {
@@ -4832,11 +4881,11 @@
   }
   function mobCadrer() { var b = S.mode !== 'game' && layerBounds(S.mode); if (b && b.isValid && b.isValid() && !b.getSouthWest().equals(b.getNorthEast())) fit(b, { padding: [30, 30], maxZoom: 17, animate: false }); }   // le tracé reste visible au-dessus du volet
   function mobAction(a) {
-    if (a === 'tracer') { S.panelOpen = false; setTool(S.rail === 'az' ? 'az' : 'route'); applyPanel(); }
+    if (a === 'tracer') { S.panelOpen = false; if (S.mode === 'game') setAtelier('game'); else { setTool(S.rail === 'az' ? 'az' : 'route'); applyPanel(); } }
+    else if (a === 'at-route' || a === 'at-game') setAtelier(a.slice(3));
     else if (a === 'terminer') setTool('pan');
-    else if (a === 'annuler') undoAction();
     else if (a === 'chemins' || a === 'azimut') { S.route.seg = a === 'azimut' ? 'az' : 'route'; persist(); syncRbar(); updateHint(); }
-    else if (a === 'details') { SUB = null; S.panelOpen = true; applyPanel(); updateHint(); mobCadrer(); }
+    else if (a === 'details') { SUB = null; S.voir = false; montrerPane(); updateRailMode(); S.panelOpen = true; applyPanel(); updateHint(); mobCadrer(); }
     else if (a === 'alertes') showSub('notif');
     else if (a === 'partage') mobAller('share');
     else if (a === 'cadrer') { var b = layerBounds(S.mode); if (b && b.isValid && b.isValid()) fit(b, { maxZoom: 17 }); }
@@ -4899,7 +4948,7 @@
       if (window.ResizeObserver) new ResizeObserver(function () { document.body.style.setProperty('--mf', MB.fiche.offsetHeight + 'px'); }).observe(MB.fiche);
     }
     $('.zoomctl').prepend($('#layer-btn')); $('#q').placeholder = 'Rechercher un lieu';
-    S.dockOpen = true; S.panelOpen = false; SUB = null; $('#home').hidden = true; setTool('pan'); applyDock(); applyPanel(); mobFiche();
+    S.dockOpen = true; S.panelOpen = false; SUB = null; setTool('pan'); applyDock(); applyPanel(); mobFiche();
     if (INVITE) mobAller('share');   // l'invité commence par dire qui il est
   }
   (function () { var mq = window.matchMedia && matchMedia(MQ_TEL); if (mq && mq.addEventListener) mq.addEventListener('change', mobInit); mobInit(); })();
@@ -4977,7 +5026,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '3.1.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.0.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 
@@ -5004,7 +5053,7 @@
     wantOff: wantOff, openPdf: null, projLinkFor: projLinkFor, projLink: projLink, selected: function () { return []; },
     persist: persist, gGame: gGame, select: select, renderStored: renderStored, renderLayerList: renderLayerList, showCtx: showCtx, hideCtx: hideCtx,
     copyCoords: copyCoords, openDlg: openDlg, fit: fit, undoAction: undoAction, redoAction: redoAction, nid: nid, setMode: setMode, setRail: setRail, activate: activate,
-    removeLayer: removeLayer, layerBounds: layerBounds, showHome: showHome, ensureVisible: ensureVisible, applyVis: applyVis, BASES: BASES
+    removeLayer: removeLayer, layerBounds: layerBounds, showHome: showHome, atelier: atelier, setAtelier: setAtelier, plein: plein, setPlein: setPlein, fermerAteliers: fermerAteliers, ensureVisible: ensureVisible, applyVis: applyVis, BASES: BASES
   };
   if (SM.game && SM.game.render) SM.game.render();
 })();

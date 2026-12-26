@@ -105,10 +105,12 @@
       : 'https://api.open-meteo.com/v1/forecast?' + q + (proche ? '&past_days=1&forecast_days=16' : '&start_date=' + jour(quand - 24 * H) + '&end_date=' + jour(quand + 24 * H));
     u += '&timeformat=unixtime&timezone=UTC&hourly=' + (vieux ? CHAMPS.replace('visibility,', '') : CHAMPS);
     var g = garde[u]; if (g && now - g.t < H) return g.p;
-    var un = lire(u).then(deOpenMeteo), deux = !proche ? null : lire('https://api.met.no/weatherapi/locationforecast/2.0/complete?' + q.replace('latitude', 'lat').replace('longitude', 'lon')).then(deMet);
+    var V = !vieux && proche && window.SMReseau, un = lire(u).then(function (j) { if (V) V.meteo.garder('prevision', lat, lon, j); return deOpenMeteo(j); }), deux = !proche ? null : lire('https://api.met.no/weatherapi/locationforecast/2.0/complete?' + q.replace('latitude', 'lat').replace('longitude', 'lon')).then(deMet);
     if (deux) deux.catch(function () { });
     // le second service sert de secours, et à vérifier le premier
     var p = un.then(function (r) { if (deux) deux.then(function (s) { r.autre = s; if (r.pret) r.pret(); }, function () { }); r.passe = vieux; return r; }, function (e) { if (!deux) throw e; return deux; });
+    // sans réseau : la dernière prévision reçue dans les environs
+    if (V) p = p.catch(function (e) { return V.meteo.lire('prevision', lat, lon).then(function (o) { if (!o) throw e; var r = deOpenMeteo(o.j); r.gardee = o.t; return r; }); });
     garde[u] = { t: now, p: p }; p.catch(function () { delete garde[u]; });
     return p;
   }

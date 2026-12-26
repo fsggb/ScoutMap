@@ -23,7 +23,7 @@
     if (S.rail === 'route') $('#route-undo').click(); else if (S.rail === 'az') $('#az-undo').click(); else if (S.rail === 'meas') $('#meas-undo').click();
   }
   function openTuto(key) {
-    if (typeof key !== 'string') key = S.mode === 'game' && $('#home').hidden ? 'game' : 'route';
+    if (typeof key !== 'string') key = atelier() === 'game' ? 'game' : 'route';
     var v = $('#tuto-video'); v.pause();
     v.setAttribute('poster', 'assets/tuto-poster-' + key + '.png'); v.setAttribute('src', 'assets/tuto-' + key + '.mp4'); v.load();
     $('#tuto-newtab').href = 'assets/tuto-' + key + '.mp4';
@@ -37,7 +37,9 @@
   $('#dlg-tuto').addEventListener('close', function () { $('#tuto-video').pause(); });
   var MENUS = {
     file: [
-      { t: 'Accueil : mes travaux', i: 'home', a: function () { showHome(true); } },
+      { t: 'Mes travaux', i: 'file', a: function () { showHome(true); } },
+      { t: 'Nouvel itinéraire', i: 'route', a: function () { projAutosave(); newProject('route'); } },
+      { t: 'Nouveau grand jeu', i: 'flag', a: function () { projAutosave(); newProject('game'); } },
       { t: 'Ouvrir un fichier (PDF ScoutMap, GPX, KML, GeoJSON)…', i: 'upload', k: 'Ctrl+O', a: function () { $('#file-gpx').click(); } },
       '-',
       { t: 'Enregistrer (page web .html : se rouvre ici, se partage)', i: 'download', k: 'Ctrl+S', a: function () { exportHtml(); } },
@@ -63,6 +65,7 @@
       { t: 'Fond de carte et informations…', i: 'map', a: function () { togglePop('layer-pop', true); popTab('base'); } },
       { t: 'Recadrer sur le tracé', i: 'target', a: function () { $('#fit-all').click(); } },
       '-',
+      { t: 'Plein écran', i: 'plein', a: function () { setPlein(true); } },
       { t: 'Panneau latéral', chk: function () { return S.panelOpen; }, a: togglePanel },
       { t: 'Profil d’altitude', chk: function () { return S.dockOpen; }, a: toggleDock },
       '-',
@@ -124,7 +127,7 @@
     if ((e.key === 'Delete' || e.key === 'Backspace') && window.SM && SM.game && S.mode === 'game' && SM.game.hasSel()) { e.preventDefault(); SM.game.deleteSel(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && SEL) { e.preventDefault(); deleteSelected(); return; }
     var k = e.key.toLowerCase();
-    if (k === 'escape') { hideMenu(); hideCtx(); closePops(); if (window.SM && SM.game && S.mode === 'game' && SM.game.escape()) return; if (SEL) select(null); else if (RT.tool !== 'pan') setTool('pan'); map.closePopup(); }
+    if (k === 'escape') { hideMenu(); hideCtx(); closePops(); if (plein() && RT.tool === 'pan') { setPlein(false); return; } if (window.SM && SM.game && S.mode === 'game' && SM.game.escape()) return; if (SEL) select(null); else if (RT.tool !== 'pan') setTool('pan'); map.closePopup(); }
 
   });
   window.addEventListener('beforeunload', function () { if (VIEWER) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignoré */ } });
@@ -132,11 +135,11 @@
   // ---------- Démarrage ----------
   applyWpsCollapse(); curOff = wantOff(); buildTiles(); applyVis(); syncRouteUi(); $('#proj-name').value = S.name || ''; applyDock();
   renderRouteMarkers(); renderAz(); renderMeas(); renderTracks(); renderStored(); showCoords(); updateScaleUI();
-  $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== S.rail; });
+  if (S.voir) S.panelOpen = false; montrerPane(); if (S.voir) renderHome();
   $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; }); updateRailMode();
   $('#app').classList.toggle('nopanel', !S.panelOpen);
   updateRailMode(); applyDock();
-  setTool(S.rail);
+  setTool(S.voir ? 'pan' : S.rail);
   if (S.route.wps.length > 1) computeRoute(); else refreshProfile();
   fillPlaces(S.route);
   H.ready = true; H.lastKey = hKey(); H.lastSnap = hSnap(); hButtons();
@@ -162,7 +165,7 @@
     // Lien de partage en direct (?direct=<salle>#k=<clé>) : on laisse js/live.js rejoindre et ouvrir le volet
     // « Partage », sans afficher l'accueil (sinon l'invité y resterait, le volet s'ouvrant par-dessus sans le fermer).
     var directRoom; try { directRoom = new URLSearchParams(location.search).get('direct'); } catch (e) { directRoom = null; }
-    if (directRoom && /[#&]k=/.test(hash)) { showHome(false); return; }
-    showHome(true);
+    if (directRoom && /[#&]k=/.test(hash)) S.voir = false;
+    updateRailMode(); updateHint();
   })();
 

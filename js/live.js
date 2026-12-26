@@ -261,7 +261,7 @@
     $('#lv-people').addEventListener('click', personne);
     $('#lv-people').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-u]')) { e.preventDefault(); personne(e); } });
     var rb = $('#rail-share'); if (rb) rb.addEventListener('click', function () { setTimeout(onOpen, 0); });
-    ['#panel-close', '#rail-toggle'].forEach(function (q) { var b = $(q); if (b) b.addEventListener('click', function () { setTimeout(function () { if (SM.appel) SM.appel.maj(); }, 60); }); });
+    ['#panel-close', '#rail-mode'].forEach(function (q) { var b = $(q); if (b) b.addEventListener('click', function () { setTimeout(function () { if (SM.appel) SM.appel.maj(); }, 60); }); });
     renderIdle();
   }
   // Écran d'accueil de l'onglet « Partage » tant qu'aucun partage n'est en cours

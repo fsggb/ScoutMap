@@ -50,7 +50,7 @@
     return { id: nid(), name: 'Mesure ' + n, color: MEAS_PAL[(n - 1) % MEAS_PAL.length], mode: prev ? prev.mode : 'dist', pts: [] };
   }
   var GAME_PAL = ['#c0262d', '#2563eb', '#1a7f37', '#d97706', '#7a3db8'];
-  function freshGame(prev, n) { return { id: nid(), name: 'Grand jeu ' + n, color: GAME_PAL[(n - 1) % GAME_PAL.length], shapes: [] }; }
+  function freshGame(prev, n) { return { id: nid(), name: 'Grand jeu ' + n, color: GAME_PAL[(n - 1) % GAME_PAL.length], shapes: [], images: [], teams: [] }; }
   var FRESH = { route: freshRoute, az: freshAz, meas: freshMeas, game: freshGame };
   var TYPES = ['route', 'az', 'game'];
   var MODE_INFO = { route: { label: 'Itinéraire', icon: 'route' }, az: { label: 'Azimuts', icon: 'compass' }, meas: { label: 'Mesure', icon: 'ruler' }, game: { label: 'Grand jeu', icon: 'flag' } };
@@ -86,6 +86,7 @@
     }
   } catch (e) { /* stockage indisponible */ }
   if (TYPES.indexOf(S.mode) < 0) S.mode = 'route';
+  S.voir = !VIEWER;   // on arrive en consultation : la carte seule, sans rien qui la modifie (voir « Ateliers » dans 04-interface.js)
   if (!S.pid) S.pid = nid();
   // Clé SCAN 25 : celle de l'appareil (collée dans l'appli) ou, à défaut, celle injectée au déploiement par le secret GitHub SCAN25_KEY.
   var SCAN25_BUILD = '__SCAN25_KEY__';
@@ -98,7 +99,7 @@
   S.base = baseActuelle(S.base);
   if (['plan', 'planhd', 'lidarsurf', 'ortho', 'otm', 'osm', 'osmfr', 'cyclosm', 'etat', 'esri', 'cassini', 'cassiniroi', 'carte1950', 'photo1950'].indexOf(S.base) < 0 && !(S.base === 'scan25' && SCAN25_OK.test(scan25Src()))) S.base = 'otm';
   if (TYPES.indexOf(S.rail) >= 0 && S.mode && S.rail !== S.mode) S.rail = S.mode;
-  if (!S.game.shapes) S.game.shapes = [];
+  ['shapes', 'images', 'teams'].forEach(function (k) { if (!S.game[k]) S.game[k] = []; });
   S.layers.forEach(function (l) { if (l.type === 'game' && !l.data.shapes) l.data.shapes = []; });
   var MQ_TEL = '(max-width:860px),(max-height:520px) and (pointer:coarse)';   // téléphone, debout ou couché (mêmes règles dans css/style.css)
   function isMobile() { return !!(window.matchMedia && window.matchMedia(MQ_TEL).matches); }
@@ -115,6 +116,7 @@
   function hButtons() {
     var u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
     if (u) u.disabled = !H.undo.length; if (r) r.disabled = !H.redo.length;
+    $$('[data-defaire]').forEach(function (b) { b.disabled = !H[b.dataset.defaire].length; });
   }
   // Appelée après chaque modification : les modifications rapprochées (frappe, glissement) forment une seule étape.
   function hTrack() {
@@ -124,6 +126,7 @@
     if (H.lastSnap && now - H.lastT > 500) { H.undo.push(H.lastSnap); if (H.undo.length > 60) H.undo.shift(); }
     H.redo = []; H.lastT = now; H.lastKey = k; H.lastSnap = hSnap(); hButtons();
   }
+  function hSuite() { H.lastT = Date.now(); }   // ce qui suit complète l'étape précédente (un point ramené sur le chemin s'annule en une fois)
   var saveTimer;
   function persist() {
     updateHint(); hTrack();

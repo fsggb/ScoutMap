@@ -55,15 +55,40 @@
 
   // ---------- Grilles d'altitudes (N × N), gardées en mémoire ----------
   var memoire = new Map(), GARDE = 110;
-  function brute(sorte, z, x, y, utile) {
+  function adresse(sorte, z, x, y) {
     var w = 2 * R / Math.pow(2, z), p = w / T * M, x0 = -R + x * w, y1 = R - y * w;
-    var url = GP + '/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=' + COUCHE[sorte] + '&STYLES=&CRS=EPSG:3857&BBOX='
+    return GP + '/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=' + COUCHE[sorte] + '&STYLES=&CRS=EPSG:3857&BBOX='
       + [x0 - p, y1 - w - p, x0 + w + p, y1 + p].join(',') + '&WIDTH=' + N + '&HEIGHT=' + N + '&FORMAT=image/x-bil;bits=32';
-    return new Promise(function (res, rej) { file.push({ url: url, res: res, rej: rej, utile: utile }); pomper(); }).then(function (b) {
-      if (b.byteLength !== N * N * 4) throw new Error('réponse inattendue');
-      return new Float32Array(b);
+  }
+  function brute(sorte, z, x, y, utile) {
+    var V = window.SMReseau, cle = sorte + '/' + z + '/' + x + '/' + y;
+    function reseau() {
+      return demande([sorte, z, x, y], utile).then(function (g) {
+        if (V) V.relief.garder(cle, g).catch(function () { /* réserve pleine */ }); return g;
+      });
+    }
+    if (!V) return reseau();
+    return V.relief.lire(cle).then(function (g) {
+      if (g) return g;
+      // réseau absent ou à ménager : un relief moins fin, tiré du carré d'au-dessus, plutôt que d'attendre ou de rester à plat
+      if (navigator.onLine === false || (z > ECO && sorte !== 'monde' && V.econome())) return agrandir(sorte, z, x, y);
+      return reseau().catch(function (e) { if (!utile()) throw e; return agrandir(sorte, z, x, y).catch(function () { throw e; }); });
     });
   }
+  var ECO = 12;   // finesse du relief quand on ménage le réseau : un point tous les 25 mètres environ
+  function agrandir(sorte, z, x, y) {   // le quart voulu du carré d'au-dessus, deux fois plus grand
+    if (sorte === 'surf') return grille('alti', z, x, y);
+    if (z <= 7) return Promise.reject(new Error('pas de relief gardé ici'));
+    return grille(sorte, z - 1, x >> 1, y >> 1).then(function (p) {
+      var g = new Float32Array(N * N), ox = M + (x & 1) * T / 2, oy = M + (y & 1) * T / 2;
+      for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+        var u = ox + (i - M + 0.5) / 2 - 0.5, v = oy + (j - M + 0.5) / 2 - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, h = v - b, o = b * N + a;
+        g[j * N + i] = (p[o] * (1 - f) + p[o + 1] * f) * (1 - h) + (p[o + N] * (1 - f) + p[o + N + 1] * f) * h;
+      }
+      return g;
+    });
+  }
+  window.addEventListener('online', function () { memoire.clear(); });   // le réseau revient : on reprendra le relief fin
   function vide(a) { return !(a > -450 && a < 9000); }
   // Points sans mesure : remplacés par le secours s. Autour d'eux, le service de l'IGN invente des pics (en mer, au bord des côtes) : on les écarte aussi.
   function reparer(g, s, n) {
@@ -97,6 +122,24 @@
     memoire.set(cle, e);
     if (memoire.size > GARDE) memoire.delete(memoire.keys().next().value);
     return e.p;
+  }
+
+  // ---------- Relief d'une carte préparée (js/offline.js) : jusqu'au niveau 13, le reste s'en déduit ----------
+  function prepares(b) {   // b : sud, ouest, nord, est → carrés [sorte, z, x, y]
+    var l = [];
+    for (var z = 7; z <= 13; z++) {
+      var n = Math.pow(2, z), tx = function (lon) { return Math.floor((lon + 180) / 360 * n); }, ty = function (lat) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+      var bord = z < 12 ? 1 : 0;   // de loin, on voit aussi les montagnes d'à côté
+      for (var x = tx(b[1]) - bord; x <= tx(b[3]) + bord; x++) for (var y = ty(b[2]) - bord; y <= ty(b[0]) + bord; y++) l.push([z < 9 || !enFrance(z, x, y) ? 'monde' : 'alti', z, x, y]);
+    }
+    return l;
+  }
+  function preparer(c) {   // → octets gardés
+    var R0 = SMReseau.relief, cle = c.join('/');
+    return R0.a(cle, true).then(function (deja) { return deja ? 0 : R0.lire(cle).then(function (g) { return g || demande(c); }).then(function (g) { return R0.garder(cle, g, true); }); });
+  }
+  function demande(c, utile) {
+    return new Promise(function (res, rej) { file.push({ url: adresse(c[0], c[1], c[2], c[3]), res: res, rej: rej, utile: utile || function () { return true; } }); pomper(); }).then(function (b) { if (b.byteLength !== N * N * 4) throw new Error('réponse inattendue'); return new Float32Array(b); });
   }
 
   // ---------- Routes dégagées ----------
@@ -249,5 +292,5 @@
     return null;
   }
 
-  window.SMAlti = { connue: connue, zone: zone, codee: codee, dessin: dessin, grille: grille };
+  window.SMAlti = { preparer: preparer, prepares: prepares, connue: connue, zone: zone, codee: codee, dessin: dessin, grille: grille };
 })();

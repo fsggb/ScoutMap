@@ -1,9 +1,10 @@
 /* ScoutMap : fonctionnement hors connexion.
    - l'application (pages, scripts, bibliothèques) est gardée en mémoire après la première visite ;
    - les tuiles de cartes enregistrées par l'utilisateur (« Hors connexion ») sont servies sans réseau ;
+   - les dernières tuiles vues sont gardées aussi : on ne les redemande pas, et elles restent là si le réseau tombe ;
    - les autres services (itinéraire, altitude, recherche) restent en ligne. */
 const V = '__V__';
-const SHELL = 'sm-shell-' + V, TILES = 'sm-tiles-v1';
+const SHELL = 'sm-shell-' + V, TILES = 'sm-tiles-v1', VUES = 'sm-vues-v1', MAXVUES = 1500, AGE = 30 * 86400000;
 const EXT = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 // ScoutHub (connexion unifiée) est servi sous /intranet/ (avant : /ScoutHub/), hors de la portée /ScoutMap/ : sans ceci, ces trois
 // scripts ne seraient jamais mis en cache ni secourus hors connexion (la connexion obligatoire est aujourd'hui
@@ -14,16 +15,27 @@ const EMPTY = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAA
 self.addEventListener('install', function (e) {
   e.waitUntil((async function () {
     const cache = await caches.open(SHELL), base = self.registration.scope;
-    let urls = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'assets/fsggb.png', base + 'assets/icon-192.png', base + 'js/themes.js', base + 'js/themes-art.js', base + 'CHANGELOG.md'];
+    let urls = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'assets/fsggb.png', base + 'assets/icon-192.png', base + 'js/themes.js', base + 'js/themes-art.js', base + 'js/vendor/maplibre-gl.min.js', base + 'CHANGELOG.md'];
     try {
       const html = await (await fetch(base, { cache: 'reload' })).text();
       const re = /(?:src|href)="([^"#]+)"/g; let m;
       while ((m = re.exec(html))) { try { const u = new URL(m[1], base).href; if (u.indexOf(base) === 0 || EXT.test(u) || SCOUTHUB.test(u)) urls.push(u); } catch (er) { /* ignoré */ } }
     } catch (er) { /* hors connexion à l'installation : on réessaiera à la prochaine visite */ }
-    await Promise.all(Array.from(new Set(urls)).map(function (u) { return cache.add(new Request(u, { cache: 'reload' })).catch(function () { /* ressource facultative */ }); }));
+    await Promise.all(Array.from(new Set(urls)).map(function (u) { return ajouter(cache, u); }));
     await self.skipWaiting();
   })());
 });
+
+// Une nouvelle version ne change que quelques fichiers : on demande chacun sans son numéro de version, et le serveur répond « inchangé » pour les autres.
+function ajouter(cache, u) {
+  const nu = u.replace(/\?v=[^&]*$/, '');
+  return fetch(new Request(nu, { cache: nu.indexOf(self.registration.scope) === 0 ? 'no-cache' : 'default' })).then(function (r) { if (r.ok) return cache.put(u, r); }).catch(function () { /* ressource facultative */ });
+}
+let vues = 0;
+async function garderVue(url, r) {
+  const c = await caches.open(VUES); await c.put(url, r);
+  if (++vues % 100 === 1) { const k = await c.keys(); await Promise.all(k.slice(0, Math.max(0, k.length - MAXVUES)).map(function (x) { return c.delete(x); })); }
+}
 
 self.addEventListener('activate', function (e) {
   e.waitUntil((async function () {
@@ -44,8 +56,10 @@ self.addEventListener('fetch', function (e) {
     e.respondWith((async function () {
       const c = await caches.open(TILES), hit = await c.match(url, { ignoreVary: true });
       if (hit) return hit;
-      try { return await fetch(req); }
-      catch (er) { return new Response(Uint8Array.from(atob(EMPTY), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { 'Content-Type': 'image/png' } }); }
+      const vu = await (await caches.open(VUES)).match(url, { ignoreVary: true });
+      if (vu && Date.now() - Date.parse(vu.headers.get('date') || 0) < AGE) return vu;
+      try { const r = await fetch(req); if (r.ok && r.type !== 'opaque') { const k = r.clone(); e.waitUntil(garderVue(url, k).catch(function () { /* mémoire pleine */ })); } return r; }
+      catch (er) { return vu || new Response(Uint8Array.from(atob(EMPTY), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { 'Content-Type': 'image/png' } }); }
     })());
     return;
   }
@@ -54,8 +68,12 @@ self.addEventListener('fetch', function (e) {
   if (sameOrigin || EXT.test(url) || SCOUTHUB.test(url)) {
     e.respondWith((async function () {
       const cache = await caches.open(SHELL);
+      // Fichier de cette version : il ne change pas, on le sert sans attendre le réseau. (« __V » : en développement, sans numéro de version.)
+      const fige = !/^_/.test(V) && (url.indexOf('?v=' + V) > 0 || (sameOrigin && /\/(assets|js\/vendor)\//.test(url)) || /fonts\.gstatic|cdnjs/.test(url));
+      if (fige) { const h = await cache.match(req); if (h) return h; }
+      const attente = req.mode === 'navigate' ? 2500 : 5000;   // réseau trop lent : la page gardée s'ouvre, la nouvelle version viendra après
       try {
-        const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, sameOrigin ? 5000 : 8000);
+        const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, attente);
         // pages et scripts du site : on revalide toujours auprès du serveur (le cache HTTP de GitHub Pages garde 10 min)
         const r = await fetch(sameOrigin ? new Request(req, { cache: 'no-cache' }) : req, { signal: ctl.signal }); clearTimeout(t);
         if (r && r.ok) cache.put(req, r.clone());

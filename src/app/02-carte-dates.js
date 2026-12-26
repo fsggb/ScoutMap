@@ -18,7 +18,7 @@
 
   // Netteté : automatique = fond standard quand on voit une grande étendue, détaillé quand on s'approche.
   // Netteté toujours automatique : fond détaillé dès qu'on s'approche, sauf sur un écran à faible densité de pixels où cela ne changerait rien à l'œil.
-  function wantOff() { var dpr = window.devicePixelRatio || 1; return curScale() >= 200000 || dpr < 1.25 ? 0 : 1; }
+  function wantOff() { var dpr = window.devicePixelRatio || 1; return curScale() >= 200000 || dpr < 1.25 || (window.SMReseau && SMReseau.econome()) ? 0 : 1; }
   function buildTiles() {
     Object.keys(tiles).forEach(function (k) { map.removeLayer(tiles[k]); });
     tiles = {};

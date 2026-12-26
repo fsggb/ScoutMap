@@ -1,6 +1,6 @@
 {
   "name": "scoutmap",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "description": "ScoutMap : cartes IGN, itinéraires à pied, azimuts, grand jeu et impression pour les scouts (FSGGB).",
   "license": "SEE LICENSE IN LICENSE.md",

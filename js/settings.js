@@ -36,7 +36,7 @@
       sec(k === 'game' ? 'game' : k).appendChild(blk);
     });
   }
-  sec('game').insertAdjacentHTML('afterbegin', '<p class="set-hint" id="set-game-hint">Ces réglages concernent le grand jeu ouvert. Ouvrez un grand jeu depuis l’accueil pour les modifier.</p>');
+  sec('game').insertAdjacentHTML('afterbegin', '<p class="set-hint" id="set-game-hint">Ces réglages concernent le grand jeu ouvert. Ouvrez l’atelier Grand jeu pour les modifier.</p>');
 
   // 2. général
   sec('general').innerHTML =
@@ -44,9 +44,11 @@
     '<button type="button" class="btn-ghost sm" id="set-update">' + ic('download') + 'Forcer la mise à jour maintenant</button></div>' +
     '<div class="set-card"><h3>Précision de la 3D</h3><p>Pour la carte en relief et « Ciel et météo ». Dans tous les cas, l’image s’allège seule pendant les mouvements si l’appareil peine.</p><div class="set-prec" role="radiogroup" aria-label="Précision de la 3D">' +
     [['auto', 'Automatique'], ['leger', 'Légère'], ['max', 'Maximale']].map(function (x) { return '<label><input type="radio" name="prec3d" value="' + x[0] + '"><span>' + x[1] + '</span></label>'; }).join('') + '</div><p class="set-hint" id="set-prec-info"></p></div>' +
+    '<div class="set-card"><h3>Données mobiles</h3><p>En mode économe : cartes moins fines, relief simplifié, pas d’images satellite. Ce qui a déjà été vu reste gardé sur l’appareil.</p><div class="set-prec" role="radiogroup" aria-label="Données mobiles">' +
+    [['auto', 'Automatique'], ['oui', 'Économe'], ['non', 'Sans limite']].map(function (x) { return '<label><input type="radio" name="donnees" value="' + x[0] + '"><span>' + x[1] + '</span></label>'; }).join('') + '</div></div>' +
     '<div class="set-card"><h3>Notifications</h3><p>Les messages de l’application apparaissent un instant puis se rangent dans le bouton <b>Notifications</b> de la barre latérale, où on les retrouve.</p>' +
     '<button type="button" class="btn-ghost sm" id="set-ntf-test">' + ic('bell') + 'Essayer une notification</button></div>' +
-    '<div class="set-card"><h3>Bouton Retour</h3><p>Le bouton Retour du navigateur ou du téléphone ne fait plus quitter ScoutMap : il ferme l’aperçu, la fenêtre ou le menu ouvert, sinon il ramène à l’accueil. Pour quitter, fermez l’onglet.</p></div>' +
+    '<div class="set-card"><h3>Bouton Retour</h3><p>Le bouton Retour du navigateur ou du téléphone ne fait plus quitter ScoutMap : il ferme l’aperçu, la fenêtre ou le menu ouvert, sinon il ramène à la consultation. Pour quitter, fermez l’onglet.</p></div>' +
     '<div class="set-card"><h3>Ma position et boussole</h3><p>Un appui sur le bouton de position affiche votre point, la carte au nord. Sur téléphone, un deuxième appui fait tourner la carte dans la direction où vous regardez (comme l’application Cartes IGN) ; le bouton <b>N</b> remet le nord en haut. Un troisième appui arrête le suivi.</p>' +
     '<button type="button" class="btn-ghost sm" id="set-cmp-test">' + ic('compass') + 'Tester la boussole de cet appareil</button><p class="set-hint" id="set-cmp-res"></p></div>';
   function precision() {
@@ -55,6 +57,7 @@
     $('#set-prec-info', page).textContent = c === 'leger' ? 'Moins de détails et moins de batterie.' : c === 'max' ? 'Toute la finesse possible. À réserver aux appareils puissants : la batterie se vide plus vite.' : 'Précision ' + n[g.niveau] + ', choisie d’après la carte graphique' + (g.nom ? ' (' + g.nom.slice(0, 40) + ')' : '') + '.';
   }
   $$('input[name=prec3d]', page).forEach(function (i) { i.addEventListener('change', function () { SMPuissance.choisir(i.value); precision(); if (window.SM3D && SM3D.actif()) SM.toast('La nouvelle précision s’appliquera à la prochaine ouverture de la 3D.', { kind: 'info' }); }); });
+  $$('input[name=donnees]', page).forEach(function (i) { i.checked = SMReseau.choix() === i.value; i.addEventListener('change', function () { SMReseau.choisir(i.value); SM.map.fire('zoomend'); }); });
   $('#set-update', page).addEventListener('click', function () { if (SM.forceUpdate) SM.forceUpdate(); });
   $('#set-cmp-test', page).addEventListener('click', function () {
     var r = $('#set-cmp-res', page); r.textContent = 'Test en cours : tenez le téléphone à plat et tournez-le doucement…';
@@ -135,7 +138,6 @@
     if (b.dataset.rail === 'settings') { e.stopImmediatePropagation(); if (page.hidden) open(); else close(); return; }
     close();
     // depuis l'accueil (barre latérale visible) : un bouton du travail en cours ramène à la carte
-    var home = $('#home'); if (home && !home.hidden && b.dataset.rail !== 'home' && S.mode && SM.showHome) SM.showHome(false);
   }, true);
   // ---- Valeurs par défaut des nouveaux tracés et de l'impression (enregistrées sur l'appareil) ----
   var D = SM.DEF;

@@ -8,6 +8,7 @@
   var RAD = Math.PI / 180, R = 6378137, MIN = 60000, N = 160, DEMI = 90000, garde = new Map();
   function doux(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
   function image(couche, b, t, N, clair) {   // N : nombre de points de côté
+    if (window.SMReseau && SMReseau.econome()) return Promise.reject(new Error('réseau à ménager'));   // les nuages viennent alors de la prévision
     return new Promise(function (ok, non) {
       var i = new Image(), m = setTimeout(function () { i.src = ''; non(new Error('trop long')); }, 40000); i.crossOrigin = 'anonymous';
       i.onload = function () { clearTimeout(m); var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = N; g.drawImage(i, 0, 0); try { ok(g.getImageData(0, 0, N, N).data); } catch (e) { non(e); } };

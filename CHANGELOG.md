@@ -3,6 +3,19 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.0.0 (26 décembre 2026)
+
+- **On arrive directement sur la carte**, en consultation : on se promène, en 3D, dans le ciel et la météo, sans rien modifier. Le menu d'accueil à trois choix a disparu.
+- **Des ateliers** : le bouton en haut à gauche passe de « Consulter » à « Itinéraire » ou « Grand jeu ». Chacun montre ses outils ; changer d'atelier n'efface rien. Vos travaux sont dans « Consulter » (dans le Menu sur téléphone).
+- **De la carte au ciel d'un seul mouvement** : deux doigts vers le haut inclinent la carte, puis lèvent les yeux jusqu'au zénith, sans palier ni saut. Le sol se déplace toujours avec un doigt, même en regardant le ciel.
+- **Les constellations restent affichées** pendant qu'on se déplace.
+- **Le regard ne retombe plus** quand on tourne le téléphone ou que la barre d'adresse se replie.
+- **Plein écran** : un bouton laisse toute la place à la carte.
+- **Annuler et Rétablir sur téléphone**, en bas à gauche. Un point ramené sur le chemin s'annule en une seule fois.
+- **Réseau faible** : l'application s'ouvre sans attendre le serveur. Les cartes, le relief et la dernière météo déjà vus sont gardés sur l'appareil, et la 3D fonctionne sans réseau là où l'on est déjà passé.
+- **Préparer une sortie** : « Cartes hors connexion » enregistre aussi le relief pour la 3D et la météo des 15 prochains jours.
+- **Données mobiles** (Réglages) : un mode économe, automatique quand le téléphone signale un réseau lent.
+
 ## 3.1.0 (26 décembre 2026)
 
 - **Pluie et neige dans le paysage** : les gouttes et les flocons tombent entre les nuages et le sol, plus ou moins serrés selon la météo. En prenant de la hauteur, ils disparaissent : plus de pluie devant le globe.

@@ -51,7 +51,7 @@
      (tuiles du niveau 16, la meilleure définition du SCAN 25), centrée sur le milieu de l'écran. Un cadre sur la carte montre la zone :
      on déplace la carte pour recadrer. « Écran » garde l'ancien fonctionnement (ce qui est affiché). */
   var FMT = [['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297], ['ecran', 0, 0]];
-  var st = { prec: 16, fmt: 'A0', land: false, layers: { scan25: true, plan: false, ortho: false }, busy: false, stop: false };
+  var st = { prec: 16, fmt: 'A0', land: false, layers: { scan25: true, plan: false, ortho: false }, relief: false, meteo: true, busy: false, stop: false };
   try { var sv = JSON.parse(localStorage.getItem('scoutmap.offline.cfg') || 'null'); if (sv) { if (FMT.some(function (f) { return f[0] === sv.fmt; })) st.fmt = sv.fmt; st.land = !!sv.land; } } catch (e) { /* ignoré */ }
   function saveCfg() { try { localStorage.setItem('scoutmap.offline.cfg', JSON.stringify({ fmt: st.fmt, land: st.land })); } catch (e) { /* ignoré */ } }
   // emprise au sol (en mètres) de la feuille au 1 : 25 000, centrée sur le milieu de la carte
@@ -93,8 +93,10 @@
   }
   function current() {
     var z = map.getZoom(), ecran = st.fmt === 'ecran';
-    return { b: frameBounds(), zmin: ecran ? Math.max(8, Math.floor(z) - 3) : 10, zmax: st.prec, fmt: st.fmt, layers: zl().filter(function (l) { return st.layers[l[0]]; }).map(function (l) { return l[0]; }) };
+    return { b: frameBounds(), zmin: ecran ? Math.max(8, Math.floor(z) - 3) : 10, zmax: st.prec, fmt: st.fmt, relief: st.relief && !!window.SMReseau, layers: zl().filter(function (l) { return st.layers[l[0]]; }).map(function (l) { return l[0]; }) };
   }
+  // relief d'une zone : des carrés d'altitudes, gardés à part (js/reseau.js)
+  function reliefDe(z0) { return z0.relief && window.SMReseau ? SMAlti.prepares(z0.b) : []; }
   function countTiles(z0) {   // dénombrement par calcul (sans lister les tuiles) : rapide même pour une zone immense
     var n = 0, b = z0.b, lat = (b[0] + b[2]) / 2;
     z0.layers.forEach(function (k) {
@@ -128,7 +130,7 @@
     var c = current(), n = countTiles(c), dup = 0;
     if (n && n <= MAXTILES && load().length) { var have = savedSet(); if (have) tilesOf(c).forEach(function (t) { if (have[tileUrl(t)]) dup++; }); }
     var avg = { scan25: 26, plan: 22, ortho: 28 }, per = c.layers.map(function (k) { return avg[k] || 25; }), mean = per.length ? per.reduce(function (a, b) { return a + b; }, 0) / per.length : 25;
-    return { n: n, dup: dup, mb: Math.round((n - dup) * mean / 1024) };
+    return { n: n, dup: dup, mb: Math.round((n - dup) * mean / 1024 + reliefDe(c).length * 0.06) };
   }
   function tileUrl(t) { return SM.srcUrl(t.k, t.z, t.x, t.y); }
 
@@ -151,7 +153,8 @@
     if (navigator.onLine === false) { toast('Pas de réseau : connectez-vous pour enregistrer une carte.'); return; }
     var z = opt.zone || current(); if (!z.layers.length) { toast('Choisissez au moins un fond de carte.'); return; }
     if (countTiles(z) > MAXTILES) { toast('Zone trop grande (plus de ' + MAXTILES + ' tuiles) : choisissez un format plus petit ou un seul fond.'); return; }
-    var list = tilesOf(z);
+    var list = tilesOf(z).concat(reliefDe(z).map(function (a) { return { alti: a }; }));
+    if (!opt.zone && st.meteo && window.SMMeteo) SMMeteo.demander((z.b[0] + z.b[2]) / 2, (z.b[1] + z.b[3]) / 2, Date.now()).catch(function () { /* la carte seule */ });
     var name = opt.zone ? opt.zone.name : (($('#off-name') && $('#off-name').value) || '').trim() || ('Carte du ' + new Date().toLocaleDateString('fr-FR'));
     st.busy = true; st.stop = false; var done = 0, fail = 0, bytes = 0, got = 0;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function () { renderStorage(); });
@@ -175,8 +178,8 @@
       }
       function next() {
         if (st.stop || idx >= list.length) return Promise.resolve();
-        var t = list[idx++], u = tileUrl(t);
-        var job = opt.refresh ? grab(u) : c.match(u, { ignoreVary: true }).then(function (hit) { if (!hit) return grab(u); });
+        var t = list[idx++], u = t.alti ? '' : tileUrl(t);
+        var job = t.alti ? SMAlti.preparer(t.alti).then(function (o) { bytes += o; }) : opt.refresh ? grab(u) : c.match(u, { ignoreVary: true }).then(function (hit) { if (!hit) return grab(u); });
         return job.then(function () { done++; prog(); }, function (e) { if (e && e.name === 'QuotaExceededError') { st.stop = true; st.quota = true; } fail++; done++; prog(); }).then(next);
       }
       var ps = []; for (var i = 0; i < workers; i++) ps.push(next());
@@ -188,7 +191,7 @@
       else if (st.stop) toast('Enregistrement arrêté : « Compléter » reprendra là où il s’est arrêté.', { kind: 'warn' });
       var l = load(), mb = Math.round(bytes / 1048576 * 10) / 10;
       if (opt.zone) l.forEach(function (x) { if (x.id === opt.zone.id) { x.fail = fail; x.t = opt.refresh ? Date.now() : x.t; x.checked = Date.now(); if (opt.refresh) x.mb = mb || x.mb; else x.mb = Math.round(((x.mb || 0) + mb) * 10) / 10; x.partial = !!(st.stop || fail); } });
-      else l.push({ id: Date.now(), name: name, b: z.b, zmin: z.zmin, zmax: z.zmax, fmt: z.fmt, layers: z.layers, n: list.length, fail: fail, mb: mb || estimate().mb, t: Date.now(), partial: !!(st.stop || fail) });
+      else l.push({ id: Date.now(), name: name, b: z.b, zmin: z.zmin, zmax: z.zmax, fmt: z.fmt, layers: z.layers, relief: z.relief, n: list.length, fail: fail, mb: mb || estimate().mb, t: Date.now(), partial: !!(st.stop || fail) });
       save(l);
       if (!st.stop) toast(fail > list.length * 0.3 ? '« ' + name + ' » : beaucoup de tuiles manquent (' + fail + '). Touchez « Compléter » avec du réseau.' : fail ? '« ' + name + ' » enregistrée (' + fail + ' tuiles manquantes : « Compléter » pour les reprendre).' : '« ' + name + ' » est enregistrée : elle fonctionne maintenant sans réseau.', { kind: fail > list.length * 0.3 ? 'warn' : 'ok' });
       st.stop = false; render(); refreshAll();
@@ -275,7 +278,9 @@
   function remove(id) {
     var l = load(), z = l.filter(function (x) { return x.id === id; })[0]; if (!z) return;
     save(l.filter(function (x) { return x.id !== id; }));
-    var others = l.filter(function (x) { return x.id !== id; }), keep = {};
+    var others = l.filter(function (x) { return x.id !== id; }), keep = {}, haut = {};
+    others.forEach(function (o) { reliefDe(o).forEach(function (a) { haut[a.join('/')] = 1; }); });
+    if (z.relief && window.SMReseau) SMReseau.relief.oter(reliefDe(z).map(function (a) { return a.join('/'); }).filter(function (k) { return !haut[k]; })).catch(function () { /* déjà vide */ });
     others.forEach(function (o) { tilesOf(o).forEach(function (t) { keep[tileUrl(t)] = 1; }); });
     caches.open(TILES).then(function (c) { return Promise.all(tilesOf(z).filter(function (t) { return !keep[tileUrl(t)]; }).map(function (t) { return c.delete(tileUrl(t)); })); }).then(function () { toast('Carte supprimée de l’appareil.'); refreshAll(); });
   }
@@ -288,6 +293,7 @@
     h += '<div class="off-card"><b>Application</b>' + installHtml() + '</div>';
     h += '<div class="off-card"><b>Enregistrer une carte pour l’utiliser sans réseau</b><p>' + (st.fmt === 'ecran' ? 'La zone enregistrée est celle affichée à l’écran.' : 'Le cadre doré sur la carte montre la zone : une feuille ' + st.fmt + ' au 1 : 25 000, avec la meilleure netteté. Déplacez la carte pour recadrer.') + '</p>';
     h += '<div class="off-layers">' + zl().map(function (x) { return '<label class="off-ck"><input type="checkbox" data-ol="' + x[0] + '"' + (st.layers[x[0]] ? ' checked' : '') + '><span class="gcal-box"></span>' + esc(x[1]) + '</label>'; }).join('') + '</div>';
+    h += '<div class="off-layers">' + [['relief', 'Relief, pour la 3D'], ['meteo', 'Météo des 15 prochains jours']].map(function (x) { return '<label class="off-ck"><input type="checkbox" data-oplus="' + x[0] + '"' + (st[x[0]] ? ' checked' : '') + '><span class="gcal-box"></span>' + x[1] + '</label>'; }).join('') + '</div>';
     h += '<div class="off-prec" role="radiogroup" aria-label="Taille de la zone">' + FMT.map(function (f) { return '<button type="button" role="radio" aria-checked="' + (st.fmt === f[0]) + '" class="off-p' + (st.fmt === f[0] ? ' on' : '') + '" data-ofmt="' + f[0] + '"><b>' + (f[1] ? f[0] : 'Écran') + '</b><small>' + (f[1] ? Math.round(f[1] * 25 / 100) / 10 + ' × ' + Math.round(f[2] * 25 / 100) / 10 + ' km' : 'ce qui est affiché') + '</small></button>'; }).join('') + '</div>';
     if (st.fmt !== 'ecran') h += '<div class="off-orient"><label class="off-ck"><input type="checkbox" id="off-land"' + (st.land ? ' checked' : '') + '><span class="gcal-box"></span>Paysage (cadre couché)</label></div>';
     h += '<input id="off-name" class="off-name" type="text" maxlength="50" placeholder="Nom de la zone (ex. Camp de Pâques)" aria-label="Nom de la zone">';
@@ -314,6 +320,7 @@
     });
     box.addEventListener('change', function (ev) {
       var c = ev.target.closest('[data-ol]'); if (c) { st.layers[c.dataset.ol] = c.checked; SM.offRender(); }
+      var pl = ev.target.closest('[data-oplus]'); if (pl) { st[pl.dataset.oplus] = pl.checked; SM.offRender(); }
       if (ev.target.id === 'off-land') { st.land = ev.target.checked; saveCfg(); fitFrame(); drawFrame(); SM.offRender(); }
     });
     // le cadre suit le milieu de la carte tant que la fenêtre est ouverte

@@ -271,7 +271,7 @@
       if (m === 'engine.commands') return Promise.resolve(commands());
       if (m === 'engine.execute') return execute(p.command || p.commande, p.params || p.parametres);
       if (m === 'document.inspect' || m === 'engine.inspect') return Promise.resolve(inspect());
-      if (m === 'ui.inspect') return Promise.resolve({ accueil: !$('#home').hidden, panneau: S.panelOpen, onglet: SUB || S.rail, outil: RT.tool, outil_itineraire: segOf(), apercu_impression: document.body.classList.contains('doc-open') });
+      if (m === 'ui.inspect') return Promise.resolve({ accueil: !!S.voir, atelier: atelier(), panneau: S.panelOpen, onglet: SUB || S.rail, outil: RT.tool, outil_itineraire: segOf(), apercu_impression: document.body.classList.contains('doc-open') });
       if (m === 'render.embed') return embedSpec(p);
       return Promise.reject(new Error('méthode inconnue « ' + m + ' » (engine.commands, engine.execute, document.inspect, ui.inspect, render.embed)'));
     }

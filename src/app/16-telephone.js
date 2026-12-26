@@ -30,7 +30,10 @@
       h = '<div class="mf-tete"><b>' + esc(n ? d.name || 'Carte partagée' : 'Partage en direct') + '</b><small>' + esc(n ? (jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres()) : 'La carte du chef apparaîtra ici.') + '</small></div><div class="mf-l">' +
         (n ? '<button type="button" class="mf-b" data-m="cadrer">' + ic('target') + 'Voir tout</button>' : '') + '<button type="button" class="mf-b fort" data-m="partage">' + ic('people') + 'Messages</button></div>';
     } else if (window.SMRues && SMRues.actif()) h = '<div class="mf-l"><p class="mf-txt">' + esc(SMRues.consigne()) + '</p><button type="button" class="mf-b fort" data-m="rues-fin">Terminer</button></div>';
-    else if (jeu) {
+    else if (S.voir) {
+      h = n ? '<div class="mf-l"><button type="button" class="mf-tete" data-m="details" aria-label="Ouvrir les détails"><b>' + esc(d.name) + '</b><small>' + esc(jeu ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : mobChiffres() || '1 point') + '</small></button><button type="button" class="mf-b fort mf-mod" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('edit') + 'Modifier</button></div>'
+        : '<div class="mf-l"><button type="button" class="mf-b" data-m="at-route"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('route') + 'Itinéraire</button><button type="button" class="mf-b" data-m="at-game"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('flag') + 'Grand jeu</button></div>';
+    } else if (jeu) {
       var g = window.SM && SM.game, b = g && g.hintBtn ? g.hintBtn() : '', sel = g && g.hasSel && g.hasSel();
       if (!sel) document.body.classList.remove('m-style');
       h = sel ? '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="jeu-sup" aria-label="Supprimer l’élément">' + ic('trash') + '</button><button type="button" class="mf-b" data-m="jeu-style">Apparence</button><button type="button" class="mf-b fort" data-m="jeu-ok">Terminer</button></div>'
@@ -38,7 +41,7 @@
         : '<div class="mf-tete"><b>' + esc(d.name) + '</b><small>' + (n ? n + ' élément' + (n > 1 ? 's' : '') + ' sur la carte' : 'Ajoutez les équipes, les bases, les zones…') + '</small></div><div class="mf-l"><button type="button" class="mf-b fort" data-m="details">' + ic('plus') + 'Éléments du jeu</button></div>';
     } else if (trace) {
       var seg = S.mode === 'route' ? '<div class="mf-seg" role="group" aria-label="Façon de relier les points"><button type="button" data-m="chemins" aria-pressed="' + (segOf() !== 'az') + '">' + ic('route') + 'Par les chemins</button><button type="button" data-m="azimut" aria-pressed="' + (segOf() === 'az') + '">' + ic('compass') + 'À la boussole</button></div>' : '';
-      h = seg + '<div class="mf-l"><button type="button" class="mf-b mf-ic" data-m="annuler" aria-label="Annuler la dernière action"' + (H.undo.length ? '' : ' disabled') + '>' + ic('undo') + '</button><p class="mf-txt">' + esc(mobConsigne() || mobChiffres() || 'Calcul du chemin…') + '</p><button type="button" class="mf-b fort" data-m="terminer">Terminer</button></div>';
+      h = seg + '<div class="mf-l"><p class="mf-txt">' + esc(mobConsigne() || mobChiffres() || 'Calcul du chemin…') + '</p><button type="button" class="mf-b fort" data-m="terminer">Terminer</button></div>';
     } else if (!n) h = '<button type="button" class="mf-b fort grand" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('route') + 'Tracer un itinéraire</button>';
     else h = '<button type="button" class="mf-tete" data-m="details" aria-label="Ouvrir les détails du tracé"><b>' + esc(d.name) + '</b><small>' + esc(mobChiffres() || (n > 1 ? 'Calcul du chemin…' : '1 point')) + '</small>' + ic('chev-up') + '</button>' +
       '<div class="mf-l"><button type="button" class="mf-b" data-m="tracer"' + (EDITLOCK ? ' disabled' : '') + '>' + ic('edit') + 'Modifier</button><button type="button" class="mf-b" data-m="details">' + ic('mountain') + 'Détails</button>' + alerte + '</div>';
@@ -53,19 +56,18 @@
     if (off && !MB.vue) MB.vue = { c: map.getCenter(), z: map.getZoom(), b: map.getBounds() };
     else if (!off && MB.vue) { var v = MB.vue; MB.vue = null; if (v.b.contains(map.getCenter()) && map.getZoom() < v.z) map.setView(v.c, v.z, { animate: false }); }
     c.toggle('m-off', off);
-    $('#app').dataset.volet = SUB || S.rail;
+    $('#app').dataset.volet = SUB || (S.voir ? 'voir' : S.rail);
     var on = !MB.menu.hidden || reg || (S.panelOpen && SUB === 'notif') ? 'menu' : S.panelOpen && (SUB === 'library' || SUB === 'share') ? SUB : 'carte';
     $$('button', MB.nav).forEach(function (b) { var x = b.dataset.n === on; b.classList.toggle('on', x); if (x) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   // Tout refermer : on se retrouve sur la carte, quel que soit l'endroit d'où l'on vient. Rend vrai si quelque chose était ouvert.
   function mobCarte() {
-    var ouvert = !MB.menu.hidden || S.panelOpen;
+    var ouvert = !MB.menu.hidden || S.panelOpen || fermerAteliers();
     MB.menu.hidden = true; closePops(); hideCtx();
     if (window.SM && SM.settings && SM.settings.isOpen()) { SM.settings.close(); ouvert = true; }
     if (SIM.open) simClose(true);
     SUB = null; S.panelOpen = false; mobHauteur('');
-    $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== S.rail; });
-    $('#home').hidden = true; applyPanel(); updateHint(); syncRbar(); persist();
+    montrerPane(); applyPanel(); updateHint(); syncRbar(); persist();
     return ouvert;
   }
   function mobAller(n) {
@@ -111,11 +113,11 @@
   }
   function mobCadrer() { var b = S.mode !== 'game' && layerBounds(S.mode); if (b && b.isValid && b.isValid() && !b.getSouthWest().equals(b.getNorthEast())) fit(b, { padding: [30, 30], maxZoom: 17, animate: false }); }   // le tracé reste visible au-dessus du volet
   function mobAction(a) {
-    if (a === 'tracer') { S.panelOpen = false; setTool(S.rail === 'az' ? 'az' : 'route'); applyPanel(); }
+    if (a === 'tracer') { S.panelOpen = false; if (S.mode === 'game') setAtelier('game'); else { setTool(S.rail === 'az' ? 'az' : 'route'); applyPanel(); } }
+    else if (a === 'at-route' || a === 'at-game') setAtelier(a.slice(3));
     else if (a === 'terminer') setTool('pan');
-    else if (a === 'annuler') undoAction();
     else if (a === 'chemins' || a === 'azimut') { S.route.seg = a === 'azimut' ? 'az' : 'route'; persist(); syncRbar(); updateHint(); }
-    else if (a === 'details') { SUB = null; S.panelOpen = true; applyPanel(); updateHint(); mobCadrer(); }
+    else if (a === 'details') { SUB = null; S.voir = false; montrerPane(); updateRailMode(); S.panelOpen = true; applyPanel(); updateHint(); mobCadrer(); }
     else if (a === 'alertes') showSub('notif');
     else if (a === 'partage') mobAller('share');
     else if (a === 'cadrer') { var b = layerBounds(S.mode); if (b && b.isValid && b.isValid()) fit(b, { maxZoom: 17 }); }
@@ -178,7 +180,7 @@
       if (window.ResizeObserver) new ResizeObserver(function () { document.body.style.setProperty('--mf', MB.fiche.offsetHeight + 'px'); }).observe(MB.fiche);
     }
     $('.zoomctl').prepend($('#layer-btn')); $('#q').placeholder = 'Rechercher un lieu';
-    S.dockOpen = true; S.panelOpen = false; SUB = null; $('#home').hidden = true; setTool('pan'); applyDock(); applyPanel(); mobFiche();
+    S.dockOpen = true; S.panelOpen = false; SUB = null; setTool('pan'); applyDock(); applyPanel(); mobFiche();
     if (INVITE) mobAller('share');   // l'invité commence par dire qui il est
   }
   (function () { var mq = window.matchMedia && matchMedia(MQ_TEL); if (mq && mq.addEventListener) mq.addEventListener('change', mobInit); mobInit(); })();

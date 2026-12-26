@@ -169,7 +169,7 @@
   function setTool(t) {
     if (EDITLOCK && t !== 'pan') t = 'pan';
     if (t !== 'pan') { if (window.SMRues && SMRues.actif()) SMRues.montrer(false); if (window.SMCiel && SMCiel.ouvert()) SMCiel.fermer(); }   // reprendre le tracé, c'est quitter la météo ou les photos
-    RT.tool = t; AZD = '';
+    RT.tool = t; AZD = ''; if (t !== 'pan' && S.voir) { S.voir = false; montrerPane(); updateRailMode(); }   // tracer, c'est entrer dans l'atelier
     var c = map.getContainer();
     c.classList.toggle('tool-draw', t !== 'pan' && t !== 'game'); c.classList.toggle('tool-pan', t === 'pan'); c.classList.toggle('tool-game', t === 'game');
     renderRouteMarkers(); renderAz(); updateHint(); updateEditUi(); syncRbar();
@@ -194,7 +194,7 @@
   function segOf() { return S.route.seg === 'direct' || S.route.seg === 'az' || S.route.seg === 'spot' ? S.route.seg : 'route'; }
   function syncRbar() {
     var bar = $('#rbar'); if (!bar) return;
-    var on = S.mode === 'route' && S.rail === 'route' && !VIEWER && !!($('#home') && $('#home').hidden) && !SUB;
+    var on = S.mode === 'route' && S.rail === 'route' && !VIEWER && !S.voir && !SUB;
     bar.hidden = !on; if (!on) return;
     var cur = RT.tool === 'pan' ? null : segOf() === 'az' ? 'az' : 'route';
     $$('#rbar [data-rt]').forEach(function (b) { b.classList.toggle('on', b.dataset.rt === cur); b.setAttribute('aria-pressed', b.dataset.rt === cur ? 'true' : 'false'); });
@@ -217,20 +217,71 @@
     if (document.querySelector('dialog[open]') || document.body.classList.contains('doc-open')) return;
     setTool('pan');
   });
+  /* Ateliers : on arrive en consultation (se promener, 3D, ciel, météo, photos), et l'on change d'atelier pour tracer un itinéraire ou
+     préparer un grand jeu. Le bouton est en haut à gauche : en haut du rail sur ordinateur, au début de la recherche sur téléphone.
+     S.voir : consultation ; sinon l'atelier est celui du travail en cours (S.mode). Changer d'atelier n'efface rien. */
+  var ATELIERS = {
+    voir: { nom: 'Consulter', icone: 'eye', panneau: 'Travaux', ip: 'file', dit: 'Se promener sur la carte, en 3D, dans le ciel et la météo' },
+    route: { nom: 'Itinéraire', icone: 'route', panneau: 'Parcours', ip: 'route', dit: 'Tracer par les chemins ou à la boussole' },
+    game: { nom: 'Grand jeu', icone: 'flag', panneau: 'Éléments', ip: 'flag', dit: 'Placer les équipes, les bases et les zones' }
+  };
+  function atelier() { return S.voir ? 'voir' : S.mode === 'game' ? 'game' : 'route'; }
+  function setAtelier(a) {
+    fermerAteliers(); if (a === atelier()) { if (SUB) showSub(null); return; }
+    if (a === 'voir') {
+      if (SIM.open) simClose(true); if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard();
+      S.voir = true; SUB = null; select(null); setTool('pan'); showSub(null); persist(); return;
+    }
+    if (window.SMCiel && SMCiel.ouvert()) SMCiel.fermer();
+    setRail(a === 'route' && S.mode === 'az' ? 'az' : a);
+    if (a === 'game' && !S.game.shapes.length && window.SM && SM.game && SM.game.wizard) SM.game.wizard();
+  }
+  function fermerAteliers() { var m = $('#ateliers'); if (m.hidden) return false; m.hidden = true; $$('[data-atelier-menu]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); return true; }
+  function ouvrirAteliers(b) {
+    var m = $('#ateliers'), r = b.getBoundingClientRect(), cur = atelier(); hideCtx(); closePops();
+    m.innerHTML = Object.keys(ATELIERS).map(function (k) { var x = ATELIERS[k]; return '<button type="button" role="menuitemradio" aria-checked="' + (k === cur) + '" data-atelier="' + k + '"><i>' + ic(x.icone) + '</i><span><b>' + x.nom + '</b><small>' + x.dit + '</small></span></button>'; }).join('');
+    m.hidden = false; b.setAttribute('aria-expanded', 'true');
+    if (MOB()) { m.style.left = '12px'; m.style.top = r.bottom + 10 + 'px'; } else { m.style.left = r.right + 8 + 'px'; m.style.top = r.top + 'px'; }
+    $('[aria-checked=true]', m).focus({ preventScroll: true });
+  }
+  $$('[data-atelier-menu]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); if (!fermerAteliers()) ouvrirAteliers(b); }); });
+  $('#ateliers').addEventListener('click', function (e) { var b = e.target.closest('[data-atelier]'); if (b) setAtelier(b.dataset.atelier); });
+  $('#ateliers').addEventListener('keydown', function (e) {
+    var l = $$('button', this), i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (d) { e.preventDefault(); e.stopPropagation(); l[(i + d + l.length) % l.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermerAteliers(); $$('[data-atelier-menu]').filter(function (b) { return b.offsetParent; }).slice(0, 1).forEach(function (b) { b.focus(); }); }
+  });
+  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('#ateliers,[data-atelier-menu]')) fermerAteliers(); }, true);
   function updateRailMode() {
     syncRbar();
-    var info = MODE_INFO[S.mode || 'route'];
-    $('#rail-mode-l').textContent = info.label; $('#rail-mode use').setAttribute('href', '#i-' + info.icon);
+    var a = ATELIERS[atelier()]; document.body.classList.toggle('voir', !!S.voir); document.body.dataset.atelier = atelier();
+    $$('[data-atelier-menu]').forEach(function (b) { $('use', b).setAttribute('href', '#i-' + a.icone); var t = $('span', b); if (t) t.textContent = a.nom; b.setAttribute('aria-label', 'Atelier ' + a.nom + ' : changer d’atelier'); });
+    $('#rail-mode-l').textContent = a.panneau; $('#rail-mode use').setAttribute('href', '#i-' + a.ip);
   }
+  // ---------- Plein écran : la carte seule, avec ses boutons ----------
+  function plein() { return document.body.classList.contains('plein'); }
+  function setPlein(on) {
+    var d = document, e = d.documentElement; if (on !== plein()) {
+      d.body.classList.toggle('plein', on); var b = $('#plein-btn'); b.setAttribute('aria-pressed', on); b.title = on ? 'Quitter le plein écran' : 'Plein écran : la carte seule'; b.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran'); $('use', b).setAttribute('href', on ? '#i-reduire' : '#i-plein');
+      if (on) { fermerAteliers(); closePops(); hideCtx(); if (MOB() && MB) mobCarte(); }
+    }
+    // là où le navigateur ne sait pas prendre tout l'écran (iPhone), la carte occupe au moins toute la page
+    try { var p = on ? !d.fullscreenElement && e.requestFullscreen && e.requestFullscreen() : d.fullscreenElement && d.exitFullscreen(); if (p && p.catch) p.catch(function () { /* refusé : la page suffit */ }); } catch (x) { /* idem */ }
+    [60, 350].forEach(function (t) { setTimeout(function () { map.invalidateSize(); }, t); });
+  }
+  $('#plein-btn').addEventListener('click', function () { setPlein(!plein()); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && plein()) setPlein(false); });
+  $$('[data-defaire]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.defaire === 'undo') undoAction(); else redoAction(); }); });
   var SUB = null;   // sous-panneau affiché à la place des outils : 'notif' (alertes) ou 'settings' (paramètres)
+  function montrerPane() { var n = SUB || (S.voir ? 'voir' : S.rail); $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== n; }); }
   function showSub(name) {
     SUB = name || null; if (SUB) S.panelOpen = true;
-    $$('.pane').forEach(function (pn) { pn.hidden = pn.dataset.pane !== (SUB || S.rail); });
+    montrerPane(); if (!SUB && S.voir) renderHome();
     $$('.rail-btn[data-rail]').forEach(function (b) { b.classList.toggle('on', b.dataset.rail === 'mode' ? !SUB : b.dataset.rail === SUB); });
     $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; });
     if (SUB === 'notif') renderNotes();
     if (SUB === 'library') renderMyLayers();
-    applyPanel(); updateHint(); syncRbar();
+    updateRailMode(); applyPanel(); updateHint();
   }
   // ----- Alertes : une liste unique (au lieu de bandeaux dans le panneau), avec un compteur sur le bouton
   var NOTES = NOTES || {};
@@ -263,11 +314,11 @@
     if (e.target.closest('#ntf-clear')) { NHIST = []; NUNREAD = 0; renderNotes(); }
   });
   function setMode(m) {
-    if (m === S.mode) { showHome(false); return; }
+    S.voir = false; if (m === S.mode) { updateRailMode(); return; }
     if (SIM.open) simClose(true);
     select(null);
     if (window.SM && SM.game && SM.game.leave) SM.game.leave();
-    S.mode = m; showHome(false); renderScaleList();
+    S.mode = m; renderScaleList();
     applyVis(); renderStored(); renderLayerList(); refreshProfile(); updateRailMode(); applyDock();
     if (window.SM && SM.game) SM.game.render();
     persist();
@@ -275,9 +326,8 @@
   function setRail(r) {
     if (r !== 'sim' && SIM.open) simClose(true);
     if (TYPES.indexOf(r) >= 0) setMode(r);
-    else if (!S.mode) { showHome(true); return; }
-    S.rail = r; S.panelOpen = !MOB() || TYPES.indexOf(r) < 0; SUB = null;   // téléphone : on reste sur la carte, les détails s'ouvrent depuis la fiche
-    $$('.pane').forEach(function (p) { p.hidden = p.dataset.pane !== r; });
+    S.voir = false; S.rail = r; S.panelOpen = !MOB() || TYPES.indexOf(r) < 0; SUB = null;   // téléphone : on reste sur la carte, les détails s'ouvrent depuis la fiche
+    montrerPane();
     $$('.rail-btn[data-rail]').forEach(function (b) { b.classList.toggle('on', b.dataset.rail === 'mode'); });
     $$('[data-set]').forEach(function (d) { d.hidden = d.dataset.set !== S.mode; });
     updateRailMode();
@@ -295,31 +345,22 @@
   $$('.rail-btn[data-rail]').forEach(function (b) {
     b.addEventListener('click', function () {
       var r = b.dataset.rail;
-      if (r === 'home') { showHome(true); return; }
       if (r === 'notif' || r === 'settings' || r === 'share' || r === 'library') { if (SUB === r && !S.panelOpen) { S.panelOpen = true; applyPanel(); persist(); return; } showSub(SUB === r ? null : r); return; }
       // bouton de l'application en cours : revient aux outils (ou rouvre le panneau)
       if (SUB) { showSub(null); return; }
       if (!S.panelOpen) { S.panelOpen = true; applyPanel(); persist(); return; }
-      if (RT.tool === 'pan' && TYPES.indexOf(S.rail) >= 0) setTool(S.rail); else togglePanel();
+      togglePanel();
     });
   });
-  // bouton Panneau : depuis Notifications, Tracés ou Partage, il ramène d'abord aux outils du travail en cours ; sinon il ouvre ou ferme le panneau
-  $('#rail-toggle').addEventListener('click', function () { if (SUB && S.panelOpen) { showSub(null); return; } togglePanel(); });
   $('#panel-close').addEventListener('click', function () { if (MOB()) { mobCarte(); return; } S.panelOpen = false; applyPanel(); persist(); });
 
-  // ---------- Accueil : choix du type de travail ----------
+  // « Mes travaux » : le panneau de la consultation (sur téléphone, le Menu)
   function showHome(show) {
-    var h = $('#home'); if (!h) return;
-    if (show && MOB()) { if (MB) mobAller('menu'); return; }   // téléphone : on choisit dans le Menu
-    h.hidden = !show;
-    if (show) { if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard(); renderHome(); if (SIM.open) simClose(true); closePops(); hideCtx(); map.closePopup(); }
-    updateHint(); syncRbar();
+    if (!show) return;
+    if (MOB()) { if (MB) mobAller('menu'); return; }
+    if (plein()) setPlein(false); closePops(); hideCtx(); map.closePopup(); S.panelOpen = true; if (!S.voir) setAtelier('voir'); else showSub(null);
   }
-  function startType(t) {
-    if (!$('#home').hidden) { newProject(t); return; }
-    setRail(t);
-    if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
-  }
+  function startType(t) { setAtelier(t); }
 
   function azConsigne(verbe) {
     var n = S.route.wps.length, de = azDepart(), nom = lblOf(S.route, de);
@@ -343,7 +384,7 @@
   }
   function updateHint() {
     var el = $('#toolhint'), r = S.rail; mobFiche();
-    if (!S.mode || VIEWER || ($('#home') && !$('#home').hidden)) { el.hidden = true; return; }
+    if (S.voir && !(window.SMRues && SMRues.actif()) || VIEWER) { el.hidden = true; return; }
     var rues = !!window.SMRues && SMRues.actif(), az = r === 'route' && RT.tool === 'route' && segOf() === 'az' && S.route.wps.length > 0;
     el.classList.toggle('is-game', r === 'game' || rues || az);   // sur ordinateur, la consigne n'apparaît que lorsqu'elle est utile
     if (rues) { el.hidden = false; $('#hint-ic').innerHTML = '<use href="#i-bonhomme"/>'; $('#hint-txt').textContent = SMRues.consigne().replace('Touchez', 'Cliquez'); $('#hint-btn').textContent = 'Terminer'; $('#hint-btn').hidden = false; return; }
@@ -362,7 +403,7 @@
   $$('[data-start]').forEach(function (b) { b.addEventListener('click', function () {
     var t = b.dataset.start;
     if (t === 'az') { newProject('route'); S.route.seg = 'az'; S.route.loop = false; syncRouteUi(); setTool('route'); persist(); toast('Azimuts : cliquez le point de départ, puis chaque point suivant. Chaque tronçon affiche son azimut (degrés, boussole), son contre-azimut et sa distance.', { level: 'discret' }); return; }
-    newProject(t);
+    projAutosave(); newProject(t);
   }); });
   $('#home-open').addEventListener('click', function () { $('#file-gpx').click(); });
   $('.brand').addEventListener('click', function (e) { if (VIEWER) return; e.preventDefault(); showHome(true); });
