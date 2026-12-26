@@ -17,19 +17,22 @@ self.addEventListener('install', function (e) {
     const cache = await caches.open(SHELL), base = self.registration.scope;
     let urls = [base, base + 'index.html', base + 'manifest.webmanifest', base + 'assets/fsggb.png', base + 'assets/icon-192.png', base + 'js/themes.js', base + 'js/themes-art.js', base + 'js/vendor/maplibre-gl.min.js', base + 'CHANGELOG.md'];
     try {
-      const html = await (await fetch(base, { cache: 'reload' })).text();
+      const html = await (await borner(new Request(base, { cache: 'reload' }), 20000)).text();
       const re = /(?:src|href)="([^"#]+)"/g; let m;
       while ((m = re.exec(html))) { try { const u = new URL(m[1], base).href; if (u.indexOf(base) === 0 || EXT.test(u) || SCOUTHUB.test(u)) urls.push(u); } catch (er) { /* ignoré */ } }
-    } catch (er) { /* hors connexion à l'installation : on réessaiera à la prochaine visite */ }
-    await Promise.all(Array.from(new Set(urls)).map(function (u) { return ajouter(cache, u); }));
+    } catch (er) { throw new Error('installation remise à la prochaine visite'); }
+    urls = Array.from(new Set(urls)); const nous = function (u) { return u.indexOf(base) === 0; };
+    // Nos fichiers : tous, ou rien. S'il en manque un, l'ancienne version reste en place et l'on réessaiera à la prochaine visite.
+    await Promise.all(urls.filter(nous).map(function (u) { return ajouter(cache, u); }));
+    // Ceux des autres sites (polices…) viennent quand ils peuvent, sans retarder la nôtre
+    urls.filter(function (u) { return !nous(u); }).forEach(function (u) { ajouter(cache, u).catch(function () { /* facultatif */ }); });
     await self.skipWaiting();
   })());
 });
 
-// Une nouvelle version ne change que quelques fichiers : on demande chacun sans son numéro de version, et le serveur répond « inchangé » pour les autres.
+// Avec son numéro de version, un fichier est toujours le bon ; les autres (bibliothèques, images) sont seulement revérifiés, le serveur répond « inchangé ».
 function ajouter(cache, u) {
-  const nu = u.replace(/\?v=[^&]*$/, '');
-  return fetch(new Request(nu, { cache: nu.indexOf(self.registration.scope) === 0 ? 'no-cache' : 'default' })).then(function (r) { if (r.ok) return cache.put(u, r); }).catch(function () { /* ressource facultative */ });
+  return borner(new Request(u, { cache: u.indexOf(self.registration.scope) === 0 ? 'no-cache' : 'default' }), 60000).then(function (r) { if (r.ok) return cache.put(u, r); });
 }
 let vues = 0;
 async function garderVue(url, r) {
@@ -38,12 +41,16 @@ async function garderVue(url, r) {
 }
 
 self.addEventListener('activate', function (e) {
-  e.waitUntil((async function () {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(function (k) { return k.indexOf('sm-shell-') === 0 && k !== SHELL; }).map(function (k) { return caches.delete(k); }));
-    await self.clients.claim();
-  })());
+  // le ménage se fait après, sans le faire attendre : tant que cette étape dure, aucune page ne s'ouvre
+  setTimeout(function () { caches.keys().then(function (keys) { keys.filter(function (k) { return k.indexOf('sm-shell-') === 0 && k !== SHELL; }).forEach(function (k) { caches.delete(k); }); }).catch(function () { /* la prochaine fois */ }); }, 3000);
+  e.waitUntil(self.clients.claim());
 });
+
+// Aucune demande ne reste ouverte sans fin : sur un réseau qui ne répond plus, elle bloquerait la mise à jour suivante
+function borner(req, ms) {
+  const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms);
+  return fetch(req, { signal: ctl.signal }).finally(function () { clearTimeout(t); });
+}
 
 function isTile(url) { return /^https:\/\/(data\.geopf\.fr\/wmts|mapserver\.openig\.org|server\.arcgisonline\.com|[abc]?\.?tile\.)/.test(url) || /\/wmts\?/.test(url) || /^https:\/\/[\w.-]+\/scan25\/\d+\/\d+\/\d+\.jpg$/.test(url); }   // (dernier cas : SCAN 25 du serveur ScoutHub)
 
@@ -58,7 +65,7 @@ self.addEventListener('fetch', function (e) {
       if (hit) return hit;
       const vu = await (await caches.open(VUES)).match(url, { ignoreVary: true });
       if (vu && Date.now() - Date.parse(vu.headers.get('date') || 0) < AGE) return vu;
-      try { const r = await fetch(req); if (r.ok && r.type !== 'opaque') { const k = r.clone(); e.waitUntil(garderVue(url, k).catch(function () { /* mémoire pleine */ })); } return r; }
+      try { const r = await borner(req, 25000); if (r.ok && r.type !== 'opaque') { const k = r.clone(); e.waitUntil(garderVue(url, k).catch(function () { /* mémoire pleine */ })); } return r; }
       catch (er) { return vu || new Response(Uint8Array.from(atob(EMPTY), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { 'Content-Type': 'image/png' } }); }
     })());
     return;
@@ -73,9 +80,8 @@ self.addEventListener('fetch', function (e) {
       if (fige) { const h = await cache.match(req); if (h) return h; }
       const attente = req.mode === 'navigate' ? 2500 : 5000;   // réseau trop lent : la page gardée s'ouvre, la nouvelle version viendra après
       try {
-        const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, attente);
-        // pages et scripts du site : on revalide toujours auprès du serveur (le cache HTTP de GitHub Pages garde 10 min)
-        const r = await fetch(sameOrigin ? new Request(req, { cache: 'no-cache' }) : req, { signal: ctl.signal }); clearTimeout(t);
+                // pages et scripts du site : on revalide toujours auprès du serveur (le cache HTTP de GitHub Pages garde 10 min)
+        const r = await borner(sameOrigin ? new Request(req, { cache: 'no-cache' }) : req, attente);
         if (r && r.ok) cache.put(req, r.clone());
         return r;
       } catch (er) {
