@@ -61,6 +61,16 @@ srv.listen(0, async () => {
     ok(!(await vu('#ciel')) && await vu('#mfiche') && await t.getAttribute('#meteo-btn', 'aria-pressed') === 'false', 'ciel et météo : un deuxième appui ramène à la carte');
     await t.tap('#rue-btn'); await t.waitForTimeout(400); ok(await t.evaluate(() => SMRues.actif() && /rue/.test(document.querySelector('#mfiche').textContent) && !document.querySelector('#ciel')), 'photos au sol : on montre d’abord où il y en a');
     ok(await t.evaluate(() => SM.navCloseTop() && !SMRues.actif()), 'photos au sol : Retour les range');
+    // en 3D : un geste ordinaire ne lève jamais la tête et ne fait pas sauter la carte ; il faut pousser exprès, et l'on revient au même endroit
+    await t.tap('#relief-btn'); await t.waitForFunction(() => window.SM3D && SM3D.actif(), null, { timeout: 20000 }); await t.waitForTimeout(3000);
+    const cdp = await t.context().newCDPSession(t), deux = async (y0, y1) => {
+      const f = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y == null ? [] : [{ x: 150, y, id: 0 }, { x: 250, y, id: 1 }] });
+      await f('touchStart', y0); for (let i = 1; i <= 12; i++) { await f('touchMove', y0 + (y1 - y0) * i / 12); await t.waitForTimeout(12); } await f('touchEnd'); await t.waitForTimeout(1200);
+    }, lieu3d = () => t.evaluate(() => { const c = SM3D.gl.getCenter(); return { tete: SM3D.tete(), ciel: !!SMCiel.etat(), lat: c.lat, lng: c.lng, z: SM3D.gl.getZoom(), p: SM3D.gl.getPitch() }; });
+    const v0 = await lieu3d(); await deux(520, 450); const v1 = await lieu3d(); ok(!v1.tete && !v1.ciel && Math.abs(v1.lat - v0.lat) < 1e-3 && Math.abs(v1.z - v0.z) < 0.05, '3D : incliner ne fait ni sauter la carte ni partir dans le ciel');
+    let v2 = v1; for (let i = 0; i < 4 && !v2.tete; i++) { await deux(480, 260); v2 = await lieu3d(); } ok(v2.tete, '3D : en poussant encore vers le haut, on voit le ciel' + (v2.tete ? '' : JSON.stringify([v0, v1, v2])));
+    let v3 = v2; for (let i = 0; i < 3 && v3.tete; i++) { await deux(300, 480); v3 = await lieu3d(); } ok(!v3.tete && !v3.ciel && Math.abs(v3.lat - v0.lat) < 2e-3 && Math.abs(v3.z - v0.z) < 0.1, '3D : en revenant du ciel, la carte est au même endroit');
+    await t.tap('#relief-btn'); await t.waitForFunction(() => !SM3D.actif()); await t.waitForTimeout(300);
     // l'azimut part de l'endroit touché, même au milieu
     await t.evaluate(() => { SM.S.route.loop = false; }); await t.tap('[data-m=tracer]'); await t.tap('[data-m=azimut]'); await t.touchscreen.tap(300, 480); await t.waitForTimeout(500);
     const pa = await t.evaluate(() => { const w = SM.S.route.wps[0], q = SM.map.latLngToContainerPoint([w.lat, w.lon]), r = SM.map.getContainer().getBoundingClientRect(); return [q.x + r.x, q.y + r.y - 14]; });

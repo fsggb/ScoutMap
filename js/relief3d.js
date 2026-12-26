@@ -294,9 +294,9 @@
   }
 
   // ---------- Lever la tête ----------
-  // Au bout de l'inclinaison, la caméra ne tourne plus autour de la carte : elle reste où elle est et lève les yeux, jusqu'au zénith.
-  // En baissant les yeux on retrouve la carte, sans changer d'écran. libre : { lng, lat, h (mètres), cap, p (0 : le sol, 90 : l'horizon, 180 : le zénith), zoom, champ }
-  var libre = null, tete = false, HAUT = 178, DEG = Math.PI / 180;
+  // Deux états, jamais entre les deux : on se déplace sur la carte, OU on regarde le ciel. Pour lever la tête, il faut incliner à fond, puis
+  // pousser encore dans un nouveau geste. Un geste sur le sol, ou vers le bas, ramène à la carte exactement où elle était. libre : { lng, lat, h (mètres), cap, p (0 : le sol, 90 : l'horizon, 180 : le zénith), zoom, champ }
+  var libre = null, tete = false, HAUT = 178, CIEL = 98, DEG = Math.PI / 180;
   function portee(lat, z) { return gl.transform.cameraToCenterDistance * 40075016.686 * Math.cos(lat * DEG) / (512 * Math.pow(2, z)); }
   function poserLibre() {
     var v = libre, champ = champLibre(v); if (Math.abs(champ - gl.getVerticalFieldOfView()) > 0.02) gl.setVerticalFieldOfView(champ);
@@ -311,7 +311,7 @@
   function lever() {
     if (libre) return true; if (!actif() || gl.getZoom() < 10.5) return false; gl.stop();
     var c = gl.getCenter(), z = gl.getZoom(), p = gl.getPitch(), v = camera(c, z, p, gl.getBearing());
-    libre = { lng: v.ll.lng, lat: v.ll.lat, h: (altitude(c) || 0) + v.haut, cap: gl.getBearing(), p: p, p0: Math.max(p, Math.min(76, SMGestes.penteMax(z))), zoom: z, champ: gl.getVerticalFieldOfView(), loupe: 1 };
+    libre = { lng: v.ll.lng, lat: v.ll.lat, h: (altitude(c) || 0) + v.haut, cap: gl.getBearing(), p: p, p0: p, c0: [c.lng, c.lat], z0: z, cap0: gl.getBearing(), zoom: z, champ: gl.getVerticalFieldOfView(), loupe: 1 };
     gl.setCenterClampedToGround(false); signaler(true); return true;
   }
   // Le point du sol vu dans une direction, en suivant le regard pas à pas ; loin : rien que le ciel ou l'horizon
@@ -325,15 +325,14 @@
   // Les yeux sont revenus vers le sol : la carte reprend la main, exactement au même endroit
   function rendre(force) {
     if (!libre) return true; var v = libre; if (!force && v.p > v.p0 + 0.5) return false;
-    var p = Math.min(v.p, v.p0), s = auSol(v, v.cap, p); while (force && s.loin && p > 20) { p -= 6; s = auSol(v, v.cap, p); } if (!force && (s.loin || p > SMGestes.penteMax(s.zoom) + 0.5)) return false;
+    var p = Math.min(v.p, v.p0), s = Math.abs(((v.cap - v.cap0 + 540) % 360) - 180) < 1 ? null : auSol(v, v.cap, v.p0);
+    if (!s || s.loin || Math.abs(s.zoom - v.z0) > 0.7) s = { center: v.c0, zoom: v.z0 };   // on ne se retrouve jamais ailleurs
     libre = null; signaler(false); gl.setVerticalFieldOfView(v.champ); gl.setCenterClampedToGround(true); gl.jumpTo({ center: s.center, zoom: s.zoom, bearing: v.cap, pitch: p }); return true;
   }
   function tournerTete(dc, dp) { libre.cap = (libre.cap + dc + 360) % 360; libre.p = Math.max(10, Math.min(HAUT, libre.p + dp)); poserLibre(); }
   function loupe(f) { libre.loupe = Math.max(0.03, Math.min(1.35, libre.loupe * f)); poserLibre(); }
-  function marcher(x, y) {   // mètres vers la droite et vers l'avant ; toujours au-dessus du sol
-    var b = libre.cap * DEG; libre.lng += (x * Math.cos(b) + y * Math.sin(b)) / (111320 * Math.cos(libre.lat * DEG)); libre.lat += (y * Math.cos(b) - x * Math.sin(b)) / 111320;
-    libre.h = Math.max(libre.h, (altitude([libre.lng, libre.lat]) || 0) + 2); poserLibre();
-  }
+  function retourCarte() { if (libre) viser(libre.cap, libre.p0 - 90, 0, function () { rendre(true); }); }
+  function regler(sens) { if (!libre || rendre() || libre.p >= CIEL) return; if (sens > 0) viser(libre.cap, CIEL + 4 - 90); else retourCarte(); }   // fin du geste : la carte ou le ciel
   // Tourne en douceur vers une direction (haut : degrés au-dessus de l'horizon) ; champ : largeur de vue facultative, pour s'approcher de la lune
   var glide = 0;
   function viser(cap, haut, champ, fin) {
@@ -350,38 +349,40 @@
     if (e > 0.15) tournerTete(dc * k, dp * k); return true;
   }
 
-  // Les gestes, tête levée, sont ceux de la carte : un doigt déplace ce qu'il touche (le sol ou le ciel), deux doigts tournent, inclinent, zooment.
-  var prise = null, pousse = 0, penteAv = 0, gesteY = null, elan = 0;
+  // Les gestes, tête levée, sont ceux de la carte : un doigt déplace le ciel, deux doigts tournent, inclinent, zooment. Glisser sur le sol : retour à la carte.
+  var prise = null, laisse = false, monte = false, pousse = 0, penteAv = 0, gesteY = null, elan = 0;
   function milieu(p) { return p.length > 1 ? [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] : p[0]; }
   function prendre(pts, d) {
-    cancelAnimationFrame(elan); cancelAnimationFrame(glide); var m = milieu(pts); prise = { n: pts.length, p: pts, m: m, d: pts.length > 1 ? d || new SMGestes.Doigts(pts[0], pts[1]) : null, sol: null, vx: 0, vy: 0, t: 0 };
-    if (pts.length === 1 && libre) {   // le doigt est-il posé sur le sol ou sur le ciel ?
+    cancelAnimationFrame(elan); cancelAnimationFrame(glide); var m = milieu(pts); prise = { n: pts.length, p: pts, m: m, d: pts.length > 1 ? d || new SMGestes.Doigts(pts[0], pts[1]) : null, sol: false, sens: 0, m0: m, vx: 0, vy: 0, t: 0 };
+    if (libre) {   // le doigt est-il posé sur le sol ou sur le ciel ?
       var b = map.getContainer().getBoundingClientRect(), f = b.height / 2 / Math.tan(gl.getVerticalFieldOfView() * DEG / 2), a = libre.p + Math.atan((b.top + b.height / 2 - m[1]) / f) / DEG;
-      if (a < 87) { var s = auSol(libre, libre.cap, Math.max(5, a)); if (!s.loin) prise.sol = { m: s.t / f, av: Math.min(5, s.t / Math.max(2, libre.h - (altitude([libre.lng, libre.lat]) || 0))) }; }
+      prise.sol = a < 87 && !auSol(libre, libre.cap, Math.max(5, a)).loin;
     }
   }
   function tirer(pts, t) {
     if (!prise || prise.n !== pts.length) { prendre(pts); return; }
     var q = prise, m = milieu(pts), dx = m[0] - q.m[0], dy = m[1] - q.m[1], av = q.p; q.m = m; q.p = pts;
     if (q.n === 1) { if (!libre) return;
-      if (q.sol) { marcher(-dx * q.sol.m, dy * q.sol.m * q.sol.av); return; }
-      var k = gl.getVerticalFieldOfView() / map.getContainer().clientHeight, dt = Math.max(4, t - q.t); q.t = t; q.vx = q.vx * 0.6 - dx * k / dt * 0.4; q.vy = q.vy * 0.6 + dy * k / dt * 0.4; tournerTete(-dx * k, dy * k); return;
+      if (q.sol) { if (Math.hypot(m[0] - q.m0[0], m[1] - q.m0[1]) > 10) { prise = null; laisse = true; retourCarte(); } return; }
+      var k = gl.getVerticalFieldOfView() / map.getContainer().clientHeight, dt = Math.max(4, t - q.t); q.t = t; q.vx = q.vx * 0.6 - dx * k / dt * 0.4; q.vy = q.vy * 0.6 + dy * k / dt * 0.4; q.sens = q.sens * 0.8 + dy * k; tournerTete(-dx * k, dy * k); return;
     }
     q.d.bouge(pts[0], pts[1]); var g = SMGestes.entre(av, pts);
+    if (q.d.zoom && libre && q.sol) { prise = null; laisse = true; retourCarte(); return; }
     if (q.d.zoom) if (libre) loupe(1 / g.zoom); else gl.jumpTo({ zoom: gl.getZoom() + Math.log(g.zoom) / Math.LN2 });
     if (q.d.cap || q.d.pente) incliner(q.d.cap ? -g.deg : 0, q.d.pente ? -dy * 0.3 : 0);
   }
-  function incliner(dc, dp) {   // deux doigts ou clic droit : dès que les yeux sont revenus sur la carte, elle tourne de nouveau autour de son milieu
+  function incliner(dc, dp) { if (prise) prise.sens = (prise.sens || 0) * 0.8 + dp;   // deux doigts ou clic droit : dès que les yeux sont revenus sur la carte, elle tourne de nouveau autour de son milieu
     if (libre) { tournerTete(dc, dp); if (dp < 0 && libre.p <= libre.p0) rendre(); }
-    else { var p = gl.getPitch() + dp; if (dp > 0 && p >= SMGestes.penteMax(gl.getZoom()) && lever()) { incliner(dc, dp); return; } gl.jumpTo({ bearing: gl.getBearing() + dc, pitch: Math.max(0, p) }); }
+    else { var p = gl.getPitch() + dp; gl.jumpTo({ bearing: gl.getBearing() + dc, pitch: Math.max(0, p) }); }
   }
   function lacherPrise(t) {
-    var q = prise; prise = null; pousse = 0; if (!libre || rendre()) return; if (!q || q.n !== 1 || q.sol || t - q.t > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    var a = performance.now(); (function glisser(n) { if (!libre || prise) return; var dt = Math.min(50, Math.max(0, n - a)); a = n; q.vx *= Math.exp(-dt / 220); q.vy *= Math.exp(-dt / 220); if (Math.hypot(q.vx, q.vy) < 0.003) { rendre(); return; } tournerTete(q.vx * dt, q.vy * dt); elan = requestAnimationFrame(glisser); })(a);
+    var q = prise; prise = null; pousse = 0; if (!libre) return; if (!q || q.n !== 1 || q.sol || t - q.t > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches) { regler(q ? q.sens : 0); return; }
+    var a = performance.now(); (function glisser(n) { if (!libre || prise) return; var dt = Math.min(50, Math.max(0, n - a)); a = n; q.vx *= Math.exp(-dt / 220); q.vy *= Math.exp(-dt / 220); if (Math.hypot(q.vx, q.vy) < 0.003) { regler(q.sens); return; } tournerTete(q.vx * dt, q.vy * dt); elan = requestAnimationFrame(glisser); })(a);
   }
   function ailleurs(e) { return e.target.closest && e.target.closest('.leaflet-popup,.leaflet-marker-draggable,button,a'); }
   function doigtsTete(e) {
     var t = Array.prototype.map.call(e.touches, xy);
+    if (laisse) { if (!t.length) laisse = false; e.stopPropagation(); if (e.cancelable) e.preventDefault(); return; }
     if (!libre && !prise) { leveYeux(t.length === 2 ? milieu(t).concat(Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1])) : null, function () { prendre(t, doigts); }); return; }
     if (e.type === 'touchstart') { if (!prise && ailleurs(e)) return; prendre(t); } else if (e.type === 'touchmove') { if (!prise) return; tirer(t, e.timeStamp); } else { if (!prise) return; if (t.length) prendre(t); else lacherPrise(e.timeStamp); return; }
     e.stopPropagation(); if (e.cancelable) e.preventDefault();
@@ -390,17 +391,20 @@
     var droite = e.buttons === 2 || e.buttons === 1 && e.ctrlKey;
     if (!libre && !prise) { if (e.type === 'mousemove') leveYeux(droite ? [e.clientX, e.clientY, 0] : null, function () { prise = { souris: souris || new SMGestes.Souris(), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; }); return; }
     if (e.type === 'mousedown') { if (ailleurs(e)) return; e.stopPropagation(); if (droite) prise = { souris: new SMGestes.Souris(), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; else if (e.button === 0) prendre([[e.clientX, e.clientY]]); return; }
+    if (laisse) { if (e.type === 'mouseup') laisse = false; return; }
     if (!prise) return; if (e.type === 'mouseup') { lacherPrise(e.timeStamp); return; }
     if (!prise.souris) { tirer([[e.clientX, e.clientY]], e.timeStamp); return; }
     var q = prise, dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; q.souris.bouge(e.clientX - q.x0, e.clientY - q.y0); incliner(q.souris.cap ? dx * 0.35 : 0, q.souris.pente ? -dy * 0.3 : 0);
   }
-  // On incline encore alors que la carte est au bout de sa course : on lève la tête. Mesuré sur le geste lui-même, car la carte, bloquée, ne le suit plus.
+  // La carte est au bout de sa course (ou le terrain la retient) depuis le début du geste, et l'on pousse encore franchement : on lève la tête.
+  // Un geste qui a d'abord incliné la carte s'arrête à la butée : on ne part jamais dans le ciel sans le vouloir.
   function pousser(d) {
-    var p = gl.getPitch(); if (d <= 0 || p > penteAv + 0.05 || p < 50) { pousse = 0; penteAv = p; return false; }
-    pousse += d; penteAv = p; if (pousse < 2.5) return false; pousse = 0; return lever();
+    var p = gl.getPitch(); if (p > penteAv + 2.5) monte = true;   // penteAv : l'inclinaison au début du geste ; le relief la fait trembler un peu
+    if (d <= 0 || monte || p < 35) { pousse = 0; return false; }
+    pousse += d; if (pousse < 12) return false; pousse = 0; return lever();
   }
   function leveYeux(m, suite) {
-    var g = gesteY; gesteY = m; if (m && g && Math.abs(m[1] - g[1]) > Math.abs(m[0] - g[0]) + Math.abs(m[2] - g[2]) && pousser((g[1] - m[1]) * 0.3)) { gesteY = null; suite(); }
+    var g = gesteY; gesteY = m; if (!m || !g) { monte = false; pousse = 0; penteAv = gl.getPitch(); } if (m && g && Math.abs(m[1] - g[1]) > Math.abs(m[0] - g[0]) + Math.abs(m[2] - g[2]) && pousser((g[1] - m[1]) * 0.3)) { gesteY = null; suite(); }
   }
   function pasDeClic(e) { if (libre && !ailleurs(e)) { e.stopPropagation(); e.preventDefault(); } }   // on ne pose pas de point dans le ciel
   function roulette(e) {
@@ -410,7 +414,7 @@
     if (!molette.garde(e.deltaX * u, e.deltaY * u, e.timeStamp, e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); }
   }
   // Clavier : flèches = avancer (dans le sens du regard), Maj + flèches = tourner / incliner, + et − = zoomer. Démarre et s'arrête en douceur.
-  var bas = {}, vit = { x: 0, y: 0, cap: 0, pente: 0, z: 0 }, boucle = 0, tPrec = 0;
+  var bas = {}, vit = { x: 0, y: 0, cap: 0, pente: 0, z: 0 }, boucle = 0, tPrec = 0, sensK = 0;
   var TOUCHES = { ArrowUp: 'h', ArrowDown: 'b', ArrowLeft: 'g', ArrowRight: 'd', '+': 'p', '=': 'p', '-': 'm' };
   function touche(e) {
     var k = TOUCHES[e.key]; if (!k) return;
@@ -418,7 +422,7 @@
     var a = document.activeElement;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || (a && a.closest('input,select,textarea,[contenteditable],[role=menu],[role=listbox],.dropdown'))) return;
     e.preventDefault(); bas[k] = e.shiftKey ? 2 : 1;
-    if (!boucle) { gl.stop(); tPrec = performance.now(); boucle = requestAnimationFrame(avancer); }
+    if (!boucle) { gl.stop(); monte = false; pousse = 0; penteAv = gl.getPitch(); tPrec = performance.now(); boucle = requestAnimationFrame(avancer); }
   }
   function lacher() { bas = {}; }
   function avancer(t) {
@@ -426,11 +430,12 @@
     var dt = Math.min(0.05, (t - tPrec) / 1000), f = 1 - Math.exp(-dt * 10), v = function (k, n) { return bas[k] === n ? 1 : 0; }; tPrec = t;
     var but = { x: v('d', 1) - v('g', 1), y: v('h', 1) - v('b', 1), cap: 55 * (v('d', 2) - v('g', 2)), pente: 35 * (v('h', 2) - v('b', 2)), z: 1.3 * ((bas.p ? 1 : 0) - (bas.m ? 1 : 0)) };
     var vif = false; Object.keys(vit).forEach(function (k) { vit[k] += (but[k] - vit[k]) * f; if (Math.abs(vit[k]) > 0.02 || but[k]) vif = true; else vit[k] = 0; });
-    if (!vif) { if (libre) rendre(); deGLbientot(); return; }
+    if (!vif) { regler(sensK); sensK = 0; deGLbientot(); return; }
     var c = gl.getCenter(), b = gl.getBearing() * Math.PI / 180, m = (gl.getZoom() > 18.5 ? 0.25 : 0.55) * camera(c, gl.getZoom(), 0, 0).dist * dt;   // un demi-écran par seconde ; au ras du sol, le pas d'un marcheur pressé
     if (vit.pente && !libre) pousser(vit.pente * dt);
     if (libre) {
-      if (vit.x || vit.y) { var pas = Math.max(3, Math.min(400, 0.5 * (libre.h - (altitude([libre.lng, libre.lat]) || 0)))) * dt; marcher(vit.x * pas, vit.y * pas); }
+      if (vit.x || vit.y) { rendre(true); boucle = requestAnimationFrame(avancer); return; }   // avancer : on revient à la carte
+      if (vit.pente) sensK = vit.pente;
       if (vit.z) loupe(Math.pow(2, -vit.z * dt)); if (vit.cap || vit.pente) incliner(vit.cap * dt, vit.pente * dt); boucle = requestAnimationFrame(avancer); return;
     }
     gl.jumpTo({ center: [c.lng + (vit.x * Math.cos(b) + vit.y * Math.sin(b)) * m / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + (vit.y * Math.cos(b) - vit.x * Math.sin(b)) * m / 111320],
@@ -622,7 +627,7 @@
     var dc = cap == null ? 0 : ((cap - B.cap + 540) % 360) - 180, vue = { center: [but.lng, but.lat], bearing: B.cap + dc * kc, zoom: B.z + (z - B.z) * kz, pitch: p };
     if (regard) { volB = { gl: gl, c: but, cap: vue.bearing, p: p, z: vue.zoom }; 
       var o = camera({ lng: but.lng, lat: but.lat }, vue.zoom, p, vue.bearing), q = p + regard.haut; if (!libre) { gl.setCenterClampedToGround(false); libre = { champ: gl.getVerticalFieldOfView(), loupe: 1 }; }
-      libre.lng = o.ll.lng; libre.lat = o.ll.lat; libre.h = sol + o.haut; libre.zoom = vue.zoom; libre.p0 = 82; libre.cap = (vue.bearing + regard.cap + 360) % 360; libre.p = Math.max(15, Math.min(HAUT, q)); signaler(q > (tete ? 74 : 80)); poserLibre(); return;
+      libre.lng = o.ll.lng; libre.lat = o.ll.lat; libre.h = sol + o.haut; libre.zoom = libre.z0 = vue.zoom; libre.c0 = vue.center; libre.cap0 = vue.bearing; libre.p0 = Math.min(82, p); libre.cap = (vue.bearing + regard.cap + 360) % 360; libre.p = Math.max(15, Math.min(HAUT, q)); signaler(q > (tete ? 74 : 80)); poserLibre(); return;
     }
     gl.jumpTo(vue);
   }

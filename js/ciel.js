@@ -47,6 +47,7 @@
     if (plein) { gestes(toile); toile.focus({ preventScroll: true }); }
     if (mode === 'rue') { rue(ll, rayon); return; }
     if (mode === 'camera') { E.k.vue({ alt: 1.7, cap: 0, haut: 0, champ: 60 }); poser(ll); filmer(true); } else { if (!discret) panneau(); surCarte(); }
+    if (discret) return;   // sans la météo : le soleil, la lune et les étoiles se calculent sur place
     jours(); lieuChange(ll, true);
   }
   function noter() { if (!avant) avant = { relief: !!window.SM3D && SM3D.actif(), pente: window.SM3D && SM3D.actif() && !SM3D.tete() ? SM3D.gl.getPitch() : 0 }; }
@@ -60,7 +61,7 @@
     var m = $('#ci-moment'), c = E && E.b.querySelector('.ci-carte'); if (c && c.firstChild) { var p = c.querySelector('.ci-plus'); if (p) p.remove(); m.querySelector('.ci-lieu').after(c.querySelector('.ci-etat'), c.querySelector('.ci-temps')); }
     document.body.classList.remove('meteo-ouverte'); if (SM.subOpen() === 'meteo') SM.showSub(null);
   }
-  function reveler() { if (!E.discret) return; noter(); E.discret = false; panneau(); boutons(); largeur(); montrer(); piste(); }   // le ciel était déjà là : on ajoute les réglages
+  function reveler() { if (!E.discret) return; noter(); E.discret = false; panneau(); boutons(); largeur(); jours(); lieuChange(E.ll, true); }   // le ciel était déjà là : on ajoute les réglages
   function lieuChange(ll, debut) {   // un nouveau lieu : son nom, son air, sa météo
     var moi = E; E.ll = ll; E.cleP = null; E.tsat = undefined; E.tne = null; nommer(ll);
     if (E.mode !== 'rue') webcams(ll, 3, 40).then(function (w) { if (E !== moi || E.ll !== ll) return; var p = E.q('.ci-webcams'); p.hidden = !w.length; p.innerHTML = w.length ? 'Webcams proches : ' + w.join(', ') : ''; });
@@ -92,7 +93,7 @@
   }
   function camera() {   // le ciel suit la caméra de la carte ; il est dessiné vu d'en bas, sinon les nuages passeraient sous nos pieds
     var g = E.gl, tr = g.transform, p = tr.getCameraLngLat(), c = g.getCenter(), sol = SM3D.tete() ? null : SM3D.altitude(c); if (sol != null) E.sol = sol; E.k.sol(E.sol || 0);
-    if (E.discret && !E.tel && !SM3D.tete() && g.getPitch() < 60) { var moi = E; setTimeout(function () { if (E === moi && E.discret && !SM3D.tete()) fermer(); }, 0); return; }   // on regarde de nouveau la carte
+    if (E.discret && !E.tel && !SM3D.tete()) { var moi = E; setTimeout(function () { if (E === moi && E.discret && !SM3D.tete()) fermer(); }, 0); return; }   // on regarde de nouveau la carte
     E.k.vue({ libre: true, cap: g.getBearing(), haut: g.getPitch() - 90, champ: g.getVerticalFieldOfView(), alt: 60, x: (p.lng - E.ll.lng) * Math.cos(E.ll.lat * RAD) * 111320, y: (p.lat - E.ll.lat) * 111320 }); caps();
   }
   // Pendant un déplacement, le navigateur peut afficher la carte avant que le ciel soit redessiné : on met derrière un dégradé aux couleurs du moment, jamais du blanc
@@ -104,7 +105,7 @@
     E.gl.getContainer().style.background = 'linear-gradient(' + l.join() + ')';
   }
   function ambiance(o, s, lu) {   // la carte prend la lumière du moment : sombre la nuit, terne sous les nuages, voilée dans la brume
-    if (!E.gl) return; if (E.discret && !SM3D.tete()) { if (E.filtre) E.gl.getCanvas().style.filter = E.filtre = ''; return; }
+    if (!E.gl) return; if (E.discret) { var nuit = Math.max(0, Math.min(1, (6 - s.haut / RAD) / 14)), fd = nuit ? 'brightness(' + (1 - 0.5 * nuit).toFixed(2) + ')' : ''; if (E.filtre !== fd) E.gl.getCanvas().style.filter = E.filtre = fd; if (E.pluie) pleuvoir(null); SM3D.transparent(true, 'rgb(' + E.k.horizon().map(function (v) { return Math.round(255 * Math.min(1, v)); }).join() + ')', 0); return; }   // simple coup d'œil au ciel : rien de lourd
     var h = s.haut / RAD, j = Math.max(0, Math.min(1, (h + 8) / 18)), gris = o ? SMMeteo.couvert(o) / 100 : 0, vis = o ? o.vis : 40000; j = j * j * (3 - 2 * j);
     var cl = (0.4 + 0.6 * j + 0.08 * (1 - j) * lu.eclat * (lu.haut > 0 ? 1 : 0)) * (1 - 0.2 * gris * j), sa = 0.55 + 0.45 * j - 0.25 * gris * j, f = 'brightness(' + cl.toFixed(2) + ') saturate(' + sa.toFixed(2) + ')';
     if (E.filtre !== f) E.gl.getCanvas().style.filter = E.filtre = f;
@@ -152,7 +153,7 @@
   function lienGoogle(p) { return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + p.lat.toFixed(5) + '%2C' + p.lng.toFixed(5); }
   // pour : rien (on quitte), « meteo » (la carte reste en relief pour la suite), « vue » (vers les photos)
   function fermer(pour) {
-    if (!E) return; if (!pour && E.mode === 'ciel' && !E.discret && avant && avant.relief && window.SM3D && SM3D.tete()) { stop(); ranger(); E.discret = true; avant = null; E.champ0 = null; SM3D.champ(null); E.t = Date.now(); choisirJour(minuit(E.t), true); boutons(); return; }   // on garde les yeux au ciel, sans les réglages
+    if (!E) return; if (!pour && E.mode === 'ciel' && !E.discret && avant && avant.relief && window.SM3D && SM3D.tete()) { stop(); ranger(); E.discret = true; avant = null; E.champ0 = null; SM3D.champ(null); E.t = Date.now(); SMLumiere.moment(null); SM3D.neige(null); montrer(); boutons(); return; }   // on garde les yeux au ciel, sans les réglages
     var x = E; stop(); filmer(false); telephone(false); ranger(); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
     if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); x.gl.getContainer().style.background = ''; SM3D.neige(null); if (x.champ0) SM3D.champ(null); } SMLumiere.moment(null); }
     if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif()) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
@@ -439,10 +440,10 @@
   }
   function montrer(defile) {
     if (!E || E.mode === 'rue') return;
-    var ll = E.ll, s = SMLumiere.soleil(E.t, ll.lat, ll.lng), lu = SMAstres.lune(E.t, ll.lat, ll.lng), prevu = E.met ? SMMeteo.a(E.met.heures, E.t) : null, o = vuDuCiel(prevu), q = E.q, nuit = s.haut < -0.1, du = o !== prevu;
+    var ll = E.ll, s = SMLumiere.soleil(E.t, ll.lat, ll.lng), lu = SMAstres.lune(E.t, ll.lat, ll.lng), prevu = E.met && !E.discret ? SMMeteo.a(E.met.heures, E.t) : null, o = vuDuCiel(prevu), q = E.q, nuit = s.haut < -0.1, du = o !== prevu;
     if (o && E.air) { if (!du) o = Object.assign({}, o); o.trouble = E.air(E.t); }
     E.voute = SMMeteo.voute(E.t, ll.lat, ll.lng); E.pl = SMAstres.planetes(E.t, E.voute); E.k.temps(E.mode === 'ciel' && o && o.vis > 5000 ? Object.assign({}, o, { vis: Math.max(o.vis, 30000) }) : o, s, lu, E.t, E.voute, E.pl);   // derrière la carte, la brume est celle de la carte
-    E.etoiles = E.k.limite() > 3 && (!o || SMMeteo.couvert(o) < 75 && o.vis > 3000); if (defile) E.k.demander(true); else satellite(prevu); neige(); astres(s, lu); caps(); ambiance(o, s, lu);
+    E.etoiles = E.k.limite() > 3 && (!o || SMMeteo.couvert(o) < 75 && o.vis > 3000); if (defile) E.k.demander(true); else if (!E.discret) satellite(prevu); if (!E.discret) neige(); astres(s, lu); caps(); ambiance(o, s, lu);
     if (E.discret) return; var c = q('.ci-piste input'); c.value = minutes(E.t); c.setAttribute('aria-valuetext', heure(E.t));
     q('.ci-etat b').textContent = heure(E.t); q('.ci-etat span').textContent = o ? SMMeteo.mots(o, nuit) + ', ' + Math.round(o.temp) + ' °C' : E.pq === 'attente' ? 'Recherche de la météo…' : E.pq === 'panne' ? 'La météo ne répond pas' : 'Pas de météo à cette heure';
     var l = o ? [['Vent', '<i style="transform:rotate(' + Math.round(o.dir + 180) + 'deg)">' + ic('north') + '</i>' + Math.round(o.vent) + ' km/h', o.raf != null && o.raf > o.vent + 5 ? 'rafales ' + Math.round(o.raf) : 'de ' + SMMeteo.vers(o.dir)], ['Pluie', o.pluie < 0.1 ? 'aucune' : o.pluie.toFixed(1).replace('.', ',') + ' mm/h', o.pluie < 0.1 ? prochaine() : o.temp < 1 ? 'en neige' : ''],
@@ -473,7 +474,7 @@
   SM.map.getContainer().addEventListener('pointerdown', telephoneLache, true);
   // On lève la tête : le ciel est là. On la baisse : il s'efface.
   SM.map.on('smtete', function (e) { if (e.on) { if (!E) ouvrir(null, 'ciel', null, true); else if (E.gl) montrer(); } else if (E && E.discret && E.gl) { montrer(); camera(); } });
-  SM.map.on('smrelief', function (e) { try { if (!e.on || localStorage.getItem('scoutmap.ciel-geste')) return; localStorage.setItem('scoutmap.ciel-geste', '1'); } catch (x) { return; } SM.toast(matchMedia('(pointer:coarse)').matches ? 'Deux doigts pour tourner et incliner. Continuez vers le haut pour voir le ciel.' : 'Clic droit maintenu pour tourner et incliner. Continuez vers le haut pour voir le ciel.', { kind: 'info' }); });
+  SM.map.on('smrelief', function (e) { try { if (!e.on || localStorage.getItem('scoutmap.ciel-geste')) return; localStorage.setItem('scoutmap.ciel-geste', '1'); } catch (x) { return; } SM.toast(matchMedia('(pointer:coarse)').matches ? 'Deux doigts pour tourner et incliner. Une fois à fond, recommencez vers le haut pour voir le ciel.' : 'Clic droit maintenu pour tourner et incliner. Une fois à fond, recommencez vers le haut pour voir le ciel.', { kind: 'info' }); });
   // Photos et caméra : la boussole, + et − agissent sur la vue ; les autres boutons de la carte y ramènent d'abord
   $('.zoomctl').addEventListener('click', function (e) {
     var b = E && e.target.closest('button'); if (!b || /^(meteo|rue|tel|cam)-btn$/.test(b.id)) return;
@@ -484,7 +485,7 @@
   }, true);
   document.addEventListener('keydown', function (e) { if (E && E.mode !== 'ciel' && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) { e.stopImmediatePropagation(); retour(); } }, true);
   SM.map.on('moveend', function () { if (!E) return; var c = SM.map.getCenter().wrap(), d = E.mc ? c.distanceTo(E.mc) : 0;
-    if (E.mode === 'ciel') { if (E.gl && c.distanceTo(E.ll) > 8000) { lieuChange(c); camera(); } else if (c.distanceTo(E.ln) > 400) { clearTimeout(E.tnm); var moi = E; E.tnm = setTimeout(function () { if (E === moi) nommer(SM.map.getCenter().wrap()); }, 700); } return; }
+    if (E.mode === 'ciel') { if (E.discret) return; if (E.gl && c.distanceTo(E.ll) > 8000) { lieuChange(c); camera(); } else if (c.distanceTo(E.ln) > 400) { clearTimeout(E.tnm); var moi = E; E.tnm = setTimeout(function () { if (E === moi) nommer(SM.map.getCenter().wrap()); }, 700); } return; }
     E.mc = c; if (E.mode === 'rue' && d > 500 && !(window.SM3D && SM3D.actif() && SM3D.gl.isMoving())) ouvrir(c, 'rue', E.t); });   // recherche d'un lieu : la vue s'y transporte
   window.SMCiel = { ouvrir: ouvrir, fermer: fermer, retour: retour, basculer: basculer, ouvert: function () { return !!E && !E.discret; }, etat: function () { return E; } };
 })();

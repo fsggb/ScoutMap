@@ -3,6 +3,12 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 3.0.2 (26 décembre 2026)
+
+- **La navigation en 3D remarche comme avant.** Depuis la 3.0.0, incliner un peu la carte faisait basculer dans le ciel, sauter la vue et ralentir l'appareil.
+- **Voir le ciel est un geste voulu** : inclinez à fond, relâchez, puis poussez encore vers le haut. Glissez sur le sol ou vers le bas pour retrouver la carte, au même endroit.
+- **Ciel plus léger** : sans la météo, seuls le soleil, la lune, les planètes et les étoiles sont dessinés. Les nuages et la pluie viennent avec le bouton météo.
+
 ## 3.0.1 (24 décembre 2026)
 
 - **LiDAR de retour**, parmi les données supplémentaires : le fond « LiDAR en relief » dans « Tous les fonds de carte… », et « Relief LiDAR HD » dans les informations à superposer. Le bouton 3D met en relief les arbres et les bâtiments.
