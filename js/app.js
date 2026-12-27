@@ -4655,16 +4655,19 @@
     function xy(t) { return [t.clientX, t.clientY]; }
     var TZ = L.Map.TouchZoom.prototype, debut = TZ._onTouchStart, D = L.Draggable.prototype, glisser = D._onMove, posDrag = D._updatePosition;
     var pince = map.touchZoom.enabled(); if (pince) map.touchZoom.disable();   // Leaflet a déjà retenu l'ancien geste : on le lui fait oublier
-    TZ._onTouchStart = function (e) { debut.call(this, e); if (this._zooming && e.touches && e.touches.length === 2) { this._prec = [xy(e.touches[0]), xy(e.touches[1])]; this._deux = new SMGestes.Doigts(this._prec[0], this._prec[1]); this._cap = CMP.rot; this._ech = 1; } };
+    TZ._onTouchStart = function (e) { debut.call(this, e); if (this._zooming && e.touches && e.touches.length === 2) { this._prec = [xy(e.touches[0]), xy(e.touches[1])]; this._deux = new SMGestes.Doigts(this._prec[0], this._prec[1]); this._cap = CMP.rot; this._ech = 1; this._mil = this._ancre = null; } };
     TZ._onTouchMove = function (e) {
       if (!e.touches || e.touches.length !== 2 || !this._zooming) return; L.DomEvent.preventDefault(e);
       var m = this._map, p = [xy(e.touches[0]), xy(e.touches[1])], d = this._deux.bouge(p[0], p[1]), g = SMGestes.entre(this._prec, p); this._prec = p; if (!d.mode) return;
-      if (d.zoom) this._ech *= g.zoom; if (d.cap) { this._cap += g.deg; tourner(this._cap); }
-      var z = Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), m.getScaleZoom(this._ech, this._startZoom))), o = m.mouseEventToContainerPoint({ clientX: (p[0][0] + p[1][0]) / 2, clientY: (p[0][1] + p[1][1]) / 2 });
+      var mi = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2], av = this._mil || mi; this._mil = mi; if (d.mode === 'zoom' || !this._ancre) this._ancre = mi;
+      if (d.zoom) this._ech *= g.zoom; if (d.cap || d.travers) { this._cap += (d.cap ? g.deg : 0) - (d.travers ? 0.3 * (mi[0] - av[0]) : 0); tourner(this._cap); }
+      var z = Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), m.getScaleZoom(this._ech, this._startZoom))), o = m.mouseEventToContainerPoint({ clientX: this._ancre[0], clientY: this._ancre[1] });
       this._zoom = z; this._center = m.unproject(m.project(this._pinchStartLatLng, z).subtract(o.subtract(this._centerPoint)), z);   // ce qui est entre les doigts y reste
       if (!this._moved) { m._moveStart(true, false); this._moved = true; } L.Util.cancelAnimFrame(this._animRequest);
       this._animRequest = L.Util.requestAnimFrame(function () { m._move(this._center, this._zoom, { pinch: true, round: false }); }, this, true);
     };
+    // au lâcher, la carte est déjà à sa place : pas d'animation, sinon le geste suivant était ignoré pendant un quart de seconde
+    TZ._onTouchEnd = (function (fin) { return function (e) { var o = this._map.options, z = o.zoomAnimation; o.zoomAnimation = false; try { fin.call(this, e); } finally { o.zoomAnimation = z; } }; })(TZ._onTouchEnd);
     if (pince) map.touchZoom.enable();
     // glisser la carte (ou un point) quand elle est tournée : le mouvement du doigt est remis dans le sens de la carte
     D._onMove = function (e) {
@@ -5026,7 +5029,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.0.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.1.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 

@@ -186,11 +186,17 @@ test('Gestes : une main tremblante ne déclenche que le mouvement voulu', () => 
   assert.deepEqual([g.zoom, g.cap, g.pente], [false, true, false]);
   g = new G.Doigts([150, 400], [250, 405]);                           // incliner, doigts pas parfaitement ensemble
   for (let i = 1; i <= 10; i++) g.bouge([150 + i * 0.5, 400 - 6 * i], [250 - i * 0.4, 405 - 5.3 * i]);
-  assert.deepEqual([g.zoom, g.cap, g.pente], [false, false, true]);
+  assert.deepEqual([g.zoom, g.cap, g.pente, g.travers], [false, false, true, true]);
+  g = new G.Doigts([150, 400], [250, 400]);                           // glisser ensemble en biais : tourner et incliner à la fois
+  for (let i = 1; i <= 10; i++) g.bouge([150 + 5 * i, 400 - 5 * i], [250 + 5.5 * i, 400 - 4.6 * i]);
+  assert.deepEqual([g.mode, g.zoom, g.cap], ['ensemble', false, false]);
+  g = new G.Doigts([150, 400], [250, 400]);                           // un doigt tourne autour de l'autre
+  for (let i = 1; i <= 10; i++) { const a = i * 4 * Math.PI / 180; g.bouge([150, 400], [150 + 100 * Math.cos(a), 400 + 100 * Math.sin(a)]); }
+  assert.deepEqual([g.mode, g.zoom], ['cap', false]);
   g = new G.Doigts([150, 400], [250, 400]).bouge([148, 402], [252, 399]);
   assert.equal(g.mode, null, 'un tremblement ne fait rien');
-  const s = new G.Souris().bouge(3, 2); assert.equal(s.cap || s.pente, false);
-  s.bouge(60, 12); assert.deepEqual([s.cap, s.pente], [true, false]);
+  const s = new G.Souris().bouge(3, 2); assert.equal(s.actif, false);
+  assert.equal(s.bouge(60, 12).actif, true);
   const m = new G.Molette();
   assert.equal(m.garde(0, 3, 1000), false); assert.equal(m.garde(0, 6, 1020), true); assert.equal(m.garde(20, 6, 1040), false);
   assert.equal(G.penteMax(20), 85); assert.ok(G.penteMax(3) < 25);

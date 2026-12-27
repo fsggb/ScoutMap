@@ -3,6 +3,16 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.1.0 (27 décembre 2026)
+
+- **La 3D tourne autour de l'endroit que vous touchez.** Avant, près du sol, elle tournait autour d'un autre point, parfois caché derrière une montagne ou loin de ce qu'on regardait.
+- **Les mêmes gestes partout**, du globe à la rue et de la carte au ciel : un doigt pour se déplacer, deux doigts pour tourner et incliner en même temps, deux doigts qui s'écartent pour avancer.
+- **Avancer, c'est vraiment s'approcher** de l'endroit visé, au lieu de grossir l'image. Pareil avec la molette, les boutons + et −, le clavier et le double appui.
+- **Un doigt déplace toujours la carte**, même posé sur l'horizon. Il fait tourner la vue seulement quand le ciel remplit tout l'écran.
+- **Deux doigts qui glissent de côté** font aussi tourner la carte à plat.
+- **Connexion lente** : on ne passe plus sous une montagne dont le relief n'est pas encore arrivé.
+- **Correction** : un point posé en regardant l'horizon pouvait tomber à plusieurs kilomètres de l'endroit touché.
+
 ## 4.0.0 (26 décembre 2026)
 
 - **On arrive directement sur la carte**, en consultation : on se promène, en 3D, dans le ciel et la météo, sans rien modifier. Le menu d'accueil à trois choix a disparu.

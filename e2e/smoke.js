@@ -74,16 +74,26 @@ srv.listen(0, async () => {
     ok(await t.evaluate(() => SM.navCloseTop() && !SMRues.actif()), 'photos au sol : Retour les range');
     // en 3D : un geste ordinaire ne lève jamais la tête et ne fait pas sauter la carte ; il faut pousser exprès, et l'on revient au même endroit
     await t.tap('#relief-btn'); await t.waitForFunction(() => window.SM3D && SM3D.actif(), null, { timeout: 20000 }); await t.waitForTimeout(3000);
-    const cdp = await t.context().newCDPSession(t), deux = async (y0, y1) => {
-      const f = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y == null ? [] : [{ x: 150, y, id: 0 }, { x: 250, y, id: 1 }] });
-      await f('touchStart', y0); for (let i = 1; i <= 12; i++) { await f('touchMove', y0 + (y1 - y0) * i / 12); await t.waitForTimeout(12); } await f('touchEnd'); await t.waitForTimeout(1200);
-    }, lieu3d = () => t.evaluate(() => { const c = SM3D.gl.getCenter(); return { tete: SM3D.tete(), ciel: !!SMCiel.etat(), lat: c.lat, lng: c.lng, z: SM3D.gl.getZoom(), p: SM3D.gl.getPitch() }; });
-    const v0 = await lieu3d(); await deux(520, 490); const v1 = await lieu3d(); ok(!v1.ciel && v1.p < 64 && Math.abs(v1.lat - v0.lat) < 1e-3 && Math.abs(v1.z - v0.z) < 0.05, '3D : incliner ne fait pas sauter la carte');
-    let v2 = v1; for (let i = 0; i < 4 && !v2.tete; i++) { await deux(480, 260); v2 = await lieu3d(); } ok(v2.tete, '3D : en poussant encore vers le haut, on voit le ciel' + (v2.tete ? '' : JSON.stringify([v0, v1, v2])));
-    let v3 = v2; for (let i = 0; i < 3 && v3.tete; i++) { await deux(300, 480); v3 = await lieu3d(); } ok(!v3.tete && !v3.ciel && Math.abs(v3.lat - v0.lat) < 2e-3 && Math.abs(v3.z - v0.z) < 0.1, '3D : en revenant du ciel, la carte est au même endroit');
+    const cdp = await t.context().newCDPSession(t), main = async (a, z) => {   // des doigts qui vont de a à z, puis s'arrêtent avant de se lever
+      const f = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q.map((c, id) => ({ x: c[0], y: c[1], id })) });
+      await f('touchStart', a); for (let i = 1; i <= 12; i++) { await f('touchMove', a.map((c, k) => [c[0] + (z[k][0] - c[0]) * i / 12, c[1] + (z[k][1] - c[1]) * i / 12])); await t.waitForTimeout(12); } await t.waitForTimeout(150); await f('touchEnd', []); await t.waitForTimeout(700);
+    }, deux = (y0, y1) => main([[150, y0], [250, y0]], [[150, y1], [250, y1]]), autour = (a, r) => [[190 - r * Math.cos(a), 500 - r * Math.sin(a)], [190 + r * Math.cos(a), 500 + r * Math.sin(a)]];
+    const vue = () => t.evaluate(() => { const v = SM3D.vue(); return { tete: SM3D.tete(), lat: v.lat, lng: v.lng, h: v.h, cap: v.cap, p: v.p }; });
+    // la règle de tous les gestes : l'endroit touché reste sous les doigts, et c'est nous qui nous déplaçons
+    const tient = async (nom, a, z, x, y) => {
+      const lieu = await t.evaluate(() => SM3D.sous(190, 500)), o = await vue(); await main(a, z); const n = await vue();
+      const e = await t.evaluate(([l, x, y]) => { const q = SM3D.gl.project([l.x, l.y]), r = SM.map.getContainer().getBoundingClientRect(); return Math.round(Math.hypot(q.x + r.x - x, q.y + r.y - y)); }, [lieu, x, y]);
+      const m = Math.round(Math.hypot((n.lng - o.lng) * Math.cos(o.lat * Math.PI / 180), n.lat - o.lat) * 111320); ok(e < 20 && m > 20, '3D : ' + nom + ', l’endroit touché ne bouge pas (' + e + ' px, œil déplacé de ' + m + ' m)');
+    };
+    const gestes3d = async () => { await tient('tourner', autour(0, 60), autour(0.6, 60), 190, 500); await tient('avancer', autour(0.3, 45), autour(0.3, 75), 190, 500); await tient('se déplacer', [[190, 500]], [[225, 540]], 225, 540); };
+    await gestes3d(); const v0 = await vue(); await deux(520, 490); const v1 = await vue(); ok(!v1.tete && v1.p > v0.p + 4, '3D : deux doigts vers le haut inclinent la vue');
+    let v2 = v1, n = 0; for (; n < 4 && !v2.tete; n++) { await deux(480, 260); v2 = await vue(); } ok(v2.tete, '3D : en poussant encore vers le haut, on voit le ciel');
+    let v3 = v2; for (; n; n--) { await deux(260, 480); v3 = await vue(); } ok(!v3.tete && Math.abs(v3.p - v1.p) < 2 && Math.abs(v3.lat - v1.lat) < 1e-3 && Math.abs(v3.h - v1.h) < 100, '3D : en revenant du ciel, on est au même endroit' + (v3.tete ? '' : ' ' + JSON.stringify([v1, v3].map(v => [v.lat.toFixed(5), Math.round(v.h), v.p.toFixed(1)]))));
+    await deux(500, 440); await gestes3d();   // vue rasante, près du sol : les mêmes gestes font toujours la même chose
+    await t.evaluate(() => SM3D.nord()); await t.waitForFunction(() => Math.abs(((SM3D.vue().cap + 540) % 360) - 180) < 0.5, null, { timeout: 8000 }); await t.waitForTimeout(500);   // la boussole
     await t.tap('#relief-btn'); await t.waitForFunction(() => !SM3D.actif()); await t.waitForTimeout(300);
     // l'azimut part de l'endroit touché, même au milieu
-    await t.evaluate(() => { SM.S.route.loop = false; }); await t.tap('[data-m=tracer]'); await t.tap('[data-m=azimut]'); await t.touchscreen.tap(300, 480); await t.waitForTimeout(500);
+    await t.evaluate(() => { const w = SM.S.route; w.loop = false; SM.map.setView([w.wps[0].lat, w.wps[0].lon], 13, { animate: false }); }); await t.waitForTimeout(400); await t.tap('[data-m=tracer]'); await t.tap('[data-m=azimut]'); await t.touchscreen.tap(300, 480); await t.waitForTimeout(500);
     const pa = await t.evaluate(() => { const w = SM.S.route.wps[0], q = SM.map.latLngToContainerPoint([w.lat, w.lon]), r = SM.map.getContainer().getBoundingClientRect(); return [q.x + r.x, q.y + r.y - 14]; });
     await t.touchscreen.tap(pa[0], pa[1]); await t.waitForTimeout(500); await t.touchscreen.tap(90, 480); await t.waitForTimeout(500);
     ok(await t.evaluate(() => { const w = SM.S.route.wps; return w.length === 3 && w[1].az && w[1].lon < w[2].lon; }), 'azimut : part du point touché, pas du dernier');

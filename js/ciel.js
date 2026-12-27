@@ -99,7 +99,7 @@
       setTimeout(attendre, 120);
     })();
   }
-  function largeur() { if (E.gl && !E.champ0) { E.champ0 = E.gl.getVerticalFieldOfView(); SM3D.champ(50); if (!SM3D.tete() && E.gl.getPitch() < 74) E.gl.easeTo({ pitch: 78, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500 }); } }
+  function largeur() { if (E.gl && !E.champ0) { E.champ0 = E.gl.getVerticalFieldOfView(); SM3D.champ(50); if (!SM3D.tete() && E.gl.getPitch() < 74 && SM3D.rendre(true)) E.gl.easeTo({ pitch: 78, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500 }); } }
   function accrocher() {
     var g = E.gl = SM3D.gl, moi = E, boite = g.getContainer(); E.k.dessine = fondCiel; boite.insertBefore(E.toile, boite.firstChild); E.q('.ci-att').hidden = true;
     E.cam = function () { if (E === moi) camera(); }; g.on('move', E.cam); g.on('remove', function () { if (E === moi) fermer(); });
@@ -182,7 +182,7 @@
     if (!E) return; if (!pour && E.mode === 'ciel' && !E.discret && avant && avant.relief && SM3D.actif() && SM3D.gl.getPitch() > HORIZON) { stop(); ranger(); E.discret = true; avant = null; E.champ0 = null; SM3D.champ(null); E.t = Date.now(); SMLumiere.moment(null); SM3D.neige(null); SMGlobe.temps(null); if (E.air3) { E.air3.oter(); E.air3 = E.cr = E.cm = null; } montrer(); boutons(); consulter(); return; }   // on garde les yeux au ciel, sans les réglages
     var x = E; stop(); filmer(false); telephone(false); ranger(); E = null; removeEventListener('resize', taille); if (x.ro) x.ro.disconnect(); clearTimeout(x.ts); clearInterval(x.veille);
     SMGlobe.temps(null); if (x.air3) x.air3.oter(); if (x.gl) { x.gl.off('move', x.cam); if (SM3D.gl === x.gl) { x.gl.getCanvas().style.filter = ''; SM3D.transparent(false); x.gl.getContainer().style.background = ''; SM3D.neige(null); if (x.champ0) SM3D.champ(null); } SMLumiere.moment(null); }
-    if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif()) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
+    if (pour !== 'meteo' && avant) { var a = avant; avant = null; if (window.SM3D) { if (!a.relief) { if (SM3D.enCours()) SM3D.close(); } else if (SM3D.actif() && SM3D.rendre(true)) SM3D.gl.easeTo({ pitch: a.pente, duration: 700 }); } }   // même si le relief est encore en train d'arriver
     if (x.mode !== 'ciel') { if (x.k) x.k.fermer(); x.toile.remove(); } else if (reserve && reserve.k === x.k && x.k) { x.k.satellite(null); x.k.dessine = null; x.k.pause(true); if (!x.gl || SM3D.gl !== x.gl || !SM3D.actif()) jeter(); }
     x.b.remove(); document.body.classList.remove('ciel-ouvert', 'en-photos', 'en-camera'); boutons(); aiguille(null); if (pour !== 'meteo' && pour !== 'vue') consulter();
   }
@@ -282,10 +282,10 @@
     c.addEventListener('pointermove', function (e) {
       var p = doigts.get(e.pointerId); if (!p) return; var dx = e.clientX - p[0], dy = e.clientY - p[1]; doigts.set(e.pointerId, [e.clientX, e.clientY]); if (dep && Math.hypot(e.clientX - dep[0], e.clientY - dep[1]) > 6) dep = null;
       if (dep) return;
-      if (droit) { droit.bouge(e.clientX - droit.de[0], e.clientY - droit.de[1]); regarder({ cap: droit.cap ? dx * 0.35 : 0, haut: droit.pente ? -dy * 0.3 : 0 }); return; }
+      if (droit) { droit.bouge(e.clientX - droit.de[0], e.clientY - droit.de[1]); if (droit.actif) regarder({ cap: dx * 0.35, haut: -dy * 0.3 }); return; }
       if (doigts.size > 1) {
-        var a = Array.from(doigts.values()); if (!deux) return; deux.bouge(a[0], a[1]); var g = SMGestes.entre(prec, a), m = (a[0][1] + a[1][1] - prec[0][1] - prec[1][1]) / 2; prec = a;
-        if (deux.zoom) loupe(1 / g.zoom); if (!E.film && (deux.cap || deux.pente)) regarder({ cap: deux.cap ? -g.deg : 0, haut: deux.pente ? -m * 0.3 : 0 }); caps(); return;
+        var a = Array.from(doigts.values()); if (!deux) return; deux.bouge(a[0], a[1]); var g = SMGestes.entre(prec, a), m = (a[0][1] + a[1][1] - prec[0][1] - prec[1][1]) / 2, mx = (a[0][0] + a[1][0] - prec[0][0] - prec[1][0]) / 2; prec = a;
+        if (deux.zoom) loupe(1 / g.zoom); if (!E.film && (deux.cap || deux.pente)) regarder({ cap: (deux.cap ? -g.deg : 0) + (deux.travers ? 0.3 * mx : 0), haut: deux.pente ? -m * 0.3 : 0 }); caps(); return;
       }
       var k = deg(); if (E.film) { E.film.main = true; E.film.dc -= dx * k; E.film.dh += dy * k; regarder({ cap: -dx * k, haut: dy * k }); return; }   // caméra : le doigt recale les noms sur les vrais sommets
       var t = e.timeStamp, dt = Math.max(4, t - der); der = t; vx = vx * 0.6 - dx * k / dt * 0.4; vy = vy * 0.6 + dy * k / dt * 0.4; regarder({ cap: -dx * k, haut: dy * k });
@@ -515,7 +515,7 @@
     if (!e.on) { if (!E || E.mode !== 'ciel') jeter(); return; } var g = SM3D.gl; g.on('move', guetter);
     setTimeout(function () { if (SM3D.gl === g && SM3D.actif() && !E) { preparer(); if (reserve.k) reserve.k.pause(true); } }, 1200);   // prêt d'avance, une fois la carte posée
   });
-  SM.map.on('smrelief', function (e) { try { if (!e.on || localStorage.getItem('scoutmap.ciel-geste')) return; localStorage.setItem('scoutmap.ciel-geste', '1'); } catch (x) { return; } SM.toast(matchMedia('(pointer:coarse)').matches ? 'Deux doigts vers le haut pour incliner la carte, et jusqu’au ciel si vous continuez.' : 'Clic droit maintenu pour tourner et incliner la carte, et jusqu’au ciel si vous continuez.', { kind: 'info' }); });
+  SM.map.on('smrelief', function (e) { try { if (!e.on || localStorage.getItem('scoutmap.ciel-geste')) return; localStorage.setItem('scoutmap.ciel-geste', '1'); } catch (x) { return; } SM.toast(matchMedia('(pointer:coarse)').matches ? 'Un doigt : se déplacer. Deux doigts : tourner et incliner, jusqu’au ciel. Écartez-les pour avancer.' : 'Glisser : se déplacer. Clic droit maintenu : tourner et incliner, jusqu’au ciel. Molette : avancer.', { kind: 'info' }); });
   // Photos et caméra : la boussole, + et − agissent sur la vue ; les autres boutons de la carte y ramènent d'abord
   $('.zoomctl').addEventListener('click', function (e) {
     var b = E && e.target.closest('button'); if (!b || /^(meteo|rue|tel|cam)-btn$/.test(b.id)) return;
