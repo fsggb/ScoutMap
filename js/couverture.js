@@ -5,9 +5,10 @@
 (function () {
   var OPS = ['Orange', 'SFR', 'Bouygues', 'Free'], T = 512, ZMAX = 11, ZMIN = 5, ZANT = 13;
   var LOCAL = /^https?:\/\/(localhost|127\.)/.test(location.href), BASE = /\/ScoutMap\//.test(location.pathname) || LOCAL ? 'couverture/' : 'https://fsggb.github.io/ScoutMap/couverture/';
-  // Moins ça capte, plus c'est coloré ; là où tout va bien, la carte reste nue.
-  var NOMBRE = [[150, 20, 60, 165], [226, 88, 34, 140], [244, 170, 40, 115], [250, 220, 90, 75], [0, 0, 0, 0]];
-  var UN = [NOMBRE[0], NOMBRE[2], NOMBRE[3], NOMBRE[4]];
+  // Tout est coloré, pour lire la carte sans rien toucher : du rouge (rien) au vert (les quatre captent bien, même à l'intérieur par endroits).
+  // Un vert tirant sur le bleu : il ne se confond pas avec les forêts du plan et du SCAN 25.
+  var NOMBRE = [[170, 0, 60, 170], [245, 75, 35, 155], [255, 155, 30, 145], [255, 225, 50, 140], [185, 245, 110, 135], [40, 225, 180, 130]];
+  var UN = [NOMBRE[0], NOMBRE[2], NOMBRE[4], NOMBRE[5]];
   var NIVEAU = ['ne capte pas', 'capte dehors, faiblement', 'capte dehors, parfois à l’intérieur', 'capte bien, même à l’intérieur'];
   var choix = -1, version = null, memoire = new Map(), cases = new Map();
   try { choix = Math.max(-1, Math.min(3, parseInt(localStorage.getItem('scoutmap.operateur') || '-1', 10))); } catch (e) { /* réglage non gardé */ }
@@ -33,7 +34,7 @@
     });
   }
   function combien(c) { return (c & 3 ? 1 : 0) + (c & 12 ? 1 : 0) + (c & 48 ? 1 : 0) + (c & 192 ? 1 : 0); }
-  function couleur(c) { return choix < 0 ? NOMBRE[combien(c)] : UN[(c >> (2 * choix)) & 3]; }
+  function couleur(c) { return choix < 0 ? NOMBRE[combien(c) + ((c & 170) === 170 ? 1 : 0)] : UN[(c >> (2 * choix)) & 3]; }
 
   // ---------- Antennes ----------
   function caseDe(la, lo) {
@@ -115,7 +116,7 @@
   function rgba(c) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] / 255).toFixed(2) + ')'; }
   function panneau(actif) {
     var el = document.getElementById('rm-legende'); if (!el) return; el.hidden = !actif; if (!actif) return;
-    var l = choix < 0 ? ['Aucun', '1 opérateur', '2', '3', 'Les 4'] : ['Rien', 'Limité', 'Bon', 'Très bon'], c = choix < 0 ? NOMBRE : UN;
+    var l = choix < 0 ? ['Aucun', '1 opérateur', '2', '3', 'Les 4', 'Les 4, bien'] : ['Rien', 'Limité', 'Bon', 'Très bon'], c = choix < 0 ? NOMBRE : UN;
     el.innerHTML = '<div class="rm-choix" role="group" aria-label="Opérateur">' + ['Tous'].concat(OPS).map(function (n, i) { return '<button type="button" data-op="' + (i - 1) + '" aria-pressed="' + (i - 1 === choix) + '">' + n + '</button>'; }).join('') + '</div>' +
       '<div class="rm-couleurs">' + l.map(function (n, i) { return '<span><i style="background:' + rgba(c[i]) + '"></i>' + n + '</span>'; }).join('') + '</div><p class="note">Touchez la carte pour savoir qui capte. Antennes visibles en zoomant, ondes bleues : 5G. Source : Arcep.</p>';
   }

@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.3.3 (29 décembre 2026)
+
+- **Réseau mobile** : toute la carte est maintenant colorée, du rouge (personne ne capte) au vert (les quatre opérateurs captent bien). On voit la couverture d'un coup d'œil, sans toucher la carte, sur tous les fonds.
+
 ## 4.3.2 (29 décembre 2026)
 
 - **Correction urgente** : quand « Réseau mobile et antennes » était resté allumé, l'application ne démarrait plus correctement (ancien écran, boutons sans effet). Une information en panne ne peut plus empêcher l'application de s'ouvrir.
