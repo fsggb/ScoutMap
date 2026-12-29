@@ -286,7 +286,8 @@
   // Couche dont chaque tuile est dessinée sur l'appareil par « peint »
   var CouchePeinte = L.TileLayer.extend({ createTile: function (co, done) {
     var cv = document.createElement('canvas'), z = this._getZoomForUrl();
-    this.options.peint(z, co.x, co.y).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
+    var peint = this.options.peint;   // dans une promesse : une couche en panne laisse un carré vide, sans arrêter l'application
+    Promise.resolve().then(function () { return peint(z, co.x, co.y); }).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
     return cv;
   } });
   /* Un fond ne s'efface jamais avant que le suivant soit là :

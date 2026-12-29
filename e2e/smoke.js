@@ -131,7 +131,10 @@ srv.listen(0, async () => {
     await p.touchscreen.tap(190, 420); await p.waitForSelector('.rm-op', { timeout: 8000 }); const f = await p.locator('.pp.rm').innerText();
     ok(/2 opérateurs sur 4/.test(f) && /Orange capte bien/.test(f) && /Free ne capte pas/.test(f) && /avec 5G/.test(f) && /septembre 2026/.test(f), 'réseau mobile : toucher la carte dit qui capte, l’antenne et la 5G');
     await p.evaluate(() => document.querySelector('#rm-legende [data-op="3"]').click()); const free = await teinte(); await p.evaluate(() => document.querySelector('#rm-legende [data-op="0"]').click());
-    ok(deux !== free && await teinte() === '0,0,0,0', 'réseau mobile : les couleurs suivent l’opérateur choisi (' + deux + ' / ' + free + ')'); await c.close();
+    ok(deux !== free && await teinte() === '0,0,0,0', 'réseau mobile : les couleurs suivent l’opérateur choisi (' + deux + ' / ' + free + ')');
+    // rouvrir avec toutes les informations restées allumées : une couche dont le fichier arrive trop tard arrêterait tout le démarrage
+    await p.evaluate(() => { Object.keys(SM.S.ov).forEach((k) => { SM.S.ov[k] = true; }); SM.applyLayers(); SM.persist(); }); await p.waitForTimeout(800); await p.reload(); await p.waitForTimeout(2500);
+    ok(await p.evaluate(() => !!window.SM && SM.S.ov.mobile && document.body.classList.contains('mob')), 'réouverture avec toutes les informations allumées : l’application démarre'); await c.close();
   };
   try {   // les écrans en même temps
     const r = await Promise.allSettled([ordinateur(), telephone(), reseau()]); r.forEach((x) => { if (x.status === 'rejected') ok(false, String(x.reason && x.reason.message || x.reason).slice(0, 400)); });

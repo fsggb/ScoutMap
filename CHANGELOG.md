@@ -3,6 +3,10 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.3.2 (29 décembre 2026)
+
+- **Correction urgente** : quand « Réseau mobile et antennes » était resté allumé, l'application ne démarrait plus correctement (ancien écran, boutons sans effet). Une information en panne ne peut plus empêcher l'application de s'ouvrir.
+
 ## 4.3.1 (29 décembre 2026)
 
 - **Correction** : quand on ouvrait l'application sans réseau, la carte SCAN 25 restait vide même une fois le réseau revenu. Elle s'affiche maintenant toute seule.
