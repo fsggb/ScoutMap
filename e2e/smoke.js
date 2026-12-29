@@ -6,7 +6,13 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.md': 'text/markdown', '.webmanifest': 'application/manifest+json' };
-const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+// réseau mobile d'essai : partout, Orange très bon, SFR limité, les deux autres absents ; une antenne Orange avec 5G
+const COUV = (() => {
+  const crc = (o) => { let c = -1; for (const v of o) { c ^= v; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return (c ^ -1) >>> 0; }, n = (v) => { const o = Buffer.alloc(4); o.writeUInt32BE(v); return o; };
+  const bloc = (t, d) => { const o = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([n(d.length), o, n(crc(o))]); }, l = Buffer.concat([Buffer.from([0]), Buffer.alloc(1024).map((_, i) => i % 2 ? 255 : 7)]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', Buffer.concat([n(512), n(512), Buffer.from([8, 4, 0, 0, 0])])), bloc('IDAT', require('node:zlib').deflateSync(Buffer.concat(Array(512).fill(l)))), bloc('IEND', Buffer.alloc(0))]);
+})();
+const srv = http.createServer((q, r) => { if (q.url.startsWith('/couverture/')) { const png = q.url.includes('.png'); r.writeHead(200, { 'Content-Type': png ? 'image/png' : 'application/json' }); return r.end(png ? COUV : q.url.includes('version') ? '{"trimestre":"2026_T3","sites":"2026_T3"}' : '[[45.12,5.7,1,1]]'); } const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 let fails = 0; const ok = (c, m) => { console.log((c ? '✔ ' : '✘ ') + m); if (!c) fails++; };
 srv.listen(0, async () => {
   const url = 'http://localhost:' + srv.address().port + '/index.html', b = await chromium.launch(), errs = [];
@@ -112,8 +118,18 @@ srv.listen(0, async () => {
     ok(await t.evaluate(() => { const w = SM.S.route.wps; return w.length === 3 && w[1].az && w[1].lon < w[2].lon; }), 'azimut : part du point touché, pas du dernier');
     await c.close();
   };
-  try {   // les deux écrans en même temps
-    const r = await Promise.allSettled([ordinateur(), telephone()]); r.forEach((x) => { if (x.status === 'rejected') ok(false, String(x.reason && x.reason.message || x.reason).slice(0, 400)); });
+  const reseau = async () => {   // réseau mobile : éteint au départ, dessiné sur la carte, fiche au toucher, choix de l'opérateur
+    const c = await b.newContext({ viewport: { width: 412, height: 820 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(url); await p.waitForTimeout(2000); ok(await p.evaluate(() => !SM.S.ov.mobile && document.querySelector('#rm-legende').hidden), 'réseau mobile : rien d’affiché tant qu’on ne le demande pas');
+    await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); SM.setAtelier('voir'); SM.map.setView([45.1, 5.7], 13, { animate: false }); document.querySelector('[data-ov=mobile]').click(); });
+    const teinte = () => p.evaluate(() => SMCouverture.tuile(13, 4225, 2945).then((k) => [...k.getContext('2d').getImageData(5, 5, 1, 1).data].map((v) => Math.round(v / 20)).join())), deux = await teinte();
+    await p.touchscreen.tap(190, 420); await p.waitForSelector('.rm-op', { timeout: 8000 }); const f = await p.locator('.pp.rm').innerText();
+    ok(/2 opérateurs sur 4/.test(f) && /Orange capte bien/.test(f) && /Free ne capte pas/.test(f) && /avec 5G/.test(f) && /septembre 2026/.test(f), 'réseau mobile : toucher la carte dit qui capte, l’antenne et la 5G');
+    await p.evaluate(() => document.querySelector('#rm-legende [data-op="3"]').click()); const free = await teinte(); await p.evaluate(() => document.querySelector('#rm-legende [data-op="0"]').click());
+    ok(deux !== free && await teinte() === '0,0,0,0', 'réseau mobile : les couleurs suivent l’opérateur choisi (' + deux + ' / ' + free + ')'); await c.close();
+  };
+  try {   // les écrans en même temps
+    const r = await Promise.allSettled([ordinateur(), telephone(), reseau()]); r.forEach((x) => { if (x.status === 'rejected') ok(false, String(x.reason && x.reason.message || x.reason).slice(0, 400)); });
   } finally {
     ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
     await b.close(); srv.close(); process.exitCode = fails ? 1 : 0;

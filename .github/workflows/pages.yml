@@ -61,6 +61,15 @@ jobs:
         run: |
           scripts/site.sh build --appli   # --appli : mise à jour que l'application Android télécharge seule
           touch build/.nojekyll
+      - name: Ajouter la couverture mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # fabriquée par couverture.yml ; pas encore de données : le site est publié sans elles
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/couverture" --jq '.assets[].name' 2>/dev/null | grep -qx couverture.zip || { echo "::warning::Couverture mobile pas encore fabriquée"; exit 0; }
+          for i in 1 2 3; do gh release download couverture -R "$GITHUB_REPOSITORY" -p couverture.zip -D "$RUNNER_TEMP" --clobber && break; [ "$i" = 3 ] && exit 1; sleep 15; done
+          unzip -q "$RUNNER_TEMP/couverture.zip" -d build/couverture
+          cat build/couverture/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build

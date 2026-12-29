@@ -63,7 +63,7 @@
     if (!gl) return;
     var veut = {}, ordre = [SM.S.base];
     Object.keys(SM.LAYERS).forEach(function (k) { var d = SM.LAYERS[k]; if (!d.base && !d.vector && k !== 'hiking' && SM.ovOn(k)) ordre.push(k); });
-    ordre.forEach(function (k) { veut[k] = k; });
+    ordre.forEach(function (k) { veut[k] = k + '/' + (SM.tirage[k] || 0); });
     // l'assise : le même fond 2 niveaux plus haut, en quelques images, pour ne jamais voir de blanc (comme à plat)
     if (assise !== SM.S.base) { if (assise) { gl.removeLayer('assise'); gl.removeSource('assise'); } assise = SM.S.base; gl.addSource('assise', source(assise, true)); gl.addLayer({ id: 'assise', type: 'raster', source: 'assise', paint: { 'raster-fade-duration': 0 } }, Object.keys(vus).map(function (k) { return 'f-' + k; }).filter(function (k) { return gl.getLayer(k); })[0] || 'ombre'); }
     Object.keys(vus).forEach(function (k) { if (vus[k] !== veut[k]) { gl.removeLayer('f-' + k); gl.removeSource('f-' + k); delete vus[k]; } });

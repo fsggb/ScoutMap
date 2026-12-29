@@ -178,6 +178,7 @@
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
     // rues où l'on peut voir une photo au sol : affichées par le bouton des photos (js/rues.js), pas dans la liste des informations
     rues: { interne: true, label: 'Photos au sol', peint: function (z, x, y) { return SMRues.tuile(z, x, y); }, n: 19, attr: 'Photos : <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>', o: { minZoom: 12, opacity: 0.85 } },
+    mobile: { label: 'Réseau mobile et antennes', icon: 'signal', peint: function (z, x, y) { return SMCouverture.tuile(z, x, y); }, n: 18, attr: 'Réseau mobile : <a href="https://www.arcep.fr" target="_blank" rel="noopener">Arcep</a>', o: { minZoom: 5, opacity: 1 } },
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }
@@ -757,6 +758,8 @@
     if (cle !== sousCle) { if (sousFond) map.removeLayer(sousFond); sousCle = cle; sousFond = f ? assise(S.base) : null; if (sousFond) sousFond.addTo(map); }
     if (sousFond) sousFond.bringToBack();
   }
+  var tirage = {};   // une couche dessinée sur l'appareil dont les couleurs changent : à plat comme en 3D
+  function redessiner(k) { tirage[k] = (tirage[k] || 0) + 1; if (map.hasLayer(tiles[k])) tiles[k].redraw(); if (window.SM3D) SM3D.fondChange(); }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -772,6 +775,7 @@
     $('#ov-scan-note').hidden = S.base !== 'scan25';
     $('#layer-thumb').src = thumbUrl(S.base); if (S.base === 'scan25' && SCAN25.cfg && SCAN25.cfg.hub) s25Thumb($('#layer-thumb'));
     renderDates(); hkRefresh(); wtRefresh();
+    if (window.SMCouverture) SMCouverture.panneau(ovOn('mobile'));
     if (window.SM3D) SM3D.fondChange();
     if (window.SMLumiere) SMLumiere.soleilChange();
     var nOv = OVERS.filter(ovOn).length;
@@ -3264,7 +3268,7 @@
     else if (RT.tool === 'az') addAz(p);
     else if (RT.tool === 'meas') { ensureVisible('meas'); S.meas.pts.push(p); renderMeas(); persist(); select('meas', S.meas.pts.length - 1); }
     else if (RT.tool === 'game') { /* géré par game.js */ }
-    else select(null);
+    else { select(null); if (S.mode !== 'game' && ovOn('mobile')) SMCouverture.toucher(e.latlng); }
   });
   function actionPopup(latlng, title, name) {
     var html = '<div class="pp"><b>' + esc(title) + '</b><small>' + esc(G.formatCoord('wgs', latlng.lat, latlng.lng)) + '</small><div class="pp-btns">' +
@@ -5060,10 +5064,10 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.2.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.3.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
-    layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 
+    redessiner: redessiner, tirage: tirage, layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 
     placeName: placeFor, lignes: sources,
     showSub: showSub, closePops: closePops, mobCarte: function () { if (MB) mobCarte(); }, subOpen: function () { return SUB; }, version: SITE_V,
     S: S, RT: RT, G: G, map: map, esc: esc, ic: ic, sp: sp, toast: toast, ll: ll, pin: pin, tile: tile, LAYERS: LAYERS, SCALES: SCALES,

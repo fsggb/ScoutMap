@@ -1,0 +1,47 @@
+name: Couverture mobile
+
+# Chaque semaine : si l'Arcep a publié de nouvelles cartes, on les télécharge, on en fait des images légères (scripts/couverture.py),
+# on les range dans la version GitHub « couverture » (couverture.zip), puis on republie le site, qui les reprend de là.
+on:
+  schedule:
+    - cron: "23 4 * * 2"
+  push:
+    branches: [main]
+    paths: ['scripts/couverture.py', '.github/workflows/couverture.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: scoutmap-couverture
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Fabriquer les images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Outils
+        run: |
+          pip install -q numpy==2.* shapely==2.* pyogrio==0.* rasterio==1.* pillow
+          command -v 7z || sudo apt-get install -y -q p7zip-full
+      - name: Télécharger et dessiner
+        env:
+          SI: ${{ github.event_name == 'schedule' && 'https://fsggb.github.io/ScoutMap/couverture/version.json' || '' }}
+        run: python -u scripts/couverture.py couverture --travail "$RUNNER_TEMP/travail" --si-nouveau "$SI"
+      - name: Ranger les images et republier le site
+        run: |
+          [ -f couverture/version.json ] || exit 0   # rien de nouveau
+          (cd couverture && zip -q -r -0 -X ../couverture.zip .)
+          ls -lh couverture.zip
+          gh release view couverture >/dev/null 2>&1 || gh release create couverture --latest=false --title "Couverture mobile (données)" --notes "Images fabriquées automatiquement à partir des cartes de l'Arcep (Licence Ouverte). Le site les reprend à chaque publication."
+          gh release upload couverture couverture.zip --clobber
+          gh workflow run pages.yml --ref main

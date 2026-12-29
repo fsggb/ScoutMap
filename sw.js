@@ -52,7 +52,7 @@ function borner(req, ms) {
   return fetch(req, { signal: ctl.signal }).finally(function () { clearTimeout(t); });
 }
 
-function isTile(url) { return /^https:\/\/(data\.geopf\.fr\/wmts|mapserver\.openig\.org|server\.arcgisonline\.com|[abc]?\.?tile\.)/.test(url) || /\/wmts\?/.test(url) || /^https:\/\/[\w.-]+\/scan25\/\d+\/\d+\/\d+\.jpg$/.test(url); }   // (dernier cas : SCAN 25 du serveur ScoutHub)
+function isTile(url) { return /^https:\/\/(data\.geopf\.fr\/wmts|mapserver\.openig\.org|server\.arcgisonline\.com|[abc]?\.?tile\.)/.test(url) || /\/wmts\?/.test(url) || /^https:\/\/[\w.-]+\/scan25\/\d+\/\d+\/\d+\.jpg$/.test(url) || /\/couverture\/\d+\/\d+\/\d+\.png|\/couverture\/antennes\//.test(url); }   // (dernier cas : SCAN 25 du serveur ScoutHub)
 
 self.addEventListener('fetch', function (e) {
   const req = e.request; if (req.method !== 'GET') return;

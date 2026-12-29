@@ -34,6 +34,7 @@
     soleil: { label: 'Soleil en direct', icon: 'sun', vector: true, n: 19, o: {} },
     // rues où l'on peut voir une photo au sol : affichées par le bouton des photos (js/rues.js), pas dans la liste des informations
     rues: { interne: true, label: 'Photos au sol', peint: function (z, x, y) { return SMRues.tuile(z, x, y); }, n: 19, attr: 'Photos : <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>', o: { minZoom: 12, opacity: 0.85 } },
+    mobile: { label: 'Réseau mobile et antennes', icon: 'signal', peint: function (z, x, y) { return SMCouverture.tuile(z, x, y); }, n: 18, attr: 'Réseau mobile : <a href="https://www.arcep.fr" target="_blank" rel="noopener">Arcep</a>', o: { minZoom: 5, opacity: 1 } },
     water: { label: 'Eau potable', icon: 'drop', vector: true, n: 19, o: {} },
     hiking: { label: 'Sentiers balisés (GR…)', icon: 'route', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', n: 18,
       attr: '© <a href="https://hiking.waymarkedtrails.org" target="_blank" rel="noopener">Waymarked Trails</a> / ' + OSMA + ' contributors', o: { opacity: 0.9, minZoom: 10 } }

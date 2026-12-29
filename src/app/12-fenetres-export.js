@@ -176,7 +176,7 @@
     else if (RT.tool === 'az') addAz(p);
     else if (RT.tool === 'meas') { ensureVisible('meas'); S.meas.pts.push(p); renderMeas(); persist(); select('meas', S.meas.pts.length - 1); }
     else if (RT.tool === 'game') { /* géré par game.js */ }
-    else select(null);
+    else { select(null); if (S.mode !== 'game' && ovOn('mobile')) SMCouverture.toucher(e.latlng); }
   });
   function actionPopup(latlng, title, name) {
     var html = '<div class="pp"><b>' + esc(title) + '</b><small>' + esc(G.formatCoord('wgs', latlng.lat, latlng.lng)) + '</small><div class="pp-btns">' +

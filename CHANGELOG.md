@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.3.0 (29 décembre 2026)
+
+- **Réseau mobile et antennes** : une nouvelle information à poser sur la carte, à plat comme en 3D, pour savoir si on captera sur un lieu de camp. Plus c'est coloré, moins il y a d'opérateurs ; là où les quatre captent, la carte reste nue.
+- **Touchez la carte** pour savoir qui capte à cet endroit, dehors ou à l'intérieur, et où sont l'antenne et la 5G les plus proches.
+- **Les antennes** apparaissent en zoomant (ondes bleues : 5G). On peut aussi n'afficher qu'un seul opérateur.
+- Les données sont les cartes officielles de l'Arcep (4G et 3G), qui tiennent déjà compte du relief, des forêts et des bâtiments. Elles se mettent à jour toutes seules. Ce sont des calculs : à vérifier sur place.
+
 ## 4.2.0 (29 décembre 2026)
 
 - **La carte ne devient plus blanche** quand on se déplace, qu'on zoome ou qu'on dézoome, à plat comme en 3D. L'ancienne image reste jusqu'à ce que la nouvelle soit prête, et une version légère du fond remplit tout de suite les bords.

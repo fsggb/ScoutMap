@@ -35,7 +35,7 @@ Ces éléments gardent leur propre licence, que ce texte ne change pas :
 - les bibliothèques du dossier `js/vendor/` : Leaflet, MapLibre GL JS, Proj4js, le générateur de QR codes et le catalogue d'étoiles de d3-celestial ;
 - les icônes Material Design (Apache 2.0, voir `assets/icones-NOTICE.md`) ;
 - l'image de la lune (NASA) ;
-- les cartes, photos, relevés et prévisions affichés par l'application : IGN, OpenStreetMap, Panoramax, EUMETSAT, Copernicus, Open-Meteo, MET Norway et les autres sources citées dans l'application.
+- les cartes, photos, relevés et prévisions affichés par l'application : IGN, OpenStreetMap, Panoramax, Arcep, EUMETSAT, Copernicus, Open-Meteo, MET Norway et les autres sources citées dans l'application.
 
 ## 5. Garantie et responsabilité
 
