@@ -120,7 +120,12 @@ srv.listen(0, async () => {
   };
   const reseau = async () => {   // réseau mobile : éteint au départ, dessiné sur la carte, fiche au toucher, choix de l'opérateur
     const c = await b.newContext({ viewport: { width: 412, height: 820 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(url); await p.waitForTimeout(2000); ok(await p.evaluate(() => !SM.S.ov.mobile && document.querySelector('#rm-legende').hidden), 'réseau mobile : rien d’affiché tant qu’on ne le demande pas');
+    let coupe = true; await c.route((u) => /\/scan25\/|script\.google/.test(u.href), (r) => coupe || !r.request().url().includes('/scan25/') ? r.abort() : r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: COUV }));
+    await p.goto(url); await p.waitForTimeout(2500); await p.evaluate(() => { SM.S.base = 'scan25'; SM.applyLayers(); }); await p.waitForTimeout(2500);
+    const cartes = () => p.evaluate(() => [...document.querySelectorAll('.leaflet-tile-loaded')].filter((i) => i.naturalWidth > 1).length), sans = await cartes();
+    coupe = false; await c.setOffline(true); await p.waitForTimeout(200); await c.setOffline(false); await p.waitForTimeout(3500); const avec = await cartes();
+    ok(!sans && avec > 3, 'ouverture sans réseau : la carte arrive toute seule quand le réseau revient (' + sans + ' → ' + avec + ' carrés)');
+    ok(await p.evaluate(() => !SM.S.ov.mobile && document.querySelector('#rm-legende').hidden), 'réseau mobile : rien d’affiché tant qu’on ne le demande pas');
     await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); SM.setAtelier('voir'); SM.map.setView([45.1, 5.7], 13, { animate: false }); document.querySelector('[data-ov=mobile]').click(); });
     const teinte = () => p.evaluate(() => SMCouverture.tuile(13, 4225, 2945).then((k) => [...k.getContext('2d').getImageData(5, 5, 1, 1).data].map((v) => Math.round(v / 20)).join())), deux = await teinte();
     await p.touchscreen.tap(190, 420); await p.waitForSelector('.rm-op', { timeout: 8000 }); const f = await p.locator('.pp.rm').innerText();

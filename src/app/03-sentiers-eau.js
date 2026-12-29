@@ -212,6 +212,14 @@
   }
   var tirage = {};   // une couche dessinée sur l'appareil dont les couleurs changent : à plat comme en 3D
   function redessiner(k) { tirage[k] = (tirage[k] || 0) + 1; if (map.hasLayer(tiles[k])) tiles[k].redraw(); if (window.SM3D) SM3D.fondChange(); }
+  // Le réseau revient : on redemande les fonds qui ont des carrés vides (application ouverte sans réseau), sans toucher aux autres
+  window.addEventListener('online', function () {
+    S25P.ok = true; S25P.fails = 0;
+    setTimeout(function () {
+      map.eachLayer(function (l) { if (l instanceof L.GridLayer && Object.keys(l._tiles || {}).some(function (k) { var e = l._tiles[k].el; return e.tagName === 'IMG' && e.complete && e.naturalWidth <= 1; })) l.redraw(); });
+      if (window.SM3D && SM3D.actif()) redessiner(S.base);
+    }, 1500);
+  });
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();

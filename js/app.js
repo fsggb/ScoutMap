@@ -353,7 +353,9 @@
           var im = document.createElement('img'); im.alt = '';
           var viaRelay = function () {   // secours : lots demandés au serveur ScoutHub
             // « pas de données » (404/400 : hors de la carte) = tuile vide, sans alerte ni secours ; une vraie panne (5xx, réseau) passe au secours
-            fetch(s25ProxyUrl(co.z + so, co.x, co.y)).then(function (r) { if (r.status === 404 || r.status === 400) { im.onload = function () { done(null, im); }; im.src = GIF0; return true; } throw new Error('http ' + r.status); }).catch(function () { return false; }).then(function (vide) { if (!vide) relay2(); });
+            fetch(s25ProxyUrl(co.z + so, co.x, co.y)).then(function (r) { if (r.status === 404 || r.status === 400) { im.onload = function () { done(null, im); }; im.src = GIF0; return true; }
+              if (r.ok) return r.blob().then(function (b) { S25P.ok = true; S25P.fails = 0; var u = URL.createObjectURL(b); im.onload = im.onerror = function () { URL.revokeObjectURL(u); done(null, im); }; im.src = u; return true; });   // le serveur répond de nouveau : on y revient
+              throw new Error('http ' + r.status); }).catch(function () { return false; }).then(function (vide) { if (!vide) relay2(); });
           };
           var relay2 = function () {
             s25Fetch(co.z + so, co.x, co.y).then(function (d) { im.onload = function () { done(null, im); }; im.onerror = function () { done(new Error('image illisible'), im); }; im.src = 'data:image/jpeg;base64,' + d; }, function (e) {
@@ -760,6 +762,14 @@
   }
   var tirage = {};   // une couche dessinée sur l'appareil dont les couleurs changent : à plat comme en 3D
   function redessiner(k) { tirage[k] = (tirage[k] || 0) + 1; if (map.hasLayer(tiles[k])) tiles[k].redraw(); if (window.SM3D) SM3D.fondChange(); }
+  // Le réseau revient : on redemande les fonds qui ont des carrés vides (application ouverte sans réseau), sans toucher aux autres
+  window.addEventListener('online', function () {
+    S25P.ok = true; S25P.fails = 0;
+    setTimeout(function () {
+      map.eachLayer(function (l) { if (l instanceof L.GridLayer && Object.keys(l._tiles || {}).some(function (k) { var e = l._tiles[k].el; return e.tagName === 'IMG' && e.complete && e.naturalWidth <= 1; })) l.redraw(); });
+      if (window.SM3D && SM3D.actif()) redessiner(S.base);
+    }, 1500);
+  });
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -5064,7 +5074,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.3.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.3.1', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     redessiner: redessiner, tirage: tirage, layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 

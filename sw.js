@@ -66,7 +66,7 @@ self.addEventListener('fetch', function (e) {
       const vu = await (await caches.open(VUES)).match(url, { ignoreVary: true });
       if (vu && Date.now() - Date.parse(vu.headers.get('date') || 0) < AGE) return vu;
       try { const r = await borner(req, 25000); if (r.ok && r.type !== 'opaque') { const k = r.clone(); e.waitUntil(garderVue(url, k).catch(function () { /* mémoire pleine */ })); } return r; }
-      catch (er) { return vu || new Response(Uint8Array.from(atob(EMPTY), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { 'Content-Type': 'image/png' } }); }
+      catch (er) { return vu || new Response(Uint8Array.from(atob(EMPTY), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } }); }
     })());
     return;
   }
