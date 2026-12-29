@@ -51,19 +51,21 @@
   }
 
   // ---------- Fond et informations affichés (les mêmes que la carte 2D) ----------
-  function source(k) {
+  var finesse = 1;   // choisie à l'ouverture et gardée : en changer pendant qu'on zoome ferait tout télécharger de nouveau
+  function source(k, gros) {
     var d = SM.LAYERS[k], t = d.peint ? ['peint://' + k + '/{z}/{x}/{y}'] : d.scan ? ['scan://s/{z}/{x}/{y}'] : null;
     if (!t) { var u = SM.srcUrl(k, '{z}', '{x}', '{y}'); t = u.indexOf('{s}') < 0 ? [u] : ['a', 'b', 'c'].map(function (s) { return u.replace('{s}', s); }); }
-    // même netteté que la carte 2D (voir wantOff)
-    return { type: 'raster', tiles: t, tileSize: d.lidar || !SM.wantOff() ? 256 : 128, minzoom: d.scan ? 6 : 0, maxzoom: d.n };
+    return { type: 'raster', tiles: t, tileSize: gros ? 1024 : d.lidar || !finesse ? 256 : 128, minzoom: d.scan ? 6 : 0, maxzoom: d.n };
   }
   var OMBRE = { plan: 1, osm: 1, osmfr: 1, cyclosm: 1 };   // fonds sans ombrage dessiné : le nôtre fait ressortir le relief
-  var vus = {}, terrain = '';
+  var vus = {}, terrain = '', assise = '';
   function majFonds() {
     if (!gl) return;
     var veut = {}, ordre = [SM.S.base];
     Object.keys(SM.LAYERS).forEach(function (k) { var d = SM.LAYERS[k]; if (!d.base && !d.vector && k !== 'hiking' && SM.ovOn(k)) ordre.push(k); });
-    ordre.forEach(function (k) { veut[k] = k + '/' + SM.wantOff(); });
+    ordre.forEach(function (k) { veut[k] = k; });
+    // l'assise : le même fond 2 niveaux plus haut, en quelques images, pour ne jamais voir de blanc (comme à plat)
+    if (assise !== SM.S.base) { if (assise) { gl.removeLayer('assise'); gl.removeSource('assise'); } assise = SM.S.base; gl.addSource('assise', source(assise, true)); gl.addLayer({ id: 'assise', type: 'raster', source: 'assise', paint: { 'raster-fade-duration': 0 } }, Object.keys(vus).map(function (k) { return 'f-' + k; }).filter(function (k) { return gl.getLayer(k); })[0] || 'ombre'); }
     Object.keys(vus).forEach(function (k) { if (vus[k] !== veut[k]) { gl.removeLayer('f-' + k); gl.removeSource('f-' + k); delete vus[k]; } });
     ordre.forEach(function (k, i) {
       if (vus[k]) return;
@@ -332,6 +334,12 @@
     }
     return null;
   }
+  // Autour de quoi tourner ? De l'endroit touché quand on le regarde d'en haut. Mais s'il est loin devant (vue rasante, au ras du sol),
+  // tourner autour de lui nous emporterait à des centaines de mètres : on tourne alors la tête, sans bouger. null : sur place.
+  function pivotDe(x, y) {
+    var P = appuiSol(x, y), v = libre; if (!P) return null;
+    var h = Math.max(0.3, v.h - P.e), d = Math.hypot((v.lng - P.x) * 111320 * Math.cos(v.lat * DEG), (v.lat - P.y) * 111320, h); return d > 3.5 * h ? null : P;
+  }
   function milieuEcran() { var b = cadre(); return [b.left + b.width / 2, b.top + b.height / 2]; }
 
   function tournerTete(dc, dp) { libre.cap = (libre.cap + dc + 360) % 360; libre.p = borne(libre.p + dp, 0, HAUT); poserLibre(); }
@@ -423,11 +431,11 @@
     })(t0); return true;
   }
   function orienter(cap) {   // la boussole : autour du milieu de l'image, comme deux doigts
-    if (!prendreVue()) { gl.setBearing(cap); return; } var m = milieuEcran(); tourner(tete ? null : appuiSol(m[0], m[1]), ((cap - libre.cap + 540) % 360) - 180, 0); fini();
+    if (!prendreVue()) { gl.setBearing(cap); return; } var m = milieuEcran(); tourner(tete ? null : pivotDe(m[0], m[1]), ((cap - libre.cap + 540) % 360) - 180, 0); fini();
   }
   function auNord() {
     if (!prendreVue()) { gl.easeTo({ bearing: 0, duration: 400 }); return; } cancelAnimationFrame(glide);
-    var v = libre, m = milieuEcran(), P = tete ? null : appuiSol(m[0], m[1]), dc = ((540 - v.cap) % 360) - 180, fait = 0, t0 = performance.now(), D = calme() ? 1 : 400;
+    var v = libre, m = milieuEcran(), P = tete ? null : pivotDe(m[0], m[1]), dc = ((540 - v.cap) % 360) - 180, fait = 0, t0 = performance.now(), D = calme() ? 1 : 400;
     (function pas(t) { if (libre !== v) return; var f = borne((t - t0) / D, 0, 1), k = f * f * (3 - 2 * f); tourner(P, dc * (k - fait), 0); fait = k; if (f < 1) glide = requestAnimationFrame(pas); else fini(); })(t0);
   }
   // Le téléphone tenu devant soi : r = { cap, haut }. La vue le suit sans trembler.
@@ -461,7 +469,13 @@
   function pivoter(q, dc, dp) {   // autour de l'endroit touché au début du geste
     if (!dc && !dp) return; var m = q.m0;
     if (!libre && !prendreVue()) { if (q.mode !== 'loin') { q.mode = 'loin'; q.but = lieuLoin(m[0], m[1]); } bougerLoin(q.but, m[0], m[1], 0, dc, dp); return; }
-    if (!q.pivot) { var v = libre, r = retour; q.pivot = r && dp < -Math.abs(dc) && v.p > limite(v) && r.lng === v.lng && r.lat === v.lat && r.h === v.h ? r.P : appuiSol(m[0], m[1]); q.sansSol = !q.pivot; if (q.sansSol) q.pivot = {}; }   // en baissant les yeux du ciel, on redescend par où l'on est monté
+    if (!q.pivot) {
+      var v = libre, r = retour, g = v.h - sol(v.lng, v.lat), bas = dp < -Math.abs(dc); q.haut = v.h; q.sansSol = false;
+      if (r && bas && g > 60 && v.p > limite(v) && r.lng === v.lng && r.lat === v.lat && r.h === v.h) { q.pivot = r.P; q.haut = r.haut; q.retour = true; }   // en baissant les yeux du ciel, on revient par où l'on est venu
+      else q.pivot = bas && v.p > 70 ? null : pivotDe(m[0], m[1]);
+      if (!q.pivot) { q.sansSol = true; q.pivot = {}; }
+    }
+    if (q.retour && dp < 0 && libre.h >= q.haut - 0.5) q.sansSol = true;   // jamais plus haut qu'au départ
     tourner(q.sansSol ? null : q.pivot, dc, dp);
   }
   function deuxDoigts(q, pts) {
@@ -480,7 +494,7 @@
   function aLaSouris(q, m) {
     var dx = m[0] - q.m[0], dy = m[1] - q.m[1]; if (!q.souris.bouge(m[0] - q.m0[0], m[1] - q.m0[1]).actif) return; q.m = m; pivoter(q, 0.35 * dx, -0.3 * dy);
   }
-  function noter(q) { if (q.pivot && !q.sansSol && libre) retour = { P: q.pivot, lng: libre.lng, lat: libre.lat, h: libre.h }; }
+  function noter(q) { if (q.pivot && !q.sansSol && libre) retour = { P: q.pivot, haut: q.haut, lng: libre.lng, lat: libre.lat, h: libre.h }; }
   function lacherPrise(t) {
     cancelAnimationFrame(tour); suivreMain(); cancelAnimationFrame(tour); tour = 0; var q = prise; prise = null; if (!q) return;
     noter(q);
@@ -663,7 +677,7 @@
       if (etat !== 'charge') return;
       var c = map.getCenter();
       boite = document.createElement('div'); boite.className = 'relief-gl'; map.getContainer().insertBefore(boite, map.getContainer().firstChild);
-      vus = {}; terrain = ''; densite = FIN; lent = 0; figee = false;
+      vus = {}; terrain = assise = ''; finesse = (window.devicePixelRatio || 1) < 1.25 || window.SMReseau && SMReseau.econome() ? 0 : 1; densite = FIN; lent = 0; figee = false;
       gl = new ML.Map({
         container: boite, style: style(), center: [c.lng, c.lat], zoom: map.getZoom() - 1, attributionControl: false,
         minZoom: 1, maxZoom: ZMAX, maxPitch: 180, interactive: false, pixelRatio: FIN,

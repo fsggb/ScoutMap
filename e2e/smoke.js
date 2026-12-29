@@ -73,6 +73,13 @@ srv.listen(0, async () => {
     await t.tap('#rue-btn'); await t.waitForTimeout(400); ok(await t.evaluate(() => SMRues.actif() && /rue/.test(document.querySelector('#mfiche').textContent) && !document.querySelector('#ciel')), 'photos au sol : on montre d’abord où il y en a');
     ok(await t.evaluate(() => SM.navCloseTop() && !SMRues.actif()), 'photos au sol : Retour les range');
     // en 3D : un geste ordinaire ne lève jamais la tête et ne fait pas sauter la carte ; il faut pousser exprès, et l'on revient au même endroit
+    { // à plat : au lâcher d'un dézoom, la carte est encore là, bords compris
+      const d2 = await t.context().newCDPSession(t), f = (type, q) => d2.send('Input.dispatchTouchEvent', { type, touchPoints: q.map((x, id) => ({ x, y: 400, id })) }), z0 = await t.evaluate(() => SM.map.getZoom());
+      await f('touchStart', [60, 320]); for (let i = 1; i <= 10; i++) await f('touchMove', [60 + 8 * i, 320 - 8 * i]); await t.waitForTimeout(60);
+      await t.evaluate(() => { window.__plein = null; SM.map.once('moveend', () => setTimeout(() => { const q = [...document.querySelectorAll('#map .leaflet-tile-loaded')].map(e => e.getBoundingClientRect()); window.__plein = [[20, 120], [370, 120], [190, 400], [20, 560], [370, 560]].filter(p => q.some(r => r.left <= p[0] && r.right >= p[0] && r.top <= p[1] && r.bottom >= p[1])).length; }, 0)); });
+      await f('touchEnd', []); await t.waitForFunction(() => window.__plein !== null); const n = await t.evaluate(() => window.__plein); ok(n === 5, 'dézoomer ne laisse pas de blanc (' + n + ' points sur 5 couverts)');
+      await t.evaluate(z => SM.map.setZoom(z, { animate: false }), z0); await t.waitForTimeout(300);
+    }
     await t.tap('#relief-btn'); await t.waitForFunction(() => window.SM3D && SM3D.actif(), null, { timeout: 20000 }); await t.waitForTimeout(3000);
     const cdp = await t.context().newCDPSession(t), main = async (a, z) => {   // des doigts qui vont de a à z, puis s'arrêtent avant de se lever
       const f = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q.map((c, id) => ({ x: c[0], y: c[1], id })) });
@@ -82,14 +89,20 @@ srv.listen(0, async () => {
     // la règle de tous les gestes : l'endroit touché reste sous les doigts, et c'est nous qui nous déplaçons
     const tient = async (nom, a, z, x, y) => {
       const lieu = await t.evaluate(() => SM3D.sous(190, 500)), o = await vue(); await main(a, z); const n = await vue();
-      const e = await t.evaluate(([l, x, y]) => { const q = SM3D.gl.project([l.x, l.y]), r = SM.map.getContainer().getBoundingClientRect(); return Math.round(Math.hypot(q.x + r.x - x, q.y + r.y - y)); }, [lieu, x, y]);
+      // place à l'écran calculée avec l'altitude relevée au départ : MapLibre, lui, peut l'avoir oubliée un instant (relief en cours d'arrivée)
+      const e = await t.evaluate(([l, x, y]) => ((l, x, y) => { const v = SM3D.vue(), g = SM3D.gl, r = SM.map.getContainer().getBoundingClientRect(), R = Math.PI / 180, c = v.cap * R, p = v.p * R, f = r.height / 2 / Math.tan(g.getVerticalFieldOfView() * R / 2);
+        const e = (l.x - v.lng) * 111320 * Math.cos(v.lat * R), n = (l.y - v.lat) * 111320, h = l.e - v.h, av = e * Math.sin(c) + n * Math.cos(c), d = av * Math.sin(p) - h * Math.cos(p), X = f * (e * Math.cos(c) - n * Math.sin(c)) / d, Y = f * (av * Math.cos(p) + h * Math.sin(p)) / d;
+        return Math.round(Math.hypot(r.x + r.width / 2 + X - x, r.y + r.height / 2 - Y - y)); })(l, x, y), [lieu, x, y]);
       const m = Math.round(Math.hypot((n.lng - o.lng) * Math.cos(o.lat * Math.PI / 180), n.lat - o.lat) * 111320); ok(e < 20 && m > 20, '3D : ' + nom + ', l’endroit touché ne bouge pas (' + e + ' px, œil déplacé de ' + m + ' m)');
     };
-    const gestes3d = async () => { await tient('tourner', autour(0, 60), autour(0.6, 60), 190, 500); await tient('avancer', autour(0.3, 45), autour(0.3, 75), 190, 500); await tient('se déplacer', [[190, 500]], [[225, 540]], 225, 540); };
+    // vue rasante : l'endroit touché est loin devant, on tourne donc la tête sans être emporté
+    const surPlace = async () => { const o = await vue(); await main(autour(0, 60), autour(0.6, 60)); const n = await vue(); const m = Math.hypot(n.lng - o.lng, n.lat - o.lat) * 111320; ok(m < 8 && Math.abs(n.h - o.h) < 8 && Math.abs(n.cap - o.cap) > 10, '3D : au ras du sol, on tourne la tête sans se déplacer (' + m.toFixed(1) + ' m)'); };
+    const gestes3d = async rasant => { await (rasant ? surPlace() : tient('tourner', autour(0, 60), autour(0.6, 60), 190, 500)); await tient('avancer', autour(0.3, 45), autour(0.3, 75), 190, 500); await tient('se déplacer', [[190, 500]], [[225, 540]], 225, 540); };
     await gestes3d(); const v0 = await vue(); await deux(520, 490); const v1 = await vue(); ok(!v1.tete && v1.p > v0.p + 4, '3D : deux doigts vers le haut inclinent la vue');
     let v2 = v1, n = 0; for (; n < 4 && !v2.tete; n++) { await deux(480, 260); v2 = await vue(); } ok(v2.tete, '3D : en poussant encore vers le haut, on voit le ciel');
     let v3 = v2; for (; n; n--) { await deux(260, 480); v3 = await vue(); } ok(!v3.tete && Math.abs(v3.p - v1.p) < 2 && Math.abs(v3.lat - v1.lat) < 1e-3 && Math.abs(v3.h - v1.h) < 100, '3D : en revenant du ciel, on est au même endroit' + (v3.tete ? '' : ' ' + JSON.stringify([v1, v3].map(v => [v.lat.toFixed(5), Math.round(v.h), v.p.toFixed(1)]))));
-    await deux(500, 440); await gestes3d();   // vue rasante, près du sol : les mêmes gestes font toujours la même chose
+    await deux(500, 440); await gestes3d(true);
+    { const o = await vue(); await deux(450, 600); const n = await vue(); ok(n.p < o.p - 20 && n.h <= o.h + 1, '3D : baisser les yeux ne fait pas monter (' + Math.round(n.h - o.h) + ' m)'); }
     await t.evaluate(() => SM3D.nord()); await t.waitForFunction(() => Math.abs(((SM3D.vue().cap + 540) % 360) - 180) < 0.5, null, { timeout: 8000 }); await t.waitForTimeout(500);   // la boussole
     await t.tap('#relief-btn'); await t.waitForFunction(() => !SM3D.actif()); await t.waitForTimeout(300);
     // l'azimut part de l'endroit touché, même au milieu

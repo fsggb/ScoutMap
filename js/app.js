@@ -343,7 +343,7 @@
   var GIF0 = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   function scan25Layer(off, extra) {
     var c = SCAN25.cfg; if (!c) return L.featureGroup();
-    var so = Math.max(0, Math.min(2, off | 0));   // 2 : tuiles du niveau 16 (la meilleure définition de l'IGN) affichées en 64 px, soit environ 380 ppp à l'impression
+    var so = Math.max(-ASSISE, Math.min(2, off | 0));   // 2 : tuiles du niveau 16 (la meilleure définition de l'IGN) affichées en 64 px, soit environ 380 ppp à l'impression
     var o = Object.assign({ maxZoom: 19, maxNativeZoom: 16 - so, tileSize: 256 / Math.pow(2, so), attribution: LAYERS.scan25.attr, keepBuffer: 2 }, extra || {});
     if (c.t === 'gas') {
       // Tuiles demandées au serveur Apps Script : 6 à la fois au plus (Google refuse les rafales), 3 essais, cause de l'échec signalée une fois.
@@ -430,6 +430,28 @@
     this.options.peint(z, co.x, co.y).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
     return cv;
   } });
+  /* Un fond ne s'efface jamais avant que le suivant soit là :
+     1. Leaflet vidait tout à chaque changement de vue sans animation (viewprereset) : inutile, il sait replacer les images déjà là.
+     2. Pendant un pincement, les niveaux traversés ne sont pas téléchargés : seulement celui où l'on s'arrête.
+     3. Sous chaque fond, « l'assise » : la même carte, 2 niveaux plus haut, en 4 à 9 images. Elle remplit l'écran tout de suite, bords compris. */
+  var ASSISE = 2, evts = L.GridLayer.prototype.getEvents, finMouv = L.GridLayer.prototype._onMoveEnd;
+  L.GridLayer.include({
+    getEvents: function () { var t = evts.call(this); delete t.viewprereset; return t; },
+    _onMoveEnd: function () { var z = this._map && this._map.touchZoom; if (z && z._zooming && !this.options.assise) return; finMouv.call(this); }
+  });
+  L.GridLayer.mergeOptions({ updateWhenIdle: false, updateWhenZooming: false });
+  function assise(key) {
+    var d = LAYERS[key]; if (!d.base || d.scan && !(SCAN25.cfg && SCAN25.cfg.hub)) return null;
+    var c = tile(key, -ASSISE, { assise: true, updateWhenZooming: true, minZoom: d.scan ? 8 : 4 });
+    c._getTiledPixelBounds = function (centre) { var b = L.GridLayer.prototype._getTiledPixelBounds.call(this, centre), m = b.getSize().multiplyBy(0.5); return L.bounds(b.min.subtract(m), b.max.add(m)); };   // de quoi dézoomer deux fois sans voir le bord
+    return c;
+  }
+  // « vieux » reste dessous, sans plus rien télécharger, jusqu'à ce que « neuf » soit affiché
+  function relayer(vieux, neuf) {
+    if (relayer.fin) relayer.fin(); vieux._update = vieux._pruneTiles = function () {}; vieux._abortLoading = function () {};
+    var t = setTimeout(fin, 8000); relayer.fin = fin; neuf.once('load', fin);
+    function fin() { clearTimeout(t); neuf.off('load', fin); if (relayer.fin === fin) relayer.fin = null; delete vieux._update; delete vieux._pruneTiles; delete vieux._abortLoading; map.removeLayer(vieux); }
+  }
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
@@ -468,7 +490,7 @@
   // Netteté toujours automatique : fond détaillé dès qu'on s'approche, sauf sur un écran à faible densité de pixels où cela ne changerait rien à l'œil.
   function wantOff() { var dpr = window.devicePixelRatio || 1; return curScale() >= 200000 || dpr < 1.25 || (window.SMReseau && SMReseau.econome()) ? 0 : 1; }
   function buildTiles() {
-    Object.keys(tiles).forEach(function (k) { map.removeLayer(tiles[k]); });
+    var avant = fondVu; Object.keys(tiles).forEach(function (k) { if (tiles[k] !== avant) map.removeLayer(tiles[k]); });
     tiles = {};
     Object.keys(LAYERS).forEach(function (k) { tiles[k] = LAYERS[k].vector ? L.layerGroup() : tile(k, curOff); });
     applyLayers();
@@ -726,6 +748,15 @@
   // Ce que le SCAN 25 dessine déjà : inutile (et gênant) de le superposer.
   var SCAN_HAS = { hiking: true, contour: true };
   function ovOn(k) { if (k === 'rues') return !!window.SMRues && SMRues.actif(); return !!S.ov[k] && !!LAYERS[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
+  // Le fond affiché, avec son assise dessous. L'ancien fond ne part qu'une fois le nouveau dessiné.
+  var fondVu = null, sousFond = null, sousCle = '';
+  function poserFond(f) {
+    var vieux = fondVu !== f ? fondVu : null, cle = f ? S.base + (LAYERS[S.base].scan ? JSON.stringify(SCAN25.cfg) : '') : ''; fondVu = f;
+    if (f) f.bringToBack();
+    if (vieux) { if (f && map.hasLayer(vieux)) { relayer(vieux, f); vieux.bringToBack(); } else { if (relayer.fin) relayer.fin(); map.removeLayer(vieux); } }
+    if (cle !== sousCle) { if (sousFond) map.removeLayer(sousFond); sousCle = cle; sousFond = f ? assise(S.base) : null; if (sousFond) sousFond.addTo(map); }
+    if (sousFond) sousFond.bringToBack();
+  }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -733,9 +764,9 @@
       var on = LAYERS[k].base ? k === S.base : ovOn(k);
       if (k === 'hiking' || LAYERS[k].vector) on = false;   // sentiers et points d'eau sont dessinés en vectoriel
       if (relief) on = false;   // en relief, les fonds sont posés sur le terrain (js/relief3d.js)
-      if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k])) map.removeLayer(tiles[k]);
+      if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k]) && tiles[k] !== fondVu) map.removeLayer(tiles[k]);
     });
-    if (!relief) tiles[S.base].bringToBack();
+    poserFond(relief ? null : tiles[S.base]);
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';
@@ -4667,7 +4698,7 @@
       this._animRequest = L.Util.requestAnimFrame(function () { m._move(this._center, this._zoom, { pinch: true, round: false }); }, this, true);
     };
     // au lâcher, la carte est déjà à sa place : pas d'animation, sinon le geste suivant était ignoré pendant un quart de seconde
-    TZ._onTouchEnd = (function (fin) { return function (e) { var o = this._map.options, z = o.zoomAnimation; o.zoomAnimation = false; try { fin.call(this, e); } finally { o.zoomAnimation = z; } }; })(TZ._onTouchEnd);
+    TZ._onTouchEnd = (function (fin) { return function (e) { var m = this._map, o = m.options, z = o.zoomAnimation; o.zoomAnimation = false; m._resetView = function (c, k) { m._move(c, k); m.fire('viewreset'); m._moveEnd(true); }; try { fin.call(this, e); } finally { o.zoomAnimation = z; delete m._resetView; } }; })(TZ._onTouchEnd);
     if (pince) map.touchZoom.enable();
     // glisser la carte (ou un point) quand elle est tournée : le mouvement du doigt est remis dans le sens de la carte
     D._onMove = function (e) {
@@ -5029,7 +5060,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.1.0', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.2.0', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 

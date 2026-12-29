@@ -201,6 +201,15 @@
   // Ce que le SCAN 25 dessine déjà : inutile (et gênant) de le superposer.
   var SCAN_HAS = { hiking: true, contour: true };
   function ovOn(k) { if (k === 'rues') return !!window.SMRues && SMRues.actif(); return !!S.ov[k] && !!LAYERS[k] && !(S.base === 'scan25' && SCAN_HAS[k]); }
+  // Le fond affiché, avec son assise dessous. L'ancien fond ne part qu'une fois le nouveau dessiné.
+  var fondVu = null, sousFond = null, sousCle = '';
+  function poserFond(f) {
+    var vieux = fondVu !== f ? fondVu : null, cle = f ? S.base + (LAYERS[S.base].scan ? JSON.stringify(SCAN25.cfg) : '') : ''; fondVu = f;
+    if (f) f.bringToBack();
+    if (vieux) { if (f && map.hasLayer(vieux)) { relayer(vieux, f); vieux.bringToBack(); } else { if (relayer.fin) relayer.fin(); map.removeLayer(vieux); } }
+    if (cle !== sousCle) { if (sousFond) map.removeLayer(sousFond); sousCle = cle; sousFond = f ? assise(S.base) : null; if (sousFond) sousFond.addTo(map); }
+    if (sousFond) sousFond.bringToBack();
+  }
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -208,9 +217,9 @@
       var on = LAYERS[k].base ? k === S.base : ovOn(k);
       if (k === 'hiking' || LAYERS[k].vector) on = false;   // sentiers et points d'eau sont dessinés en vectoriel
       if (relief) on = false;   // en relief, les fonds sont posés sur le terrain (js/relief3d.js)
-      if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k])) map.removeLayer(tiles[k]);
+      if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k]) && tiles[k] !== fondVu) map.removeLayer(tiles[k]);
     });
-    if (!relief) tiles[S.base].bringToBack();
+    poserFond(relief ? null : tiles[S.base]);
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';

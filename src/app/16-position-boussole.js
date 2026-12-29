@@ -133,7 +133,7 @@
       this._animRequest = L.Util.requestAnimFrame(function () { m._move(this._center, this._zoom, { pinch: true, round: false }); }, this, true);
     };
     // au lâcher, la carte est déjà à sa place : pas d'animation, sinon le geste suivant était ignoré pendant un quart de seconde
-    TZ._onTouchEnd = (function (fin) { return function (e) { var o = this._map.options, z = o.zoomAnimation; o.zoomAnimation = false; try { fin.call(this, e); } finally { o.zoomAnimation = z; } }; })(TZ._onTouchEnd);
+    TZ._onTouchEnd = (function (fin) { return function (e) { var m = this._map, o = m.options, z = o.zoomAnimation; o.zoomAnimation = false; m._resetView = function (c, k) { m._move(c, k); m.fire('viewreset'); m._moveEnd(true); }; try { fin.call(this, e); } finally { o.zoomAnimation = z; delete m._resetView; } }; })(TZ._onTouchEnd);
     if (pince) map.touchZoom.enable();
     // glisser la carte (ou un point) quand elle est tournée : le mouvement du doigt est remis dans le sens de la carte
     D._onMove = function (e) {

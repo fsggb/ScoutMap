@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.2.0 (29 décembre 2026)
+
+- **La carte ne devient plus blanche** quand on se déplace, qu'on zoome ou qu'on dézoome, à plat comme en 3D. L'ancienne image reste jusqu'à ce que la nouvelle soit prête, et une version légère du fond remplit tout de suite les bords.
+- **Moins de téléchargements** : pendant un zoom à plat, on ne demande plus les niveaux qu'on ne fait que traverser. En 3D, dézoomer ne fait plus recharger tout le fond.
+- **Changer de fond** se fait aussi sans blanc.
+- **Regarder le paysage ou le ciel ne fait plus s'envoler.** Au ras du sol, deux doigts tournent la tête : on reste sur place. Vu d'en haut, on tourne toujours autour de l'endroit touché.
+
 ## 4.1.0 (27 décembre 2026)
 
 - **La 3D tourne autour de l'endroit que vous touchez.** Avant, près du sol, elle tournait autour d'un autre point, parfois caché derrière une montagne ou loin de ce qu'on regardait.

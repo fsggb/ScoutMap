@@ -199,7 +199,7 @@
   var GIF0 = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   function scan25Layer(off, extra) {
     var c = SCAN25.cfg; if (!c) return L.featureGroup();
-    var so = Math.max(0, Math.min(2, off | 0));   // 2 : tuiles du niveau 16 (la meilleure définition de l'IGN) affichées en 64 px, soit environ 380 ppp à l'impression
+    var so = Math.max(-ASSISE, Math.min(2, off | 0));   // 2 : tuiles du niveau 16 (la meilleure définition de l'IGN) affichées en 64 px, soit environ 380 ppp à l'impression
     var o = Object.assign({ maxZoom: 19, maxNativeZoom: 16 - so, tileSize: 256 / Math.pow(2, so), attribution: LAYERS.scan25.attr, keepBuffer: 2 }, extra || {});
     if (c.t === 'gas') {
       // Tuiles demandées au serveur Apps Script : 6 à la fois au plus (Google refuse les rafales), 3 essais, cause de l'échec signalée une fois.
@@ -286,6 +286,28 @@
     this.options.peint(z, co.x, co.y).then(function (c) { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); done(null, cv); }, function (e) { done(e, cv); });
     return cv;
   } });
+  /* Un fond ne s'efface jamais avant que le suivant soit là :
+     1. Leaflet vidait tout à chaque changement de vue sans animation (viewprereset) : inutile, il sait replacer les images déjà là.
+     2. Pendant un pincement, les niveaux traversés ne sont pas téléchargés : seulement celui où l'on s'arrête.
+     3. Sous chaque fond, « l'assise » : la même carte, 2 niveaux plus haut, en 4 à 9 images. Elle remplit l'écran tout de suite, bords compris. */
+  var ASSISE = 2, evts = L.GridLayer.prototype.getEvents, finMouv = L.GridLayer.prototype._onMoveEnd;
+  L.GridLayer.include({
+    getEvents: function () { var t = evts.call(this); delete t.viewprereset; return t; },
+    _onMoveEnd: function () { var z = this._map && this._map.touchZoom; if (z && z._zooming && !this.options.assise) return; finMouv.call(this); }
+  });
+  L.GridLayer.mergeOptions({ updateWhenIdle: false, updateWhenZooming: false });
+  function assise(key) {
+    var d = LAYERS[key]; if (!d.base || d.scan && !(SCAN25.cfg && SCAN25.cfg.hub)) return null;
+    var c = tile(key, -ASSISE, { assise: true, updateWhenZooming: true, minZoom: d.scan ? 8 : 4 });
+    c._getTiledPixelBounds = function (centre) { var b = L.GridLayer.prototype._getTiledPixelBounds.call(this, centre), m = b.getSize().multiplyBy(0.5); return L.bounds(b.min.subtract(m), b.max.add(m)); };   // de quoi dézoomer deux fois sans voir le bord
+    return c;
+  }
+  // « vieux » reste dessous, sans plus rien télécharger, jusqu'à ce que « neuf » soit affiché
+  function relayer(vieux, neuf) {
+    if (relayer.fin) relayer.fin(); vieux._update = vieux._pruneTiles = function () {}; vieux._abortLoading = function () {};
+    var t = setTimeout(fin, 8000); relayer.fin = fin; neuf.once('load', fin);
+    function fin() { clearTimeout(t); neuf.off('load', fin); if (relayer.fin === fin) relayer.fin = null; delete vieux._update; delete vieux._pruneTiles; delete vieux._abortLoading; map.removeLayer(vieux); }
+  }
   function tile(key, off, extra) {
     var d = LAYERS[key]; off = d.ign || d.scan ? off : Math.min(off, extra && extra.hires ? 2 : 1);
     if (d.scan) return scan25Layer(off, extra);
