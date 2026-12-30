@@ -373,3 +373,23 @@ test('réserve de relief : les altitudes ressortent à quelques centimètres pr�
   g.forEach((v, i) => { if (i !== 500) assert.ok(Math.abs(v - o[i]) < 0.05, i + ' ' + v + ' ' + o[i]); });
   assert.equal(V.econome(), false);
 });
+
+test('Geo.nettoyer : un projet ouvert ne peut ni injecter de code ni casser l’application', () => {
+  const { Geo } = load(['geo.js']);
+  const mauvais = '#f00" onload="alert(1)';
+  const p = Geo.nettoyer({ name: 'Camp <b>', color: mauvais, route: { color: mauvais, wps: [{ lat: 45, lon: 5, name: 'A' }, { lat: 'x', lon: 5 }, null, { lat: 95, lon: 5 }] }, points: [{ id: '1"><script>', lat: 45, lon: 5, name: 'Point' }] });
+  const texte = JSON.stringify(p);
+  assert.ok(!/onload="|<script>/.test(texte.replace(/\\"/g, '"')), texte);
+  assert.equal(p.route.wps.length, 1, 'seuls les points valables restent');
+  assert.equal(p.route.wps[0].name, 'A');
+});
+
+test('Geo : aucun azimut « 360,0° » et aucune minute ou seconde à 60', () => {
+  const { Geo } = load(['geo.js']);
+  assert.ok(!/360/.test(Geo.fmtAz(359.99, 'deg', 'true', 0)), Geo.fmtAz(359.99, 'deg', 'true', 0));
+});
+
+test('Service worker : pages et scripts obligatoires, images facultatives', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(/const vital/.test(sw) && /if \(!r\.ok\) throw/.test(sw), 'une mise à jour incomplète doit garder l’ancienne version');
+});

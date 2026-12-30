@@ -12,6 +12,12 @@ Lisez d'abord [README.md](README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 - Chaque changement visible va dans `CHANGELOG.md`. Une version = numéro dans `package.json` + `appVersion` (partie `src/app/17-liens-api.js`) + section dans `CHANGELOG.md`, fusionnés sur `main` : l'étiquette et la version GitHub se créent toutes seules.
 - Publier = fusionner sur `main` (tests, puis déploiement GitHub Pages).
 
+## À ne pas défaire (30/12/2026)
+
+- Tout ce qui vient d'un fichier, d'un lien ou de la sauvegarde passe par `G.nettoyer` (`js/geo.js`) avant d'atteindre la carte.
+- Tout appel réseau passe avec un délai (`fetchD`) ; un service lent ne doit jamais bloquer la file de calcul (`pumpLegs`).
+- `sw.js` : ne jamais garder une réponse en erreur ; les fichiers vitaux de l'application sont mis en cache tous ou aucun, les autres ne bloquent pas l'installation. Ne supprimer que les caches `sm-shell-*` (domaine partagé).
+
 ## Historique Git réécrit le 20 novembre 2026
 
 Une ancienne carte de jeu contenant des données privées a été retirée de tout l'historique (toutes les branches ont été réécrites). **Une copie du dépôt faite avant cette date doit être reclonée** (`git clone https://github.com/fsggb/ScoutMap`), sinon un `git push` ferait revenir l'ancien historique. Ne pas réutiliser les anciennes branches locales.

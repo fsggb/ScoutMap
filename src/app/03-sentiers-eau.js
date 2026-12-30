@@ -145,7 +145,7 @@
     }).catch(function (er) {
       cell.t = Date.now();
       if (window.console) console.warn('Points d’eau :', er && er.message);
-      if (!wtWarned) { wtWarned = true; toast('Points d’eau potable indisponibles (OpenStreetMap) — ' + ((er && er.message) || 'pas de réponse') + '. Nouvel essai en déplaçant la carte.'); }
+      if (!wtWarned && ovOn('water')) { wtWarned = true; toast('Points d’eau potable indisponibles pour le moment (OpenStreetMap). Nouvel essai en déplaçant la carte.'); }
     }).then(function () { delete WT.pend[key]; }));
   }
   function wtDraw(target, bounds, zoom) {
@@ -220,6 +220,7 @@
       if (window.SM3D && SM3D.actif()) redessiner(S.base);
     }, 1500);
   });
+  var credits3d = [];
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -230,6 +231,10 @@
       if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k]) && tiles[k] !== fondVu) map.removeLayer(tiles[k]);
     });
     poserFond(relief ? null : tiles[S.base]);
+    // en relief les couches Leaflet sont retirées : leurs crédits (obligatoires) restent affichés
+    credits3d.forEach(function (a) { attrCtl.removeAttribution(a); });
+    credits3d = !relief ? [] : Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base ? k === S.base : ovOn(k); }).map(function (k) { return tiles[k] && tiles[k].options.attribution; }).filter(Boolean);
+    credits3d.forEach(function (a) { attrCtl.addAttribution(a); });
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';

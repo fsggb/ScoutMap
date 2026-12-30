@@ -448,7 +448,7 @@
     if (!canEdit() || !st.room) return Promise.resolve();
     // le chef peut changer de type de travail (itinéraire, azimuts, jeu) après avoir lancé le partage : on envoie toujours celui qu'il a sous les yeux
     if ((S.mode === 'game' || S.mode === 'az' || S.mode === 'route') && S.mode !== st.mode) { st.mode = S.mode; st.lastGame = ''; renderSettings(); }
-    if (!hasContent()) return Promise.resolve();
+    if (!hasContent() && !st.lastGame) return Promise.resolve();   // rien à montrer encore ; mais une carte vidée après coup est envoyée, sinon les invités gardent l'ancienne
     var js = JSON.stringify(snapshot()); if (js === st.lastGame) return Promise.resolve(); st.lastGame = js; st.base = js;
     return enc(snapshot()).then(function (e) { if (envoi({ t: 'carte', d: e })) st.sync.sent = Date.now(); else st.lastGame = ''; }).catch(function () { st.lastGame = ''; logErr('envoi de la carte impossible'); });
   }

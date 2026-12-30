@@ -1,7 +1,8 @@
   /* ==== src/app/06-profil-lieux.js : altitudes, profil, noms de lieux ==== */
   // ---------- Altimétrie & profil ----------
   function lineKey(line) {
-    return line.length + ':' + line[0].join(',') + ':' + line[Math.floor(line.length / 2)].join(',') + ':' + line[line.length - 1].join(',');
+    var h = 5381, i, p; for (i = 0; i < line.length; i++) { p = line[i]; h = (h * 33 + Math.round(p[0] * 1e6)) | 0; h = (h * 33 + Math.round(p[1] * 1e6)) | 0; }   // tous les points comptent : en déplacer un seul change le profil
+    return line.length + ':' + line[0].join(',') + ':' + line[line.length - 1].join(',') + ':' + h;
   }
   function fetchElev(points) {
     var chunks = [], i;
@@ -10,8 +11,9 @@
       var url = GP + '/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&zonly=true&lon=' +
         encodeURIComponent(c.map(function (p) { return p.lon.toFixed(5); }).join('|')) + '&lat=' +
         encodeURIComponent(c.map(function (p) { return p.lat.toFixed(5); }).join('|'));
-      return fetch(url).then(function (r) { if (!r.ok) throw new Error('Altimétrie indisponible (' + r.status + ')'); return r.json(); })
-        .then(function (j) { return j.elevations; });
+      return fetchD(url).then(function (r) { if (!r.ok) throw new Error('altitude'); return r.json(); })
+        .then(function (j) { if (!j || !Array.isArray(j.elevations)) throw new Error('altitude'); return j.elevations; })
+        .catch(function () { throw new Error('Altitude indisponible pour l’instant : le service de l’IGN ne répond pas.'); });
     })).then(function (parts) { return [].concat.apply([], parts); });
   }
   // Temps de marche indicatif : vitesse de Tobler selon la pente, ramenée à l'allure choisie (5 km/h à plat par défaut).
@@ -38,7 +40,7 @@
     return { asc: asc, desc: desc, min: Math.min.apply(null, z), max: Math.max.apply(null, z), up: up, down: down };
   }
   function profileFor(line, knownEle) {
-    var key = lineKey(line);
+    var key = lineKey(line) + (knownEle ? 'e' : '');
     if (RT.elevCache[key]) return Promise.resolve(RT.elevCache[key]);
     var len = G.pathLength(line), n = Math.max(30, Math.min(300, Math.round(len / 40)));
     var pts = G.resample(line, n), p;
@@ -46,15 +48,16 @@
       var cum = G.cumDist(line);
       p = Promise.resolve(pts.map(function (q) {
         var j = 0; while (j < cum.length - 1 && cum[j] < q.d) j++;
-        var v = knownEle[j]; return v == null ? 0 : v;
+        return knownEle[j];
       }));
     } else p = fetchElev(pts);
     return p.then(function (zs) {
-      var last = null;
+      // altitude manquante (hors zone, balise absente) : reliée en pente régulière entre les deux voisines connues, jamais mise à 0
+      var su = []; pts.forEach(function (q, i) { var v = zs[i]; if (v != null && isFinite(v) && v > -500) { q.z = +v; su.push(i); } else q.z = null; });
+      if (!su.length) throw new Error('Altitude inconnue à cet endroit.');
       pts.forEach(function (q, i) {
-        var v = zs[i];
-        if (v == null || v < -500) v = last == null ? 0 : last;
-        q.z = v; last = v;
+        if (q.z != null) return; var a = -1, b = -1; su.forEach(function (k) { if (k < i) a = k; else if (b < 0) b = k; });
+        q.z = a < 0 ? pts[b].z : b < 0 ? pts[a].z : pts[a].z + (pts[b].z - pts[a].z) * (q.d - pts[a].d) / Math.max(1e-6, pts[b].d - pts[a].d);
       });
       var res = Object.assign({ pts: pts }, analyse(pts));
       RT.elevCache[key] = res; return res;

@@ -1,11 +1,17 @@
   /* ==== src/app/08-calcul-itineraire.js : calcul de l'itinéraire par tronçons (Géoplateforme), secours, alertes ==== */
   // ----- Calcul par tronçons (un appel par couple de repères) : aucun nombre maximal d'étapes, et un seul tronçon à recalculer quand on déplace un point.
   // ----- Secours : un point tombé au milieu d'un champ (ou loin de tout chemin) est ramené sur le village ou hameau à moins de 100 m, sinon sur le chemin le plus proche.
+  // Demande avec un délai : un service qui ne répond plus ne doit jamais bloquer les demandes suivantes
+  function fetchD(url, ms) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 15000);
+    return fetch(url, { signal: ctl.signal }).then(function (r) { return r.text().then(function (x) { clearTimeout(t); return { ok: r.ok, status: r.status, json: function () { return Promise.resolve().then(function () { return JSON.parse(x); }); } }; }); })
+      .catch(function (e) { clearTimeout(t); throw e; });
+  }
   function nearestRoadPoint(lat, lon, radius) {
     radius = radius || 400;
     var url = GP + '/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:troncon_de_route&OUTPUTFORMAT=application/json&COUNT=' + (radius > 600 ? 250 : 60) + '&CQL_FILTER=' +
       encodeURIComponent('DWITHIN(geometrie,POINT(' + lat.toFixed(6) + ' ' + lon.toFixed(6) + '),' + radius + ',meters)');
-    return fetch(url).then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) {
+    return fetchD(url).then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) {
       var best = null, bd = Infinity, here = L.latLng(lat, lon);
       (j.features || []).forEach(function (f) {
         var g = f.geometry; if (!g) return;
@@ -73,7 +79,9 @@
     while (legBusy < 4 && legQueue.length) {
       (function (task) {
         legBusy++;
-        task().then(function () { legBusy--; pumpLegs(); }, function () { legBusy--; pumpLegs(); });
+        // une demande qui traîne laisse sa place au bout de 4 s : les tronçons suivants n'attendent pas derrière elle
+        var rendue = false, rendre = function () { if (rendue) return; rendue = true; clearTimeout(t); legBusy--; pumpLegs(); }, t = setTimeout(rendre, 4000);
+        task().then(rendre, rendre);
       })(legQueue.shift());
     }
   }
@@ -111,14 +119,14 @@
       runLeg(function () {
         var tries = 0;
         function go() {
-          return fetch(url).then(function (r) {
+          return fetchD(url).then(function (r) {
             return r.json().then(function (j) { if (!r.ok || j.error) throw new Error((j.error && j.error.message) || j.message || 'Erreur ' + r.status); return j; });
           }).then(function (j) {
             var ps = j.portions || [], m = ps.length < 2 ? ps[0] : { start: ps[0].start, end: ps[ps.length - 1].end, distance: 0, duration: 0, steps: [] };
             if (ps.length >= 2) ps.forEach(function (q) { m.distance += q.distance || 0; m.duration += q.duration || 0; m.steps = m.steps.concat(q.steps || []); });
             if (!m) m = { start: pf(a), end: pf(b), distance: j.distance, duration: j.duration, steps: [] };
             resolve({ line: j.geometry.coordinates.map(function (q) { return [q[1], q[0]]; }), dist: j.distance, dur: j.duration, portion: m, relaxed: !!relaxed });
-          }).catch(function (e) { if (++tries < 5 && !/Erreur 4|introuvable|impossible|no path/i.test(e.message || '')) return new Promise(function (r) { setTimeout(r, 700 * tries); }).then(go); throw e; });
+          }).catch(function (e) { if (e && e.name === 'AbortError') throw new Error('impossible : délai dépassé'); if (++tries < 5 && !/Erreur 4|introuvable|impossible|no path/i.test(e.message || '')) return new Promise(function (r) { setTimeout(r, 700 * tries); }).then(go); throw e; });
         }
         return go().catch(function (e) {
           delete legCache[key];

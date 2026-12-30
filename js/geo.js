@@ -68,7 +68,7 @@
   function sp(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function dms(v, pos, neg) {
     var h = v >= 0 ? pos : neg; v = Math.abs(v);
-    var d = Math.floor(v), m = Math.floor((v - d) * 60), s = ((v - d) * 60 - m) * 60;
+    var t = Math.round(v * 36000), d = Math.floor(t / 36000), m = Math.floor(t % 36000 / 600), s = t % 600 / 10;   // arrondi d'abord : jamais « 60,0″ »
     return d + '° ' + (m < 10 ? '0' : '') + m + '′ ' + (s < 10 ? '0' : '') + s.toFixed(1) + '″ ' + h;
   }
   function formatCoord(fmt, lat, lon) {
@@ -143,6 +143,7 @@
   function fmtMin(m) { if (m == null) return '—'; m = ((Math.round(m) % 1440) + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ' h ' + ('0' + (m % 60)).slice(-2); }
   function fmtAz(v, unit) {
     var u = UNITS[unit], x = ((v % u.full) + u.full) % u.full;
+    if (+x.toFixed(u.dec) >= u.full) x = 0;   // 359,97° s'écrit 0,0°, pas 360,0°
     return x.toFixed(u.dec) + u.label;
   }
   function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 1 : 2).replace('.', ',') + ' km' : Math.round(m) + ' m'; }
@@ -158,7 +159,7 @@
   }
 
   // ----- GPX -----
-  function esc(s) { return String(s).replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; }); }
   function trkXml(name, line, ele, desc) {
     var s = '  <trk><name>' + esc(name) + '</name>' + (desc ? '<desc>' + esc(desc) + '</desc>' : '') + '<trkseg>\n';
     line.forEach(function (p, i) {
@@ -175,6 +176,51 @@
     return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="ScoutMap FSGGB" xmlns="http://www.topografix.com/GPX/1/1">\n' +
       '  <metadata><name>' + esc(name) + '</name><time>' + new Date().toISOString() + '</time></metadata>\n' + body + '</gpx>\n';
   }
+  // ----- Données venues d'ailleurs (fichier, lien, partage, travail enregistré) -----
+  // Point [lat, lon] utilisable, ou null.
+  function pointOk(a, b) { var la = a == null || a === '' ? NaN : +a, lo = b == null || b === '' ? NaN : +b; return isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; }
+  function ligneOk(l) {
+    return (Array.isArray(l) ? l : []).map(function (p) { var q = Array.isArray(p) ? pointOk(p[0], p[1]) : null; return q && p.length > 2 ? q.concat(p.slice(2)) : q; }).filter(Boolean);
+  }
+  // Rend un travail sûr avant de l'ouvrir : seuls les vrais textes gardent leurs guillemets et chevrons (ils sont échappés à l'affichage),
+  // les couleurs sont de vraies couleurs, et les points illisibles sont retirés. Sans cela, un lien piégé exécutait un script,
+  // et un fichier abîmé empêchait l'application de redémarrer.
+  var TEXTES = { name: 1, text: 1, enigme: 1, reponse: 1, code: 1, patrouille: 1 };
+  var COULEUR = /^(#[0-9a-f]{3,8}|[a-z]{1,20}|(rgb|hsl)a?\([\d.,%\s\/]+\))$/i;
+  function sansPiege(v, k, n) {
+    if (typeof v === 'string') {
+      if (TEXTES[k] === 1) return v;
+      if (/colou?r|stroke|^fill$|^tc$/i.test(k) && v && !COULEUR.test(v)) return '#b4232c';
+      return v.replace(/[<>"`]/g, '').replace(/'/g, '’');
+    }
+    if (!v || typeof v !== 'object' || n > 40) return typeof v === 'object' ? null : v;
+    if (Array.isArray(v)) return v.map(function (x) { return sansPiege(x, k, n + 1); });
+    var o = {};
+    Object.keys(v).forEach(function (c) { if (c !== '__proto__' && !/[<>"'`]/.test(c)) o[c] = sansPiege(v[c], c, n + 1); });
+    return o;
+  }
+  function objet(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : null; }
+  function points(l) { return (Array.isArray(l) ? l : []).filter(function (w) { var q = objet(w) && pointOk(w.lat, w.lon); if (q) { w.lat = q[0]; w.lon = q[1]; if (w.anchor && !pointOk(w.anchor.lat, w.anchor.lon)) delete w.anchor; } return !!q; }); }
+  function nettoyer(brut) {
+    var o = sansPiege(brut, '', 0); if (!objet(o)) return o;
+    function calcul(r) {
+      if (!objet(r)) return null; var l = ligneOk(r.line); if (l.length < 2) return null;
+      r.line = l; ['directs', 'nat', 'portions'].forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; }); r.dist = +r.dist || pathLength(l); r.dur = +r.dur || 0; return r;
+    }
+    function trace(type, d) { if (type === 'route') { d.wps = points(d.wps); if (d.spots) d.spots = points(d.spots); } else d.pts = ligneOk(d.pts); return d; }
+    ['route', 'az', 'meas', 'game', 'ov', 'vis', 'grid', 'gameStyle', 'partage', 'view'].forEach(function (k) { if (o[k] !== undefined && !(k === 'view' ? o[k] && typeof o[k] === 'object' : objet(o[k]))) delete o[k]; });
+    if (o.route) trace('route', o.route); if (o.az) trace('az', o.az); if (o.meas) trace('meas', o.meas);
+    if (o.game) o.game.shapes = (Array.isArray(o.game.shapes) ? o.game.shapes : []).filter(function (s) { if (!objet(s)) return false; var n = Array.isArray(s.pts) ? s.pts.length : -1; s.pts = ligneOk(s.pts); return n > 0 && s.pts.length === n; });
+    if (o.tracks !== undefined) o.tracks = (Array.isArray(o.tracks) ? o.tracks : []).filter(function (t) {
+      if (!objet(t)) return false; var n = Array.isArray(t.coords) ? t.coords.length : 0; t.coords = ligneOk(t.coords); t.wpts = points(t.wpts);
+      if (!Array.isArray(t.ele) || t.coords.length !== n || t.ele.length !== n) t.ele = null; if (t.name == null) t.name = 'Trace'; if (!t.color) t.color = '#b4232c';
+      return t.coords.length > 0;
+    });
+    if (o.layers !== undefined) o.layers = (Array.isArray(o.layers) ? o.layers : []).filter(function (l) { return objet(l) && objet(l.data); }).map(function (l) { trace(l.type, l.data); if (l.res) l.res = calcul(l.res); return l; });
+    if (o.res) o.res = calcul(o.res);
+    return o;
+  }
+
   // Lecture de KML et de GeoJSON (en plus du GPX) : renvoie { tracks: [{ name, coords, ele }], wpts: [{ lat, lon, name }] }.
   function parseKml(text, fallbackName) {
     var doc = new DOMParser().parseFromString(text, 'text/xml');
@@ -183,7 +229,7 @@
     function coordsOf(el) {
       var out = [], ele = [];
       (el.textContent || '').trim().split(/\s+/).forEach(function (s) {
-        var a = s.split(',').map(parseFloat); if (isFinite(a[0]) && isFinite(a[1])) { out.push([a[1], a[0]]); ele.push(isFinite(a[2]) ? a[2] : null); }
+        var a = s.split(',').map(parseFloat); if (pointOk(a[1], a[0])) { out.push([a[1], a[0]]); ele.push(isFinite(a[2]) ? a[2] : null); }
       });
       return { c: out, e: ele };
     }
@@ -191,6 +237,14 @@
       var n = pm.getElementsByTagName('name')[0], name = n ? n.textContent.trim() : '';
       Array.prototype.forEach.call(pm.getElementsByTagName('LineString'), function (ls) {
         var r = coordsOf(ls.getElementsByTagName('coordinates')[0] || ls); if (r.c.length > 1) tracks.push({ name: name || fallbackName || 'Trace', coords: r.c, ele: r.e.every(function (v) { return v != null; }) ? r.e : null });
+      });
+      Array.prototype.forEach.call(pm.getElementsByTagName('LinearRing'), function (ls) {   // zones : leur contour
+        var r = coordsOf(ls.getElementsByTagName('coordinates')[0] || ls); if (r.c.length > 1) tracks.push({ name: name || fallbackName || 'Zone', coords: r.c, ele: null });
+      });
+      Array.prototype.forEach.call(pm.getElementsByTagNameNS('*', 'Track'), function (tk) {   // traces horodatées de Google Earth : « lon lat alt »
+        var c = [], el = [];
+        Array.prototype.forEach.call(tk.getElementsByTagNameNS('*', 'coord'), function (n) { var a = n.textContent.trim().split(/\s+/).map(parseFloat); if (pointOk(a[1], a[0])) { c.push([a[1], a[0]]); el.push(isFinite(a[2]) ? a[2] : null); } });
+        if (c.length > 1) tracks.push({ name: name || fallbackName || 'Trace', coords: c, ele: el.every(function (v) { return v != null; }) ? el : null });
       });
       Array.prototype.forEach.call(pm.getElementsByTagName('Point'), function (pt) {
         var r = coordsOf(pt.getElementsByTagName('coordinates')[0] || pt); if (r.c.length) wpts.push({ lat: r.c[0][0], lon: r.c[0][1], name: name });
@@ -201,20 +255,30 @@
   function parseGeoJson(text, fallbackName) {
     var j; try { j = JSON.parse(text); } catch (e) { throw new Error('Fichier GeoJSON illisible.'); }
     var tracks = [], wpts = [];
-    function line(cs, name) { var c = cs.filter(function (p) { return p.length >= 2; }).map(function (p) { return [p[1], p[0]]; }); if (c.length > 1) tracks.push({ name: name || fallbackName || 'Trace', coords: c, ele: null }); }
+    var lu = 0;
+    // [lon, lat], ou mètres Lambert 93 (fichiers de l'IGN et des mairies) ; sinon le point est ignoré
+    function pt(p) {
+      if (!Array.isArray(p) || p.length < 2) return null; lu++;
+      var q = pointOk(p[1], p[0]); if (q) return q;
+      if (+p[0] > 50000 && +p[0] < 1300000 && +p[1] > 6000000 && +p[1] < 7200000) { try { var w = proj4('EPSG:2154', 'EPSG:4326', [+p[0], +p[1]]); return pointOk(w[1], w[0]); } catch (e) { return null; } }
+      return null;
+    }
+    function line(cs, name) { var c = (Array.isArray(cs) ? cs : []).map(pt).filter(Boolean); if (c.length > 1) tracks.push({ name: name || fallbackName || 'Trace', coords: c, ele: null }); }
     function geom(g, name) {
       if (!g) return;
       if (g.type === 'LineString') line(g.coordinates, name);
       else if (g.type === 'MultiLineString') g.coordinates.forEach(function (l) { line(l, name); });
       else if (g.type === 'Polygon') g.coordinates.forEach(function (l) { line(l, name); });
       else if (g.type === 'MultiPolygon') g.coordinates.forEach(function (pl) { pl.forEach(function (l) { line(l, name); }); });
-      else if (g.type === 'Point') wpts.push({ lat: g.coordinates[1], lon: g.coordinates[0], name: name || '' });
-      else if (g.type === 'MultiPoint') g.coordinates.forEach(function (p) { wpts.push({ lat: p[1], lon: p[0], name: name || '' }); });
+      else if (g.type === 'Point') { var q = pt(g.coordinates); if (q) wpts.push({ lat: q[0], lon: q[1], name: name || '' }); }
+      else if (g.type === 'MultiPoint') g.coordinates.forEach(function (p) { var q = pt(p); if (q) wpts.push({ lat: q[0], lon: q[1], name: name || '' }); });
       else if (g.type === 'GeometryCollection') (g.geometries || []).forEach(function (x) { geom(x, name); });
     }
-    (j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : [{ geometry: j, properties: {} }]).forEach(function (f) {
-      var pr = f.properties || {}; geom(f.geometry, pr.name || pr.nom || pr.title || '');
+    if (!j || typeof j !== 'object') throw new Error('Fichier GeoJSON illisible.');
+    (j.type === 'FeatureCollection' ? (j.features || []).filter(Boolean) : j.type === 'Feature' ? [j] : [{ geometry: j, properties: {} }]).forEach(function (f) {
+      var pr = f.properties || {}; geom(f.geometry, String(pr.name || pr.nom || pr.title || ''));
     });
+    if (lu && !tracks.length && !wpts.length) throw new Error('Les coordonnées de ce fichier sont illisibles : enregistrez-le en degrés (WGS 84).');
     return { tracks: tracks, wpts: wpts };
   }
 
@@ -226,7 +290,7 @@
       var out = [], ele = [], hasEle = false;
       root.querySelectorAll(tag).forEach(function (n) {
         var la = parseFloat(n.getAttribute('lat')), lo = parseFloat(n.getAttribute('lon'));
-        if (isNaN(la) || isNaN(lo)) return;
+        if (!pointOk(la, lo)) return;
         out.push([la, lo]);
         var e = n.querySelector('ele'), z = e ? parseFloat(e.textContent) : NaN;
         ele.push(isNaN(z) ? null : z); if (!isNaN(z)) hasEle = true;
@@ -244,7 +308,7 @@
     });
     doc.querySelectorAll('gpx > wpt').forEach(function (n) {
       var la = parseFloat(n.getAttribute('lat')), lo = parseFloat(n.getAttribute('lon'));
-      if (!isNaN(la) && !isNaN(lo)) wpts.push({ lat: la, lon: lo, name: nm(n, '') });
+      if (pointOk(la, lo)) wpts.push({ lat: la, lon: lo, name: nm(n, '') });
     });
     return { tracks: tracks, wpts: wpts };
   }
@@ -253,6 +317,6 @@
     R: R, haversine: haversine, bearing: bearing, destination: destination, cumDist: cumDist, pathLength: pathLength,
     resample: resample, areaM2: areaM2, formatCoord: formatCoord, UNITS: UNITS, trueToUnit: trueToUnit,
     unitToTrue: unitToTrue, declination: declination, sunTimes: sunTimes, fmtMin: fmtMin, magAz: magAz, fromMagAz: fromMagAz, fmtAz: fmtAz, fmtDist: fmtDist, fmtDur: fmtDur, fmtArea: fmtArea,
-    esc: esc, trkXml: trkXml, wptXml: wptXml, gpxDoc: gpxDoc, parseGpx: parseGpx, parseKml: parseKml, parseGeoJson: parseGeoJson
+    esc: esc, nettoyer: nettoyer, pointOk: pointOk, trkXml: trkXml, wptXml: wptXml, gpxDoc: gpxDoc, parseGpx: parseGpx, parseKml: parseKml, parseGeoJson: parseGeoJson
   };
 })(window);

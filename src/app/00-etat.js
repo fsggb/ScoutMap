@@ -66,7 +66,7 @@
   try {
     var raw = localStorage.getItem(KEY), old = false;
     if (!raw) { raw = localStorage.getItem('scoutmap.v2') || localStorage.getItem('scoutmap.v1'); old = true; }
-    var saved = JSON.parse(raw || 'null');
+    var saved = G.nettoyer(JSON.parse(raw || 'null'));
     if (saved) {
       if (old) { delete saved.detail; delete saved.snap; if (saved.speed === 4) delete saved.speed; }
       ['route', 'az', 'meas', 'game', 'vis', 'ov', 'gameStyle', 'grid'].forEach(function (k) { if (saved[k]) Object.assign(S[k], saved[k]); });
@@ -126,6 +126,7 @@
     if (H.lastSnap && now - H.lastT > 500) { H.undo.push(H.lastSnap); if (H.undo.length > 60) H.undo.shift(); }
     H.redo = []; H.lastT = now; H.lastKey = k; H.lastSnap = hSnap(); hButtons();
   }
+  function hVide() { H.undo = []; H.redo = []; H.lastKey = hKey(); H.lastSnap = hSnap(); H.lastT = 0; hButtons(); }
   function hSuite() { H.lastT = Date.now(); }   // ce qui suit complète l'étape précédente (un point ramené sur le chemin s'annule en une fois)
   var saveTimer;
   function persist() {

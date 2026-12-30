@@ -223,8 +223,11 @@
     var hasDirect = d.wps.some(function (x) { return x.direct; });
     var r = hasDirect ? bestBlockOrder(d.wps, loopOf(d)) : bestOrder(d.wps, loopOf(d));
     if (r.gain < 0.002) return;
-    var ws = d.wps; d.wps = r.order.map(function (k) { return ws[k]; });
-    if (r.flags) d.wps.forEach(function (x, k) { if (r.flags[k]) x.direct = true; else delete x.direct; });
+    var ws = d.wps, azs = ws.map(function (x) { return !!x.az; }); d.wps = r.order.map(function (k) { return ws[k]; });
+    if (r.flags) d.wps.forEach(function (x, k) {   // l'azimut suit le tronçon (porté par le plus lointain des deux points), pas le point
+      if (r.flags[k]) x.direct = true; else delete x.direct;
+      if (r.flags[k] && azs[Math.max(r.order[k - 1], r.order[k])]) x.az = true; else delete x.az;
+    });
     renderRouteMarkers(); renderWpList(); computeRoute(); persist();
     var at = focus ? d.wps.indexOf(focus) : -1; if (at >= 0) select('route', at, true);
     toast(hasDirect ? 'Ordre de passage optimisé : les points reliés en ligne droite restent groupés.' : 'Ordre de passage optimisé : boucle la plus courte par les points choisis.');
@@ -252,14 +255,14 @@
       m.bindTooltip(esc(q.name || 'Point ' + (i + 1)), { direction: 'top', offset: [0, -14] });
       m.on('dragend', function () { var c = m.getLatLng(); q.lat = c.lat; q.lng = undefined; delete q.lng; q.lon = c.lng; renderRouteMarkers(); persist(); });
       m.on('contextmenu', function (e) { L.DomEvent.stop(e); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, [
-        { t: 'Renommer…', i: 'edit', a: function () { var inp = $('#spots input[data-id="' + q.id + '"]'); if (inp) { showSub(null); inp.focus(); inp.select(); } } },
+        { t: 'Renommer…', i: 'edit', a: function () { var inp = $('#spots input[data-id="' + esc(q.id) + '"]'); if (inp) { showSub(null); inp.focus(); inp.select(); } } },
         { t: 'Copier les coordonnées', i: 'copy', a: function () { copyCoords([q.lat, q.lon]); } },
         { t: 'Supprimer ce point', i: 'trash', danger: true, a: function () { removeSpot(q.id); } }]); });
       spotMarkers.push(m);
     });
     var box = $('#spots-box'); if (!box) return; box.hidden = !sp.length; $('#spot-count').textContent = sp.length ? '(' + sp.length + ')' : '';
     $('#spots').innerHTML = sp.map(function (q, i) {
-      return '<li><span class="badge via spot">P' + (i + 1) + '</span><div class="wp-main"><input class="wp-name" data-id="' + q.id + '" value="' + esc(q.name || '') + '" placeholder="Point ' + (i + 1) + '" aria-label="Nom du point seul"><small>' + esc(fmtP([q.lat, q.lon])) + '</small></div><button class="ibtn danger" data-del="' + q.id + '" title="Retirer ce point" aria-label="Retirer">' + ic('x') + '</button></li>';
+      return '<li><span class="badge via spot">P' + (i + 1) + '</span><div class="wp-main"><input class="wp-name" data-id="' + q.id + '" value="' + esc(q.name || '') + '" placeholder="Point ' + (i + 1) + '" aria-label="Nom du point seul"><small>' + esc(fmtP([q.lat, q.lon])) + '</small></div><button class="ibtn danger" data-del="' + esc(q.id) + '" title="Retirer ce point" aria-label="Retirer">' + ic('x') + '</button></li>';
     }).join('');
   }
   (function spotEvents() {
@@ -359,9 +362,9 @@
   function removeWp(i) { S.route.wps.splice(i, 1); normDirect(); if (SEL && SEL.k === 'route') SEL = null; renderRouteMarkers(); computeRoute(); persist(); }
   function reverseRoute() {
     var w = S.route.wps; if (w.length < 2) { toast('Posez au moins deux points pour inverser le sens.'); return; }
-    var n0 = w.length, fl = w.map(function (x) { return !!x.direct; }), lp = loopOf(S.route);
+    var n0 = w.length, fl = w.map(function (x) { return x.direct ? (x.az ? 'az' : 'direct') : ''; }), lp = loopOf(S.route);
     S.route.wps = lp ? [w[0]].concat(w.slice(1).reverse()) : w.reverse();
-    S.route.wps.forEach(function (x, k) { var f = k < 1 ? false : lp ? (k >= 2 && fl[n0 - k + 1]) : fl[n0 - k]; if (f) x.direct = true; else delete x.direct; });
+    S.route.wps.forEach(function (x, k) { var f = k < 1 ? '' : lp ? (k >= 2 && fl[n0 - k + 1]) : fl[n0 - k]; if (f) x.direct = true; else delete x.direct; if (f === 'az') x.az = true; else delete x.az; });
     select(null); renderRouteMarkers(); computeRoute(); persist();
     toast('Sens du parcours inversé.');
   }
@@ -473,7 +476,8 @@
       }).catch(function (e) {
         if (tok !== RT.rtTok) return;
         if (e && e.leg != null && /no path|Erreur 4|introuvable|impossible/i.test(e.message || '') && rescueLeg(e.leg, w, tok)) return;
-        var emsg = 'Itinéraire impossible : ' + (e.message || 'service indisponible') + '. Rapprochez les points d’une route ou d’un chemin.';
+        var loin = /no path|Erreur 4|introuvable|impossible/i.test((e && e.message) || '');
+        var emsg = loin ? 'Itinéraire impossible : aucun chemin ne relie ces points. Rapprochez-les d’une route ou d’un chemin.' : 'Itinéraire impossible pour l’instant : le service de calcul de l’IGN ne répond pas. Réessayez dans un moment, ou reliez les points en ligne droite.';
         setRouteStatus(emsg, true); toast(emsg);
         refreshProfile();
       });

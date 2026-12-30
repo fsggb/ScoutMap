@@ -558,6 +558,8 @@
     clearTimeout(tDeGL); if (!actif()) return; 
     if (gl._elevationFreeze && !gl.isMoving()) { gl._elevationFreeze = false; gl.triggerRepaint(); }   // MapLibre oublie parfois de reprendre l'altitude du sol
     var s = libre && regarde(libre).center, c = s ? { lng: s[0], lat: s[1] } : gl.getCenter(), z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), (libre ? libre.z0 : gl.getZoom()) + 1));
+    // rien n'a bougé : ne pas redéplacer la carte, cela refermait le menu du clic droit (ou de l'appui long)
+    if (accord && map.distance(accord.c, c) < 0.5 && Math.abs(accord.z - z) < 0.01) { document.body.classList.remove('relief-bouge'); suivre(); return; }
     interne = rapide = true; try { L.Map.prototype.setView.call(map, [c.lat, c.lng], z, { reset: true }); } finally { interne = rapide = false; }
     accord = { c: L.latLng(c.lat, c.lng), z: map.getZoom() };
     document.body.classList.remove('relief-bouge'); suivre();
@@ -692,7 +694,7 @@
         var fait = false, go = function () { if (fait || etat !== 'charge') return; fait = true; brancher(); peindre(); };
         gl.once('idle', go); setTimeout(go, 3500);
       });
-    }).catch(function (e) { echec('Relief indisponible sur cet appareil (' + ((e && e.message) || 'erreur') + ').'); });
+    }).catch(function (e) { console.warn('Relief :', e && e.message); echec('Relief indisponible sur cet appareil.'); });
   }
   function close(suite) {
     if (etat === 'charge') { etat = 'non'; if (gl) { gl.remove(); gl = null; } if (boite) { boite.remove(); boite = null; } peindre(); return; }

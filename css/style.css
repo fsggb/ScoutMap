@@ -759,6 +759,7 @@ body.en-rec :not(.recbar,.recbar *){pointer-events:none!important}
 .tuto-tabs button{padding:6px 13px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;color:#4d5069;font-weight:600;font-size:13px;cursor:pointer}
 .tuto-tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 #dlg-tuto video{height:min(calc(100vh - 380px),460px)!important}
+@media (max-height:520px){#dlg-tuto video{height:55vh!important}}
 .home-tutos{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0;color:#6a6d80;font-size:13px}
 .tuto-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1.5px solid #d9d5c6;border-radius:999px;background:rgba(255,255,255,.7);color:var(--navy);font-weight:600;font-size:12.5px;cursor:pointer}
 .tuto-chip .ic{width:13px;height:13px}
@@ -1933,7 +1934,7 @@ body.mob .ntf{padding:9px 12px;font-size:14px}body.mob .ntf-x,body.mob .ntf-lv{d
 body.mob #net-pill{top:calc(var(--haut) + 68px)}
 body.mob .setpage{top:0;bottom:var(--nav);padding-top:var(--haut);z-index:1500}
 body.mob .recbar{bottom:calc(var(--mf) + 20px)}
-@media (max-height:520px){body.mob #mfiche{right:auto;width:360px;gap:7px;padding:9px}body.mob .zoomctl{bottom:8px;flex-flow:column wrap-reverse;max-height:calc(100% - 16px)}body.mob .searchcard{right:auto;width:360px}body.mob .panel,body.mob .pop{right:auto;width:420px;height:calc(100% - var(--nav) - 8px);max-height:none!important}body.mob #ntf-host{left:auto!important;width:340px;top:10px!important}}
+@media (max-height:520px){body.mob #mfiche{right:auto;width:360px;gap:7px;padding:9px}body.mob .zoomctl{bottom:8px;flex-flow:column wrap-reverse;max-height:calc(100% - 16px)}body.mob .searchcard{right:auto;width:360px}body.mob .panel,body.mob .pop{right:auto;width:420px;height:calc(100% - var(--nav) - 8px);max-height:calc(100% - var(--nav) - 8px)!important}body.mob #ntf-host{left:auto!important;width:340px;top:10px!important}}
 .embed #mnav,.embed #mfiche,.embed #mmenu{display:none!important}.embed.mob .app{inset:0}
 body.doc-open #mnav,body.doc-open #mfiche{display:none!important}
 @media print{#mnav,#mfiche,#mmenu,#mvoile{display:none!important}}

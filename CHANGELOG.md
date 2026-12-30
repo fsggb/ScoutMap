@@ -3,6 +3,20 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.3.4 (30 décembre 2026)
+
+Grande passe de vérification : des corrections, l'écran reste le même.
+
+- **En 3D, le menu du clic droit (ou de l'appui long) ne se referme plus tout seul.**
+- **Fermer la météo** n'affiche plus de fausse alerte « mémoire pleine », et le panneau reste comme il était.
+- **Téléphone tenu en largeur** : le haut de « Mes tracés » et les vidéos d'aide sont de nouveau visibles ; pendant un survol, le panneau se range.
+- **En 3D**, les crédits des fonds de carte restent affichés.
+- **Fichiers ouverts ou importés** (KML, GeoJSON, GPX, sauvegardes) : les points illisibles sont écartés au lieu de bloquer la carte ; les zones (polygones) et les traces Google Earth sont mieux lues.
+- **Calcul d'itinéraire** : quand un service ne répond pas, l'application le dit au bout de quelques secondes au lieu de rester sur « Calcul… ».
+- **Bibliothèque** : on peut garder 400 tracés (au lieu de 40).
+- **Coordonnées et azimuts** : plus de « 60″ » ni de « 360,0° ».
+- **Hors connexion** : une réponse en erreur n'est plus gardée à la place de l'application.
+
 ## 4.3.3 (29 décembre 2026)
 
 - **Réseau mobile** : toute la carte est maintenant colorée, du rouge (personne ne capte) au vert (les quatre opérateurs captent bien). On voit la couverture d'un coup d'œil, sans toucher la carte, sur tous les fonds.

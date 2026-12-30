@@ -170,7 +170,7 @@
     var ul = $('#suggest');
     ul.innerHTML = qItems.length ? qItems.map(function (it, i) {
       return '<li role="option" data-i="' + i + '"' + (i === qAct ? ' class="act"' : '') + '><span class="sg-ic">' + ic(it.k) + '</span><span class="sg-body"><span class="sg-t">' + esc(it.t) + '</span>' + (it.s ? '<span class="sg-s">' + esc(it.s) + '</span>' : '') + '</span></li>';
-    }).join('') : '<li class="none">Aucun résultat</li>';
+    }).join('') : '<li class="none">' + (geoSearch.panne ? 'La recherche ne répond pas pour l’instant : réessayez dans un moment.' : 'Aucun résultat') + '</li>';
     ul.hidden = false;
   }
   // Recherche : les index « lieux » et « adresses » sont interrogés séparément (l'index combiné de la Géoplateforme est parfois très lent), avec délai maximal.
@@ -179,10 +179,10 @@
       var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 9000);
       if (signal) signal.addEventListener('abort', function () { ctl.abort(); });
       return fetch(GP + '/geocodage/search?q=' + encodeURIComponent(q) + '&index=' + ix + '&limit=' + limit, { signal: ctl.signal })
-        .then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) { clearTimeout(to); return j.features || []; })
-        .catch(function (e) { clearTimeout(to); if (signal && signal.aborted) throw e; return []; });
+        .then(function (r) { if (!r.ok) throw new Error('recherche'); return r.json(); }).then(function (j) { clearTimeout(to); return j.features || []; })
+        .catch(function (e) { clearTimeout(to); if (signal && signal.aborted) throw e; return null; });
     }
-    return Promise.all([one('poi'), one('address')]).then(function (r) { return r[0].concat(r[1]).slice(0, limit); });
+    return Promise.all([one('poi'), one('address')]).then(function (r) { geoSearch.panne = !r[0] && !r[1]; return (r[0] || []).concat(r[1] || []).slice(0, limit); });
   }
   $('#q').addEventListener('input', function () {
     var v = this.value.trim(); clearTimeout(qTimer);

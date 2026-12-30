@@ -5,15 +5,20 @@
   var PILOT = (function () {
     var MODES = { chemin: 'route', route: 'route', droite: 'direct', direct: 'direct', azimut: 'az', az: 'az' };
     function num(v, nom) { var n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); if (!isFinite(n)) throw new Error('« ' + nom + ' » doit être un nombre'); return n; }
+    function lieu(la, lo, nom) { var q = G.pointOk(num(la, 'lat'), num(lo, 'lon')); if (!q) throw new Error('coordonnées hors du monde : lat entre -90 et 90, lon entre -180 et 180'); return { lat: q[0], lon: q[1], name: nom || '' }; }
+    function zoomOk(v, def) { return v == null ? def : Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), num(v, 'zoom'))); }
+    function couches(v) {
+      return [].concat(v == null ? [] : v).join(',').split(/[\s,;]+/).filter(Boolean).map(function (k) { if (OVERS.indexOf(k) < 0) throw new Error('couche inconnue : ' + k + ' (choix : ' + OVERS.join(', ') + ')'); return k; });
+    }
     function needRoute() { if (S.mode !== 'route') { showHome(false); setRail('route'); } }
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     // position à partir de {lat, lon}, {coords: « texte »} (tous formats, liens Google Maps…) ou {query: « lieu »}
     function where(p) {
-      if (p && p.lat != null && p.lon != null) return Promise.resolve({ lat: num(p.lat, 'lat'), lon: num(p.lon, 'lon'), name: p.name || '' });
+      if (p && p.lat != null && p.lon != null) { try { return Promise.resolve(lieu(p.lat, p.lon, p.name)); } catch (e) { return Promise.reject(e); } }
       var txt = String((p && (p.coords || p.query || p.lieu)) || '').trim(); if (!txt) return Promise.reject(new Error('indiquez lat et lon, coords ou query'));
       var c = window.SMCoords && SMCoords.parse(txt); if (c) return Promise.resolve({ lat: c.lat, lon: c.lon, name: p.name || '' });
       return geoSearch(txt.slice(0, 120), 1).then(function (fs) {
-        var f = fs[0]; if (!f || !f.geometry) throw new Error('lieu introuvable : ' + txt);
+        var f = fs[0]; if (!f || !f.geometry) throw new Error(geoSearch.panne ? 'la recherche de lieux ne répond pas : réessayez dans un moment' : 'lieu introuvable : ' + txt);
         var pr = f.properties || {}; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name: p.name || String(pr.toponym || pr.name || pr.label || txt).slice(0, 80) };
       });
     }
@@ -113,15 +118,15 @@
           return { id: id, affiche: libShown(id) };
         } },
       { id: 'view.place', label: 'Centrer la carte sur un lieu, une adresse, des coordonnées ou un lien Google Maps', location: 'Affichage', params: { query: 'texte', zoom: 'nombre (facultatif, 14 par défaut)' },
-        run: function (p) { return where(p).then(function (g) { showHome(false); map.setView([g.lat, g.lon], p.zoom == null ? 14 : num(p.zoom, 'zoom'), { animate: false }); return { lat: g.lat, lon: g.lon, nom: g.name }; }); } },
+        run: function (p) { return where(p).then(function (g) { showHome(false); map.setView([g.lat, g.lon], zoomOk(p.zoom, 14), { animate: false }); return { lat: g.lat, lon: g.lon, nom: g.name }; }); } },
       { id: 'view.center', label: 'Centrer la carte sur des coordonnées', location: 'Affichage', params: { lat: 'nombre', lon: 'nombre', zoom: 'nombre (facultatif)' },
-        run: function (p) { showHome(false); map.setView([num(p.lat, 'lat'), num(p.lon, 'lon')], p.zoom == null ? map.getZoom() : num(p.zoom, 'zoom'), { animate: false }); return inspect().vue; } },
-      { id: 'view.scale', label: 'Régler l’échelle de la carte (ex. 25000 pour 1 : 25 000)', location: 'Affichage', params: { echelle: 'nombre' }, run: function (p) { setScale(num(p.echelle, 'echelle')); return inspect().vue; } },
+        run: function (p) { var q = lieu(p.lat, p.lon), z = zoomOk(p.zoom, map.getZoom()); showHome(false); map.setView([q.lat, q.lon], z, { animate: false }); return inspect().vue; } },
+      { id: 'view.scale', label: 'Régler l’échelle de la carte (ex. 25000 pour 1 : 25 000)', location: 'Affichage', params: { echelle: 'nombre' }, run: function (p) { var n = num(p.echelle, 'echelle'); if (n < 100 || n > 1e9) throw new Error('echelle : par exemple 25000 pour 1 : 25 000'); setScale(n); return inspect().vue; } },
       { id: 'view.fit', label: 'Cadrer la carte sur tout ce qui est tracé', location: 'Affichage', run: function () { $('#fit-all').click(); return inspect().vue; } },
       { id: 'map.base', label: 'Changer le fond de carte', location: 'Affichage', params: { fond: Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base && !LAYERS[k].hidden; }).join(' | ') + ' | scan25' },
         run: function (p) { var b = String(p.fond || ''); if (!LAYERS[b] || !LAYERS[b].base) throw new Error('fond inconnu : ' + b); S.base = b; buildTiles(); applyLayers(); persist(); return { fond: b }; } },
       { id: 'map.layers', label: 'Afficher ou masquer des couches (courbes de niveau, ombrage, sentiers…)', location: 'Affichage', params: { afficher: OVERS.join(', '), masquer: 'idem' },
-        run: function (p) { [].concat(p.afficher || []).forEach(function (k) { if (S.ov.hasOwnProperty(k)) S.ov[k] = true; }); [].concat(p.masquer || []).forEach(function (k) { if (S.ov.hasOwnProperty(k)) S.ov[k] = false; }); applyLayers(); persist(); return { couches: OVERS.filter(function (k) { return S.ov[k]; }) }; } },
+        run: function (p) { var oui = couches(p.afficher), non = couches(p.masquer); oui.forEach(function (k) { S.ov[k] = true; }); non.forEach(function (k) { S.ov[k] = false; }); applyLayers(); persist(); return { couches: OVERS.filter(function (k) { return S.ov[k]; }) }; } },
       { id: 'app.point_style', label: 'Apparence des points posés sur la carte', location: 'Réglages', params: { forme: 'epingle | pastille | point' },
         run: function (p) { var f = String(p.forme || ''); if (['epingle', 'pastille', 'point'].indexOf(f) < 0) throw new Error('forme : epingle, pastille ou point'); DEF.points.style = f; saveDefaults(); applyPointStyle(); return { forme: f }; } },
       { id: 'map.grid', label: 'Grille sur la carte (aucune, kilométrique, carroyage bleu, UTM, lat/long, jeu)', location: 'Affichage', params: { type: 'none | l93 | km | utm | ll | game' },
@@ -143,7 +148,7 @@
           if (p.allure_kmh != null) S.speed = Math.max(1, Math.min(8, num(p.allure_kmh, 'allure_kmh')));
           return profileFor(r.line).then(function (pr) {
             var dist = r.dist, km = dist / 1000, asc = pr ? Math.round(pr.asc) : null, desc = pr ? Math.round(pr.desc) : null, sec = walkSecs(pr, dist), pause = Math.max(0, +p.pauses_min || 0) * 60;
-            var m0 = /^(\d{1,2})[:h ]?(\d{2})?$/.exec(String(p.depart || '09:00').trim()), dep = m0 ? (+m0[1]) * 60 + (+(m0[2] || 0)) : 540;
+            var m0 = /^(\d{1,2})[:h ]?(\d{2})?$/.exec(String(p.depart || '09:00').trim()); if (!m0 || +m0[1] > 23 || +(m0[2] || 0) > 59) throw new Error('depart : une heure comme 09:00'); var dep = (+m0[1]) * 60 + (+(m0[2] || 0));
             var d = p.date ? new Date(String(p.date) + 'T12:00:00') : new Date(), a0 = r.line[0], sun = G.sunTimes(a0[0], a0[1], isNaN(d) ? new Date() : d);
             var arr = dep + Math.round((sec + pause) / 60), alertes = [];
             if (km > 40) alertes.push('Plus de 40 km en une journée : c’est très long pour des jeunes (même à vélo, à voir), à proposer à la réflexion du chef.');
@@ -339,6 +344,7 @@
   // Préparation à plusieurs (js/live.js) : applique la carte fusionnée sans changer d'outil, de vue ni de panneau
   function applyShared(o) {
     if (!o || o.app !== 'ScoutMap') return;
+    o = G.nettoyer(o);
     var rail = ['route', 'az', 'game'].indexOf(o.rail) >= 0 ? o.rail : 'route';
     if (rail !== S.mode) { var keepP = S.partage; loadProject(o, null, { keepView: true }); S.partage = keepP; if (keepP && keepP.pid) S.pid = keepP.pid; return; }
     if (typeof o.name === 'string' && o.name !== S.name) { S.name = o.name; $('#proj-name').value = S.name; }

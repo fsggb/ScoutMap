@@ -1504,7 +1504,7 @@
   var PKINDS = { texte: 'text', text: 'text', croix: 'cross', cross: 'cross', ligne: 'line', line: 'line', zone: 'polygon', polygone: 'polygon', polygon: 'polygon', cercle: 'circle', circle: 'circle', fleche: 'arrow', 'flèche': 'arrow', arrow: 'arrow', rectangle: 'rect', rect: 'rect' };
   function isPt(p) { return Array.isArray(p) && p.length >= 2 && isFinite(+p[0]) && isFinite(+p[1]) && Math.abs(+p[0]) <= 90 && Math.abs(+p[1]) <= 180; }
   function addProg(o) {
-    o = o || {}; var kind = PKINDS[String(o.type || o.kind || '').toLowerCase()]; if (!kind) throw new Error('type : texte, croix, ligne, zone, cercle, fleche ou rectangle');
+    o = o || {}; var cle = String(o.type || o.kind || '').toLowerCase(), kind = Object.prototype.hasOwnProperty.call(PKINDS, cle) ? PKINDS[cle] : null; if (!kind) throw new Error('type : texte, croix, ligne, zone, cercle, fleche ou rectangle');
     var pts = (Array.isArray(o.points) ? o.points : o.lat != null ? [[o.lat, o.lon]] : []).slice(0, 200).map(function (q) { return [+q[0], +q[1]]; });
     var need = { text: 1, cross: 1, circle: 1, line: 2, polygon: 3, arrow: 2, rect: 2 }[kind];
     if (pts.length < need || !pts.every(isPt)) throw new Error('points : au moins ' + need + ' point(s) [lat, lon] valides pour « ' + o.type + ' »');
@@ -1534,7 +1534,7 @@
     var c = 0; (D().shapes || []).forEach(function (x) { if (x.etape != null) { x.hidden = x.etape > k; c++; } });
     SM.persist(); render(); return { etapes: c, visibles_jusqua: k === Infinity ? 'toutes' : k };
   }
-  function removeProg(id) { var a = D().shapes, i = a.map(function (x) { return x.id; }).indexOf(id); if (i < 0) throw new Error('élément introuvable'); a.splice(i, 1); SELID = null; SM.persist(); render(); SM.renderLayerList(); return { retire: id }; }
+  function removeProg(id) { var a = D().shapes, i = a.map(function (x) { return String(x.id); }).indexOf(String(id)); if (i < 0) throw new Error('élément introuvable'); a.splice(i, 1); SELID = null; SM.persist(); render(); SM.renderLayerList(); return { retire: id }; }
   SM.game = { addProg: addProg, stepsInfo: stepsInfo, reveal: reveal, removeProg: removeProg, closeWizard: closeWizard, ready: ready, applyFx: applyFx, loadArt: loadArt, theme: function () { return themeById(D().theme); }, wizard: wizard, addLegend: addLegend, loadThemes: loadThemes, rightClick: rightClick, render: render, build: build, points: points, onTool: onTool, leave: leave, hint: hint, hintBtn: hintBtn, hintAction: hintAction, escape: escape,
     hasSel: function () { return !!SELID && !!shapeById(SELID); }, deleteSel: deleteSel, addAt: addAt };
   map.getContainer().classList.add('gt-select');

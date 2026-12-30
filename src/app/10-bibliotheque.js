@@ -15,7 +15,7 @@
     var box = $('#tracks-box'); if (box) box.hidden = !S.tracks.length;
     el.innerHTML = S.tracks.map(function (t) {
       var v = t.show !== false;
-      return '<li class="lrow' + (v ? '' : ' off') + '" data-k="t' + t.id + '"><button class="ibtn" data-a="vis" title="' + (v ? 'Masquer' : 'Afficher') + '" aria-label="Basculer">' + ic(v ? 'eye' : 'eye-off') + '</button><span class="lsw" style="background:' + t.color + '"></span>' +
+      return '<li class="lrow' + (v ? '' : ' off') + '" data-k="t' + t.id + '"><button class="ibtn" data-a="vis" title="' + (v ? 'Masquer' : 'Afficher') + '" aria-label="Basculer">' + ic(v ? 'eye' : 'eye-off') + '</button><span class="lsw" style="background:' + esc(t.color) + '"></span>' +
         '<div class="lmeta"><b class="lname" data-a="rename" title="Double-clic pour renommer">' + esc(t.name) + '</b><small>Trace importée · ' + G.fmtDist(G.pathLength(t.coords)) + '</small></div>' +
         '<button class="ibtn" data-a="zoom" title="Centrer la carte" aria-label="Centrer">' + ic('target') + '</button><button class="ibtn danger" data-a="del" title="Supprimer" aria-label="Supprimer">' + ic('trash') + '</button></li>';
     }).join('');
@@ -116,7 +116,7 @@
   }
   // affiche à côté du tracé en cours les itinéraires et azimuts d'un tracé enregistré
   function addFromData(o, pid) {
-    var src = [], n = 0, b = null;
+    o = G.nettoyer(o); var src = [], n = 0, b = null;
     if (pid) { if (pid === S.pid) return 0; S.layers = S.layers.filter(function (l) { return l.pid !== pid; }); }   // jamais deux fois le même travail
     var have = {}; ['route', 'az'].forEach(function (t) { have[traceSig(t, S[t])] = 1; }); S.layers.forEach(function (l) { have[traceSig(l.type, l.data)] = 1; });
     ['route', 'az'].forEach(function (t) { if (o && o[t] && !isEmpty(t, o[t])) src.push({ t: t, data: o[t], res: t === 'route' ? (o.res || null) : null }); });

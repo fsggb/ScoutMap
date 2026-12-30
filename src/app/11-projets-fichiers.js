@@ -37,13 +37,14 @@
     if (pd.res && pd.res.line) { var ln = pd.res.line.map(function (p) { return [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]; }); pd.res = Object.assign({}, pd.res, { line: ln.length > 4000 ? ln.filter(function (p, i) { return i % Math.ceil(ln.length / 4000) === 0 || i === ln.length - 1; }) : ln }); }
     list.push({ id: eid, name: projName(), updated: Date.now(), kinds: kinds, data: pd, partage: S.partage || undefined });
     list.sort(function (a, b) { return b.updated - a.updated; });
-    projStore(list.slice(0, 40));
+    projStore(list.slice(0, 400));   // la place du navigateur prévient bien avant (projStore) : aucun travail ne disparaît en silence
   }
   function safeName(s) { return (s || 'scoutmap').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'scoutmap'; }
   function b64e(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
   function loadProject(o, id, opts) {
     if (!o || o.app !== 'ScoutMap') throw new Error('Ce fichier n’est pas un travail ScoutMap.');
+    o = G.nettoyer(o);
     S.pid = id || nid(); S.name = o.name || ''; S.partage = o.partage || undefined; $('#proj-name').value = S.name;
     S.route = Object.assign(freshRoute(null, 1), o.route || {}); S.route.wps = (o.route && o.route.wps) || [];
     S.az = Object.assign(freshAz(null, 1), o.az || {}); S.az.pts = (o.az && o.az.pts) || [];
@@ -56,11 +57,11 @@
     });
     // tracés d'autres travaux affichés à côté : on reprend leur dernière version (sinon une copie ancienne s'imprimait en plus)
     (function () {
-      var refs = {}, lib = {}; projList().forEach(function (e) { lib[e.id] = e; });
+      var refs = {}, lib = {}; projList().forEach(function (e) { if (e && e.data) lib[e.id] = e; });
       var keep = S.layers.filter(function (l) { return !l.pid; });
       S.layers.forEach(function (l) { if (l.pid && l.pid !== S.pid && lib[l.pid]) refs[l.pid] = 1; });
       S.layers = keep;
-      Object.keys(refs).forEach(function (k) { var e = lib[k], d = e.data || {}; ['route', 'az'].forEach(function (t) {
+      Object.keys(refs).forEach(function (k) { var e = lib[k], d = G.nettoyer(e.data) || {}; ['route', 'az'].forEach(function (t) {
         if (!d[t] || isEmpty(t, Object.assign({ wps: [], pts: [] }, d[t]))) return;
         var x = Object.assign(FRESH[t](null, 1), d[t]); if (t === 'route') x.wps = d[t].wps || []; else x.pts = d[t].pts || []; x.id = nid();
         S.layers.push({ type: t, vis: true, data: x, res: t === 'route' && d.res && d.res.line ? d.res : null, pid: +k });
@@ -78,6 +79,7 @@
     showHome(false); setRail(rail); setTool(rail === 'game' ? 'game' : 'pan'); persist();
     syncNames();
     var first = (rail === 'route' || rail === 'az') && isEmpty(rail, S[rail]) ? S.layers.filter(function (l) { return l.type === rail; })[0] : null;
+    if (!(opts && opts.keepView)) hVide();   // « Annuler » ne doit pas ramener le tracé d'un autre travail dans celui-ci
     if (first) { activate(first.data.id); return; }
     var b = layerBounds(rail === 'route' ? 'route' : rail); if (!(opts && opts.keepView) && b && b.isValid && b.isValid()) fit(b, { padding: [70, 70], maxZoom: 16 });
   }
@@ -108,7 +110,8 @@
         html = html.split('assets/fsggb.png').join(lg);
         html = html.replace('<head>', '<head>\n<!-- Page ScoutMap (FSGGB) : tous les éléments du raid sont dans <script id="scoutmap-data"> (JSON). Ouvrez ce fichier dans ScoutMap (Fichier > Ouvrir) pour le modifier. -->');
         download(safeName(fname) + '.html', html, 'text/html');
-        toast('Page web enregistrée : elle s’ouvre dans n’importe quel navigateur, sans outils d’édition.');
+        var secret = data.game && (data.game.shapes || []).some(function (x) { return x.reponse || x.code; });
+        toast(secret ? 'Page web enregistrée. Attention : elle contient les réponses et les codes du jeu, gardez-la pour les chefs.' : 'Page web enregistrée : elle s’ouvre dans n’importe quel navigateur, sans outils d’édition.', secret ? { kind: 'warn', level: 'important' } : undefined);
       });
     }).catch(function (e) { toast('Export impossible : ' + (e.message || 'erreur')); });
   }
@@ -180,7 +183,7 @@
   }
   function sansInfos() { OVERS.forEach(function (k) { S.ov[k] = false; }); }
   function newProject(t) {
-    sansInfos(); applyLayers(); resetAll(false); S.pid = nid(); showHome(false); setRail(t);
+    sansInfos(); applyLayers(); resetAll(false); S.pid = nid(); showHome(false); setRail(t); hVide();
     if (t === 'game' && window.SM && SM.game && SM.game.wizard) SM.game.wizard();
     if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
   }

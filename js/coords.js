@@ -23,7 +23,9 @@
     var m, D = '(-?\\d{1,3}(?:\\.\\d+)?)';
     if (!/^(https?:\/\/|www\.|geo:|maps\.|google\.)/i.test(s.trim())) return null;
     if ((m = new RegExp('!3d' + D + '!4d' + D).exec(s))) return res(+m[1], +m[2], 'lien');          // point exact d'un lieu Google
-    if ((m = new RegExp('[?&](?:q|query|ll|daddr|destination|center|sll)=(?:loc:)?' + D + '\\s*,\\s*' + D).exec(s))) return res(+m[1], +m[2], 'lien');
+    if ((m = new RegExp('[?&](?:q|query|ll|daddr|destination|center|sll)=(?:loc:)?' + D + '(?:\\s*,\\s*|[+\\s]+)' + D).exec(s))) return res(+m[1], +m[2], 'lien');
+    // lieu écrit en degrés, minutes, secondes dans l'adresse : c'est lui qu'on veut, pas le centre de la vue
+    if ((m = /\/(?:place|search)\/([^/@?]*°[^/@?]*)/.exec(s))) { var dd = fromDegrees(m[1].replace(/\+/g, ' ')); if (dd) return res(dd.lat, dd.lon, 'lien'); }
     if ((m = new RegExp('/place/' + D + '\\s*,\\s*' + D).exec(s))) return res(+m[1], +m[2], 'lien');
     if ((m = new RegExp('/search/' + D + ',\\s*\\+?' + D).exec(s))) return res(+m[1], +m[2], 'lien');
     if ((m = new RegExp('@' + D + ',' + D).exec(s))) return res(+m[1], +m[2], 'lien');               // centre de la vue Google
@@ -53,7 +55,7 @@
     return { v: sign * v, h: h, parts: nums.length };
   }
   function fromDegrees(t) {
-    var s = t.trim().replace(/\s+/g, ' ');
+    var s = t.trim().replace(/\s+/g, ' ').replace(/^\((.*)\)$/, '$1').replace(/\b(?:latitude|longitude|lat|lon|lng|long)\b\s*[:=]?\s*/gi, '').replace(/\s+[-–]\s+(?=[NSEOW])/gi, ', ').trim();
     // séparation en deux moitiés : par « , » ou « ; » (si la virgule n'est pas décimale), ou par la lettre d'hémisphère
     var cands = [];
     var semi = s.split(/\s*;\s*/); if (semi.length === 2) cands.push(semi);
@@ -72,6 +74,7 @@
       var lat = a.v, lon = b.v;
       if (a.h && /[EOW]/.test(a.h) || b.h && /[NS]/.test(b.h)) { lat = b.v; lon = a.v; }
       else if (!a.h && !b.h && Math.abs(lat) > 90 && Math.abs(lon) <= 90) { lat = b.v; lon = a.v; }
+      else if (!a.h && !b.h && lat > -6 && lat < 10 && lon > 41 && lon < 52) { lat = b.v; lon = a.v; }   // « -0.57 44.84 » : longitude d'abord, c'est en France
       var r = res(lat, lon, a.parts > 1 || b.parts > 1 ? 'dms' : 'dd'); if (r) return r;
     }
     return null;
@@ -79,17 +82,16 @@
 
   // ----- Lambert 93 et UTM (mètres)
   function fromMetric(t) {
-    var s = t.trim().toUpperCase().replace(/[  ]/g, ' '), m;
-    // UTM : zone + bande éventuelle + est + nord
-    if ((m = /^(\d{1,2})\s*([C-X])?\s*[,;]?\s*E?\s*[:=]?\s*(\d{5,7}(?:[.,]\d+)?)\s*(?:M)?\s*[,;]?\s*N?\s*[:=]?\s*(\d{6,8}(?:[.,]\d+)?)\s*M?$/.exec(s))) {
-      var z = +m[1], band = m[2] || 'N', south = band !== 'N' && band < 'N';
-      if (z >= 1 && z <= 60) { var p = proj('+proj=utm +zone=' + z + (south ? ' +south' : '') + ' +datum=WGS84 +units=m +no_defs', num(m[3]), num(m[4])); if (p) return res(p.lat, p.lon, 'utm'); }
-    }
-    // Lambert 93 : X (100 000 à 1 300 000) et Y (6 000 000 à 7 200 000), avec ou sans « X= » « Y= », espaces des milliers acceptées
-    var c = s.replace(/(\d)\s(?=\d{3}\b)/g, '$1');
+    var s = t.trim().toUpperCase().replace(/\s+/g, ' '), m, c = s.replace(/(\d) (?=\d{3}\b)/g, '$1');   // c : sans les espaces des milliers
+    // Lambert 93 d'abord (X de 50 000 à 1 300 000, Y de 6 000 000 à 7 200 000) : « 842000 6519000 » serait sinon lu comme « zone UTM 8 »
     if ((m = /^(?:X\s*[:=]?\s*)?(\d{6,7}(?:[.,]\d+)?)\s*M?\s*[,;\s]\s*(?:Y\s*[:=]?\s*)?(\d{7}(?:[.,]\d+)?)\s*M?$/.exec(c))) {
       var x = num(m[1]), y = num(m[2]);
       if (x > 50000 && x < 1300000 && y > 6000000 && y < 7200000) { var q = proj(L93, x, y); if (q) return res(q.lat, q.lon, 'l93'); }
+    }
+    // UTM : zone + bande éventuelle + est + nord
+    if ((m = /^(\d{1,2})\s*([C-X])?\s*[,;]?\s*E?\s*[:=]?\s*(\d{5,7}(?:[.,]\d+)?)\s*(?:M)?\s*[,;]?\s*N?\s*[:=]?\s*(\d{6,8}(?:[.,]\d+)?)\s*M?$/.exec(/^\d{1,2}\s*[C-X]/.test(c) ? c : s))) {
+      var z = +m[1], band = m[2] || 'N', south = (band !== 'N' && band < 'N') || (band === 'S' && num(m[4]) > 5000000);   // « 40S … N 7 690 000 » : sud (La Réunion), pas la bande S
+      if (z >= 1 && z <= 60) { var p = proj('+proj=utm +zone=' + z + (south ? ' +south' : '') + ' +datum=WGS84 +units=m +no_defs', num(m[3]), num(m[4])); if (p) return res(p.lat, p.lon, 'utm'); }
     }
     return null;
   }

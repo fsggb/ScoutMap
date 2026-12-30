@@ -41,7 +41,7 @@ Après « ouvrir » Cartes IGN, ChatGDB utilise `api_commandes`, `api_inspecter`
 - `view.place` {query, zoom} ; `view.center` {lat, lon, zoom} ; `view.scale` {echelle} ; `view.fit` ; `map.base` {fond} ; `map.layers` {afficher, masquer} ; `map.grid` {type: none | l93 | km | utm | ll | game}.
 - `print.open` (ouvre la fenêtre d'impression pour la personne) ; `share.link` (lien du travail complet).
 - `embed.spec` {ids (bibliothèque, facultatif ; sinon le travail en cours), titre, legende, profil} : renvoie la balise artefact de type app à recopier telle quelle (elle contient la commande `embed.show` : aucune donnée dans l'adresse, comme pour les applications Craft). L'artefact montre seulement la carte avec les tracés choisis, chacun de sa couleur, et une légende (nom et distance). Rien n'est modifié dans le navigateur de la personne.
-- `route.add_spot` {query | coords | lat+lon, nom} : point seul (repère isolé) ; `app.point_style` {forme: pastille | croix | pointeur | point}.
+- `route.add_spot` {query | coords | lat+lon, nom} : point seul (repère isolé) ; `app.point_style` {forme: epingle | pastille | point}.
 
 ## Fonctions
 - Fonds : Plan IGN, photographies aériennes ; couches : courbes de niveau, ombrage, pentes, cadastre.

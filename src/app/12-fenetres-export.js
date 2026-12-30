@@ -151,6 +151,7 @@
   // ---------- Coordonnées au curseur ----------
   var lastLL = null;
   map.on('mousemove', function (e) { lastLL = e.latlng; showCoords(); });
+  map.on('moveend', function () { lastLL = null; showCoords(); });   // après une recherche, un lien ou un zoom : le centre, pas l'ancien point
   function showCoords() { var p = lastLL || map.getCenter(); $('#coords').textContent = G.formatCoord('wgs', p.lat, p.lng); }
   $('#coords').addEventListener('click', function () {
     var t = this.textContent;

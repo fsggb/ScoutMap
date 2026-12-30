@@ -22,8 +22,10 @@ self.addEventListener('install', function (e) {
       while ((m = re.exec(html))) { try { const u = new URL(m[1], base).href; if (u.indexOf(base) === 0 || EXT.test(u) || SCOUTHUB.test(u)) urls.push(u); } catch (er) { /* ignoré */ } }
     } catch (er) { throw new Error('installation remise à la prochaine visite'); }
     urls = Array.from(new Set(urls)); const nous = function (u) { return u.indexOf(base) === 0; };
-    // Nos fichiers : tous, ou rien. S'il en manque un, l'ancienne version reste en place et l'on réessaiera à la prochaine visite.
-    await Promise.all(urls.filter(nous).map(function (u) { return ajouter(cache, u); }));
+    // Pages, scripts et styles : tous, ou rien. S'il en manque un, l'ancienne version reste en place et l'on réessaiera à la prochaine visite.
+    // Le reste (images…) n'empêche jamais l'installation : une image absente ne doit pas priver du hors connexion.
+    const vital = function (u) { return !/\/(ScoutHub|intranet)\//.test(u) && (u === base || /\.(html|js|css)$/.test(u.split('?')[0])); };
+    await Promise.all(urls.filter(nous).map(function (u) { const a = ajouter(cache, u); return vital(u) ? a : a.catch(function () { /* facultatif */ }); }));
     // Ceux des autres sites (polices…) viennent quand ils peuvent, sans retarder la nôtre
     urls.filter(function (u) { return !nous(u); }).forEach(function (u) { ajouter(cache, u).catch(function () { /* facultatif */ }); });
     await self.skipWaiting();
@@ -32,7 +34,7 @@ self.addEventListener('install', function (e) {
 
 // Avec son numéro de version, un fichier est toujours le bon ; les autres (bibliothèques, images) sont seulement revérifiés, le serveur répond « inchangé ».
 function ajouter(cache, u) {
-  return borner(new Request(u, { cache: u.indexOf(self.registration.scope) === 0 ? 'no-cache' : 'default' }), 60000).then(function (r) { if (r.ok) return cache.put(u, r); });
+  return borner(new Request(u, { cache: u.indexOf(self.registration.scope) === 0 ? 'no-cache' : 'default' }), 60000).then(function (r) { if (!r.ok) throw new Error('fichier absent : ' + u); return cache.put(u, r); });
 }
 let vues = 0;
 async function garderVue(url, r) {

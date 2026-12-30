@@ -224,7 +224,10 @@
     if (!currentProfile) { simClose(); return; }
     if (currentProfile !== SIM.prof) { SIM.playing = false; cancelAnimationFrame(SIM.raf); traceFin(); simPrepare(currentProfile); SIM.pos = 0; simBtn(); simRender(false); }
   }
-  $('#sim-play').addEventListener('click', simPlay);
+  $('#sim-play').addEventListener('click', function () {
+    if (!SIM.playing && window.SM3D && SM3D.actif() && window.innerWidth <= 760 && S.panelOpen) togglePanel();   // sur téléphone, toute la place pour le survol
+    simPlay();
+  });
   $('#sim-restart').addEventListener('click', function () { SIM.pos = 0; simRender(true); });
   $('#sim-close').addEventListener('click', function () { simClose(); });
   $('#sim-slider').addEventListener('input', function () { SIM.pos = this.value / 1000 * SIM.tot; simRender(true); });

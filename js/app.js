@@ -67,7 +67,7 @@
   try {
     var raw = localStorage.getItem(KEY), old = false;
     if (!raw) { raw = localStorage.getItem('scoutmap.v2') || localStorage.getItem('scoutmap.v1'); old = true; }
-    var saved = JSON.parse(raw || 'null');
+    var saved = G.nettoyer(JSON.parse(raw || 'null'));
     if (saved) {
       if (old) { delete saved.detail; delete saved.snap; if (saved.speed === 4) delete saved.speed; }
       ['route', 'az', 'meas', 'game', 'vis', 'ov', 'gameStyle', 'grid'].forEach(function (k) { if (saved[k]) Object.assign(S[k], saved[k]); });
@@ -127,6 +127,7 @@
     if (H.lastSnap && now - H.lastT > 500) { H.undo.push(H.lastSnap); if (H.undo.length > 60) H.undo.shift(); }
     H.redo = []; H.lastT = now; H.lastKey = k; H.lastSnap = hSnap(); hButtons();
   }
+  function hVide() { H.undo = []; H.redo = []; H.lastKey = hKey(); H.lastSnap = hSnap(); H.lastT = 0; hButtons(); }
   function hSuite() { H.lastT = Date.now(); }   // ce qui suit complète l'étape précédente (un point ramené sur le chemin s'annule en une fois)
   var saveTimer;
   function persist() {
@@ -696,7 +697,7 @@
     }).catch(function (er) {
       cell.t = Date.now();
       if (window.console) console.warn('Points d’eau :', er && er.message);
-      if (!wtWarned) { wtWarned = true; toast('Points d’eau potable indisponibles (OpenStreetMap) — ' + ((er && er.message) || 'pas de réponse') + '. Nouvel essai en déplaçant la carte.'); }
+      if (!wtWarned && ovOn('water')) { wtWarned = true; toast('Points d’eau potable indisponibles pour le moment (OpenStreetMap). Nouvel essai en déplaçant la carte.'); }
     }).then(function () { delete WT.pend[key]; }));
   }
   function wtDraw(target, bounds, zoom) {
@@ -771,6 +772,7 @@
       if (window.SM3D && SM3D.actif()) redessiner(S.base);
     }, 1500);
   });
+  var credits3d = [];
   function applyLayers() {
     if (S.base === 'scan25' && !SCAN25.cfg) S.base = 'plan';
     var relief = window.SM3D && SM3D.actif();
@@ -781,6 +783,10 @@
       if (on) { if (!map.hasLayer(tiles[k])) tiles[k].addTo(map); } else if (map.hasLayer(tiles[k]) && tiles[k] !== fondVu) map.removeLayer(tiles[k]);
     });
     poserFond(relief ? null : tiles[S.base]);
+    // en relief les couches Leaflet sont retirées : leurs crédits (obligatoires) restent affichés
+    credits3d.forEach(function (a) { attrCtl.removeAttribution(a); });
+    credits3d = !relief ? [] : Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base ? k === S.base : ovOn(k); }).map(function (k) { return tiles[k] && tiles[k].options.attribution; }).filter(Boolean);
+    credits3d.forEach(function (a) { attrCtl.addAttribution(a); });
     $$('#base-grid button').forEach(function (b) { b.classList.toggle('on', b.dataset.base === S.base); });
     $$('#ov-grid button').forEach(function (b) { b.classList.toggle('on', ovOn(b.dataset.ov)); b.hidden = S.base === 'scan25' && !!SCAN_HAS[b.dataset.ov]; });
     $('#ov-scan-note').hidden = S.base !== 'scan25';
@@ -1355,7 +1361,8 @@
   /* ==== src/app/06-profil-lieux.js : altitudes, profil, noms de lieux ==== */
   // ---------- Altimétrie & profil ----------
   function lineKey(line) {
-    return line.length + ':' + line[0].join(',') + ':' + line[Math.floor(line.length / 2)].join(',') + ':' + line[line.length - 1].join(',');
+    var h = 5381, i, p; for (i = 0; i < line.length; i++) { p = line[i]; h = (h * 33 + Math.round(p[0] * 1e6)) | 0; h = (h * 33 + Math.round(p[1] * 1e6)) | 0; }   // tous les points comptent : en déplacer un seul change le profil
+    return line.length + ':' + line[0].join(',') + ':' + line[line.length - 1].join(',') + ':' + h;
   }
   function fetchElev(points) {
     var chunks = [], i;
@@ -1364,8 +1371,9 @@
       var url = GP + '/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&zonly=true&lon=' +
         encodeURIComponent(c.map(function (p) { return p.lon.toFixed(5); }).join('|')) + '&lat=' +
         encodeURIComponent(c.map(function (p) { return p.lat.toFixed(5); }).join('|'));
-      return fetch(url).then(function (r) { if (!r.ok) throw new Error('Altimétrie indisponible (' + r.status + ')'); return r.json(); })
-        .then(function (j) { return j.elevations; });
+      return fetchD(url).then(function (r) { if (!r.ok) throw new Error('altitude'); return r.json(); })
+        .then(function (j) { if (!j || !Array.isArray(j.elevations)) throw new Error('altitude'); return j.elevations; })
+        .catch(function () { throw new Error('Altitude indisponible pour l’instant : le service de l’IGN ne répond pas.'); });
     })).then(function (parts) { return [].concat.apply([], parts); });
   }
   // Temps de marche indicatif : vitesse de Tobler selon la pente, ramenée à l'allure choisie (5 km/h à plat par défaut).
@@ -1392,7 +1400,7 @@
     return { asc: asc, desc: desc, min: Math.min.apply(null, z), max: Math.max.apply(null, z), up: up, down: down };
   }
   function profileFor(line, knownEle) {
-    var key = lineKey(line);
+    var key = lineKey(line) + (knownEle ? 'e' : '');
     if (RT.elevCache[key]) return Promise.resolve(RT.elevCache[key]);
     var len = G.pathLength(line), n = Math.max(30, Math.min(300, Math.round(len / 40)));
     var pts = G.resample(line, n), p;
@@ -1400,15 +1408,16 @@
       var cum = G.cumDist(line);
       p = Promise.resolve(pts.map(function (q) {
         var j = 0; while (j < cum.length - 1 && cum[j] < q.d) j++;
-        var v = knownEle[j]; return v == null ? 0 : v;
+        return knownEle[j];
       }));
     } else p = fetchElev(pts);
     return p.then(function (zs) {
-      var last = null;
+      // altitude manquante (hors zone, balise absente) : reliée en pente régulière entre les deux voisines connues, jamais mise à 0
+      var su = []; pts.forEach(function (q, i) { var v = zs[i]; if (v != null && isFinite(v) && v > -500) { q.z = +v; su.push(i); } else q.z = null; });
+      if (!su.length) throw new Error('Altitude inconnue à cet endroit.');
       pts.forEach(function (q, i) {
-        var v = zs[i];
-        if (v == null || v < -500) v = last == null ? 0 : last;
-        q.z = v; last = v;
+        if (q.z != null) return; var a = -1, b = -1; su.forEach(function (k) { if (k < i) a = k; else if (b < 0) b = k; });
+        q.z = a < 0 ? pts[b].z : b < 0 ? pts[a].z : pts[a].z + (pts[b].z - pts[a].z) * (q.d - pts[a].d) / Math.max(1e-6, pts[b].d - pts[a].d);
       });
       var res = Object.assign({ pts: pts }, analyse(pts));
       RT.elevCache[key] = res; return res;
@@ -1787,8 +1796,11 @@
     var hasDirect = d.wps.some(function (x) { return x.direct; });
     var r = hasDirect ? bestBlockOrder(d.wps, loopOf(d)) : bestOrder(d.wps, loopOf(d));
     if (r.gain < 0.002) return;
-    var ws = d.wps; d.wps = r.order.map(function (k) { return ws[k]; });
-    if (r.flags) d.wps.forEach(function (x, k) { if (r.flags[k]) x.direct = true; else delete x.direct; });
+    var ws = d.wps, azs = ws.map(function (x) { return !!x.az; }); d.wps = r.order.map(function (k) { return ws[k]; });
+    if (r.flags) d.wps.forEach(function (x, k) {   // l'azimut suit le tronçon (porté par le plus lointain des deux points), pas le point
+      if (r.flags[k]) x.direct = true; else delete x.direct;
+      if (r.flags[k] && azs[Math.max(r.order[k - 1], r.order[k])]) x.az = true; else delete x.az;
+    });
     renderRouteMarkers(); renderWpList(); computeRoute(); persist();
     var at = focus ? d.wps.indexOf(focus) : -1; if (at >= 0) select('route', at, true);
     toast(hasDirect ? 'Ordre de passage optimisé : les points reliés en ligne droite restent groupés.' : 'Ordre de passage optimisé : boucle la plus courte par les points choisis.');
@@ -1816,14 +1828,14 @@
       m.bindTooltip(esc(q.name || 'Point ' + (i + 1)), { direction: 'top', offset: [0, -14] });
       m.on('dragend', function () { var c = m.getLatLng(); q.lat = c.lat; q.lng = undefined; delete q.lng; q.lon = c.lng; renderRouteMarkers(); persist(); });
       m.on('contextmenu', function (e) { L.DomEvent.stop(e); showCtx(e.originalEvent.clientX, e.originalEvent.clientY, [
-        { t: 'Renommer…', i: 'edit', a: function () { var inp = $('#spots input[data-id="' + q.id + '"]'); if (inp) { showSub(null); inp.focus(); inp.select(); } } },
+        { t: 'Renommer…', i: 'edit', a: function () { var inp = $('#spots input[data-id="' + esc(q.id) + '"]'); if (inp) { showSub(null); inp.focus(); inp.select(); } } },
         { t: 'Copier les coordonnées', i: 'copy', a: function () { copyCoords([q.lat, q.lon]); } },
         { t: 'Supprimer ce point', i: 'trash', danger: true, a: function () { removeSpot(q.id); } }]); });
       spotMarkers.push(m);
     });
     var box = $('#spots-box'); if (!box) return; box.hidden = !sp.length; $('#spot-count').textContent = sp.length ? '(' + sp.length + ')' : '';
     $('#spots').innerHTML = sp.map(function (q, i) {
-      return '<li><span class="badge via spot">P' + (i + 1) + '</span><div class="wp-main"><input class="wp-name" data-id="' + q.id + '" value="' + esc(q.name || '') + '" placeholder="Point ' + (i + 1) + '" aria-label="Nom du point seul"><small>' + esc(fmtP([q.lat, q.lon])) + '</small></div><button class="ibtn danger" data-del="' + q.id + '" title="Retirer ce point" aria-label="Retirer">' + ic('x') + '</button></li>';
+      return '<li><span class="badge via spot">P' + (i + 1) + '</span><div class="wp-main"><input class="wp-name" data-id="' + q.id + '" value="' + esc(q.name || '') + '" placeholder="Point ' + (i + 1) + '" aria-label="Nom du point seul"><small>' + esc(fmtP([q.lat, q.lon])) + '</small></div><button class="ibtn danger" data-del="' + esc(q.id) + '" title="Retirer ce point" aria-label="Retirer">' + ic('x') + '</button></li>';
     }).join('');
   }
   (function spotEvents() {
@@ -1923,9 +1935,9 @@
   function removeWp(i) { S.route.wps.splice(i, 1); normDirect(); if (SEL && SEL.k === 'route') SEL = null; renderRouteMarkers(); computeRoute(); persist(); }
   function reverseRoute() {
     var w = S.route.wps; if (w.length < 2) { toast('Posez au moins deux points pour inverser le sens.'); return; }
-    var n0 = w.length, fl = w.map(function (x) { return !!x.direct; }), lp = loopOf(S.route);
+    var n0 = w.length, fl = w.map(function (x) { return x.direct ? (x.az ? 'az' : 'direct') : ''; }), lp = loopOf(S.route);
     S.route.wps = lp ? [w[0]].concat(w.slice(1).reverse()) : w.reverse();
-    S.route.wps.forEach(function (x, k) { var f = k < 1 ? false : lp ? (k >= 2 && fl[n0 - k + 1]) : fl[n0 - k]; if (f) x.direct = true; else delete x.direct; });
+    S.route.wps.forEach(function (x, k) { var f = k < 1 ? '' : lp ? (k >= 2 && fl[n0 - k + 1]) : fl[n0 - k]; if (f) x.direct = true; else delete x.direct; if (f === 'az') x.az = true; else delete x.az; });
     select(null); renderRouteMarkers(); computeRoute(); persist();
     toast('Sens du parcours inversé.');
   }
@@ -2037,7 +2049,8 @@
       }).catch(function (e) {
         if (tok !== RT.rtTok) return;
         if (e && e.leg != null && /no path|Erreur 4|introuvable|impossible/i.test(e.message || '') && rescueLeg(e.leg, w, tok)) return;
-        var emsg = 'Itinéraire impossible : ' + (e.message || 'service indisponible') + '. Rapprochez les points d’une route ou d’un chemin.';
+        var loin = /no path|Erreur 4|introuvable|impossible/i.test((e && e.message) || '');
+        var emsg = loin ? 'Itinéraire impossible : aucun chemin ne relie ces points. Rapprochez-les d’une route ou d’un chemin.' : 'Itinéraire impossible pour l’instant : le service de calcul de l’IGN ne répond pas. Réessayez dans un moment, ou reliez les points en ligne droite.';
         setRouteStatus(emsg, true); toast(emsg);
         refreshProfile();
       });
@@ -2058,11 +2071,17 @@
   /* ==== src/app/08-calcul-itineraire.js : calcul de l'itinéraire par tronçons (Géoplateforme), secours, alertes ==== */
   // ----- Calcul par tronçons (un appel par couple de repères) : aucun nombre maximal d'étapes, et un seul tronçon à recalculer quand on déplace un point.
   // ----- Secours : un point tombé au milieu d'un champ (ou loin de tout chemin) est ramené sur le village ou hameau à moins de 100 m, sinon sur le chemin le plus proche.
+  // Demande avec un délai : un service qui ne répond plus ne doit jamais bloquer les demandes suivantes
+  function fetchD(url, ms) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 15000);
+    return fetch(url, { signal: ctl.signal }).then(function (r) { return r.text().then(function (x) { clearTimeout(t); return { ok: r.ok, status: r.status, json: function () { return Promise.resolve().then(function () { return JSON.parse(x); }); } }; }); })
+      .catch(function (e) { clearTimeout(t); throw e; });
+  }
   function nearestRoadPoint(lat, lon, radius) {
     radius = radius || 400;
     var url = GP + '/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:troncon_de_route&OUTPUTFORMAT=application/json&COUNT=' + (radius > 600 ? 250 : 60) + '&CQL_FILTER=' +
       encodeURIComponent('DWITHIN(geometrie,POINT(' + lat.toFixed(6) + ' ' + lon.toFixed(6) + '),' + radius + ',meters)');
-    return fetch(url).then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) {
+    return fetchD(url).then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) {
       var best = null, bd = Infinity, here = L.latLng(lat, lon);
       (j.features || []).forEach(function (f) {
         var g = f.geometry; if (!g) return;
@@ -2130,7 +2149,9 @@
     while (legBusy < 4 && legQueue.length) {
       (function (task) {
         legBusy++;
-        task().then(function () { legBusy--; pumpLegs(); }, function () { legBusy--; pumpLegs(); });
+        // une demande qui traîne laisse sa place au bout de 4 s : les tronçons suivants n'attendent pas derrière elle
+        var rendue = false, rendre = function () { if (rendue) return; rendue = true; clearTimeout(t); legBusy--; pumpLegs(); }, t = setTimeout(rendre, 4000);
+        task().then(rendre, rendre);
       })(legQueue.shift());
     }
   }
@@ -2168,14 +2189,14 @@
       runLeg(function () {
         var tries = 0;
         function go() {
-          return fetch(url).then(function (r) {
+          return fetchD(url).then(function (r) {
             return r.json().then(function (j) { if (!r.ok || j.error) throw new Error((j.error && j.error.message) || j.message || 'Erreur ' + r.status); return j; });
           }).then(function (j) {
             var ps = j.portions || [], m = ps.length < 2 ? ps[0] : { start: ps[0].start, end: ps[ps.length - 1].end, distance: 0, duration: 0, steps: [] };
             if (ps.length >= 2) ps.forEach(function (q) { m.distance += q.distance || 0; m.duration += q.duration || 0; m.steps = m.steps.concat(q.steps || []); });
             if (!m) m = { start: pf(a), end: pf(b), distance: j.distance, duration: j.duration, steps: [] };
             resolve({ line: j.geometry.coordinates.map(function (q) { return [q[1], q[0]]; }), dist: j.distance, dur: j.duration, portion: m, relaxed: !!relaxed });
-          }).catch(function (e) { if (++tries < 5 && !/Erreur 4|introuvable|impossible|no path/i.test(e.message || '')) return new Promise(function (r) { setTimeout(r, 700 * tries); }).then(go); throw e; });
+          }).catch(function (e) { if (e && e.name === 'AbortError') throw new Error('impossible : délai dépassé'); if (++tries < 5 && !/Erreur 4|introuvable|impossible|no path/i.test(e.message || '')) return new Promise(function (r) { setTimeout(r, 700 * tries); }).then(go); throw e; });
         }
         return go().catch(function (e) {
           delete legCache[key];
@@ -2671,7 +2692,7 @@
     var box = $('#tracks-box'); if (box) box.hidden = !S.tracks.length;
     el.innerHTML = S.tracks.map(function (t) {
       var v = t.show !== false;
-      return '<li class="lrow' + (v ? '' : ' off') + '" data-k="t' + t.id + '"><button class="ibtn" data-a="vis" title="' + (v ? 'Masquer' : 'Afficher') + '" aria-label="Basculer">' + ic(v ? 'eye' : 'eye-off') + '</button><span class="lsw" style="background:' + t.color + '"></span>' +
+      return '<li class="lrow' + (v ? '' : ' off') + '" data-k="t' + t.id + '"><button class="ibtn" data-a="vis" title="' + (v ? 'Masquer' : 'Afficher') + '" aria-label="Basculer">' + ic(v ? 'eye' : 'eye-off') + '</button><span class="lsw" style="background:' + esc(t.color) + '"></span>' +
         '<div class="lmeta"><b class="lname" data-a="rename" title="Double-clic pour renommer">' + esc(t.name) + '</b><small>Trace importée · ' + G.fmtDist(G.pathLength(t.coords)) + '</small></div>' +
         '<button class="ibtn" data-a="zoom" title="Centrer la carte" aria-label="Centrer">' + ic('target') + '</button><button class="ibtn danger" data-a="del" title="Supprimer" aria-label="Supprimer">' + ic('trash') + '</button></li>';
     }).join('');
@@ -2772,7 +2793,7 @@
   }
   // affiche à côté du tracé en cours les itinéraires et azimuts d'un tracé enregistré
   function addFromData(o, pid) {
-    var src = [], n = 0, b = null;
+    o = G.nettoyer(o); var src = [], n = 0, b = null;
     if (pid) { if (pid === S.pid) return 0; S.layers = S.layers.filter(function (l) { return l.pid !== pid; }); }   // jamais deux fois le même travail
     var have = {}; ['route', 'az'].forEach(function (t) { have[traceSig(t, S[t])] = 1; }); S.layers.forEach(function (l) { have[traceSig(l.type, l.data)] = 1; });
     ['route', 'az'].forEach(function (t) { if (o && o[t] && !isEmpty(t, o[t])) src.push({ t: t, data: o[t], res: t === 'route' ? (o.res || null) : null }); });
@@ -2936,13 +2957,14 @@
     if (pd.res && pd.res.line) { var ln = pd.res.line.map(function (p) { return [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]; }); pd.res = Object.assign({}, pd.res, { line: ln.length > 4000 ? ln.filter(function (p, i) { return i % Math.ceil(ln.length / 4000) === 0 || i === ln.length - 1; }) : ln }); }
     list.push({ id: eid, name: projName(), updated: Date.now(), kinds: kinds, data: pd, partage: S.partage || undefined });
     list.sort(function (a, b) { return b.updated - a.updated; });
-    projStore(list.slice(0, 40));
+    projStore(list.slice(0, 400));   // la place du navigateur prévient bien avant (projStore) : aucun travail ne disparaît en silence
   }
   function safeName(s) { return (s || 'scoutmap').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'scoutmap'; }
   function b64e(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
   function loadProject(o, id, opts) {
     if (!o || o.app !== 'ScoutMap') throw new Error('Ce fichier n’est pas un travail ScoutMap.');
+    o = G.nettoyer(o);
     S.pid = id || nid(); S.name = o.name || ''; S.partage = o.partage || undefined; $('#proj-name').value = S.name;
     S.route = Object.assign(freshRoute(null, 1), o.route || {}); S.route.wps = (o.route && o.route.wps) || [];
     S.az = Object.assign(freshAz(null, 1), o.az || {}); S.az.pts = (o.az && o.az.pts) || [];
@@ -2955,11 +2977,11 @@
     });
     // tracés d'autres travaux affichés à côté : on reprend leur dernière version (sinon une copie ancienne s'imprimait en plus)
     (function () {
-      var refs = {}, lib = {}; projList().forEach(function (e) { lib[e.id] = e; });
+      var refs = {}, lib = {}; projList().forEach(function (e) { if (e && e.data) lib[e.id] = e; });
       var keep = S.layers.filter(function (l) { return !l.pid; });
       S.layers.forEach(function (l) { if (l.pid && l.pid !== S.pid && lib[l.pid]) refs[l.pid] = 1; });
       S.layers = keep;
-      Object.keys(refs).forEach(function (k) { var e = lib[k], d = e.data || {}; ['route', 'az'].forEach(function (t) {
+      Object.keys(refs).forEach(function (k) { var e = lib[k], d = G.nettoyer(e.data) || {}; ['route', 'az'].forEach(function (t) {
         if (!d[t] || isEmpty(t, Object.assign({ wps: [], pts: [] }, d[t]))) return;
         var x = Object.assign(FRESH[t](null, 1), d[t]); if (t === 'route') x.wps = d[t].wps || []; else x.pts = d[t].pts || []; x.id = nid();
         S.layers.push({ type: t, vis: true, data: x, res: t === 'route' && d.res && d.res.line ? d.res : null, pid: +k });
@@ -2977,6 +2999,7 @@
     showHome(false); setRail(rail); setTool(rail === 'game' ? 'game' : 'pan'); persist();
     syncNames();
     var first = (rail === 'route' || rail === 'az') && isEmpty(rail, S[rail]) ? S.layers.filter(function (l) { return l.type === rail; })[0] : null;
+    if (!(opts && opts.keepView)) hVide();   // « Annuler » ne doit pas ramener le tracé d'un autre travail dans celui-ci
     if (first) { activate(first.data.id); return; }
     var b = layerBounds(rail === 'route' ? 'route' : rail); if (!(opts && opts.keepView) && b && b.isValid && b.isValid()) fit(b, { padding: [70, 70], maxZoom: 16 });
   }
@@ -3007,7 +3030,8 @@
         html = html.split('assets/fsggb.png').join(lg);
         html = html.replace('<head>', '<head>\n<!-- Page ScoutMap (FSGGB) : tous les éléments du raid sont dans <script id="scoutmap-data"> (JSON). Ouvrez ce fichier dans ScoutMap (Fichier > Ouvrir) pour le modifier. -->');
         download(safeName(fname) + '.html', html, 'text/html');
-        toast('Page web enregistrée : elle s’ouvre dans n’importe quel navigateur, sans outils d’édition.');
+        var secret = data.game && (data.game.shapes || []).some(function (x) { return x.reponse || x.code; });
+        toast(secret ? 'Page web enregistrée. Attention : elle contient les réponses et les codes du jeu, gardez-la pour les chefs.' : 'Page web enregistrée : elle s’ouvre dans n’importe quel navigateur, sans outils d’édition.', secret ? { kind: 'warn', level: 'important' } : undefined);
       });
     }).catch(function (e) { toast('Export impossible : ' + (e.message || 'erreur')); });
   }
@@ -3079,7 +3103,7 @@
   }
   function sansInfos() { OVERS.forEach(function (k) { S.ov[k] = false; }); }
   function newProject(t) {
-    sansInfos(); applyLayers(); resetAll(false); S.pid = nid(); showHome(false); setRail(t);
+    sansInfos(); applyLayers(); resetAll(false); S.pid = nid(); showHome(false); setRail(t); hVide();
     if (t === 'game' && window.SM && SM.game && SM.game.wizard) SM.game.wizard();
     if (isMobile()) { S.panelOpen = false; applyPanel(); persist(); }
   }
@@ -3254,6 +3278,7 @@
   // ---------- Coordonnées au curseur ----------
   var lastLL = null;
   map.on('mousemove', function (e) { lastLL = e.latlng; showCoords(); });
+  map.on('moveend', function () { lastLL = null; showCoords(); });   // après une recherche, un lien ou un zoom : le centre, pas l'ancien point
   function showCoords() { var p = lastLL || map.getCenter(); $('#coords').textContent = G.formatCoord('wgs', p.lat, p.lng); }
   $('#coords').addEventListener('click', function () {
     var t = this.textContent;
@@ -3481,7 +3506,7 @@
     var ul = $('#suggest');
     ul.innerHTML = qItems.length ? qItems.map(function (it, i) {
       return '<li role="option" data-i="' + i + '"' + (i === qAct ? ' class="act"' : '') + '><span class="sg-ic">' + ic(it.k) + '</span><span class="sg-body"><span class="sg-t">' + esc(it.t) + '</span>' + (it.s ? '<span class="sg-s">' + esc(it.s) + '</span>' : '') + '</span></li>';
-    }).join('') : '<li class="none">Aucun résultat</li>';
+    }).join('') : '<li class="none">' + (geoSearch.panne ? 'La recherche ne répond pas pour l’instant : réessayez dans un moment.' : 'Aucun résultat') + '</li>';
     ul.hidden = false;
   }
   // Recherche : les index « lieux » et « adresses » sont interrogés séparément (l'index combiné de la Géoplateforme est parfois très lent), avec délai maximal.
@@ -3490,10 +3515,10 @@
       var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 9000);
       if (signal) signal.addEventListener('abort', function () { ctl.abort(); });
       return fetch(GP + '/geocodage/search?q=' + encodeURIComponent(q) + '&index=' + ix + '&limit=' + limit, { signal: ctl.signal })
-        .then(function (r) { return r.ok ? r.json() : { features: [] }; }).then(function (j) { clearTimeout(to); return j.features || []; })
-        .catch(function (e) { clearTimeout(to); if (signal && signal.aborted) throw e; return []; });
+        .then(function (r) { if (!r.ok) throw new Error('recherche'); return r.json(); }).then(function (j) { clearTimeout(to); return j.features || []; })
+        .catch(function (e) { clearTimeout(to); if (signal && signal.aborted) throw e; return null; });
     }
-    return Promise.all([one('poi'), one('address')]).then(function (r) { return r[0].concat(r[1]).slice(0, limit); });
+    return Promise.all([one('poi'), one('address')]).then(function (r) { geoSearch.panne = !r[0] && !r[1]; return (r[0] || []).concat(r[1] || []).slice(0, limit); });
   }
   $('#q').addEventListener('input', function () {
     var v = this.value.trim(); clearTimeout(qTimer);
@@ -3771,7 +3796,10 @@
     if (!currentProfile) { simClose(); return; }
     if (currentProfile !== SIM.prof) { SIM.playing = false; cancelAnimationFrame(SIM.raf); traceFin(); simPrepare(currentProfile); SIM.pos = 0; simBtn(); simRender(false); }
   }
-  $('#sim-play').addEventListener('click', simPlay);
+  $('#sim-play').addEventListener('click', function () {
+    if (!SIM.playing && window.SM3D && SM3D.actif() && window.innerWidth <= 760 && S.panelOpen) togglePanel();   // sur téléphone, toute la place pour le survol
+    simPlay();
+  });
   $('#sim-restart').addEventListener('click', function () { SIM.pos = 0; simRender(true); });
   $('#sim-close').addEventListener('click', function () { simClose(); });
   $('#sim-slider').addEventListener('input', function () { SIM.pos = this.value / 1000 * SIM.tot; simRender(true); });
@@ -4223,15 +4251,20 @@
   var PILOT = (function () {
     var MODES = { chemin: 'route', route: 'route', droite: 'direct', direct: 'direct', azimut: 'az', az: 'az' };
     function num(v, nom) { var n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); if (!isFinite(n)) throw new Error('« ' + nom + ' » doit être un nombre'); return n; }
+    function lieu(la, lo, nom) { var q = G.pointOk(num(la, 'lat'), num(lo, 'lon')); if (!q) throw new Error('coordonnées hors du monde : lat entre -90 et 90, lon entre -180 et 180'); return { lat: q[0], lon: q[1], name: nom || '' }; }
+    function zoomOk(v, def) { return v == null ? def : Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), num(v, 'zoom'))); }
+    function couches(v) {
+      return [].concat(v == null ? [] : v).join(',').split(/[\s,;]+/).filter(Boolean).map(function (k) { if (OVERS.indexOf(k) < 0) throw new Error('couche inconnue : ' + k + ' (choix : ' + OVERS.join(', ') + ')'); return k; });
+    }
     function needRoute() { if (S.mode !== 'route') { showHome(false); setRail('route'); } }
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     // position à partir de {lat, lon}, {coords: « texte »} (tous formats, liens Google Maps…) ou {query: « lieu »}
     function where(p) {
-      if (p && p.lat != null && p.lon != null) return Promise.resolve({ lat: num(p.lat, 'lat'), lon: num(p.lon, 'lon'), name: p.name || '' });
+      if (p && p.lat != null && p.lon != null) { try { return Promise.resolve(lieu(p.lat, p.lon, p.name)); } catch (e) { return Promise.reject(e); } }
       var txt = String((p && (p.coords || p.query || p.lieu)) || '').trim(); if (!txt) return Promise.reject(new Error('indiquez lat et lon, coords ou query'));
       var c = window.SMCoords && SMCoords.parse(txt); if (c) return Promise.resolve({ lat: c.lat, lon: c.lon, name: p.name || '' });
       return geoSearch(txt.slice(0, 120), 1).then(function (fs) {
-        var f = fs[0]; if (!f || !f.geometry) throw new Error('lieu introuvable : ' + txt);
+        var f = fs[0]; if (!f || !f.geometry) throw new Error(geoSearch.panne ? 'la recherche de lieux ne répond pas : réessayez dans un moment' : 'lieu introuvable : ' + txt);
         var pr = f.properties || {}; return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name: p.name || String(pr.toponym || pr.name || pr.label || txt).slice(0, 80) };
       });
     }
@@ -4331,15 +4364,15 @@
           return { id: id, affiche: libShown(id) };
         } },
       { id: 'view.place', label: 'Centrer la carte sur un lieu, une adresse, des coordonnées ou un lien Google Maps', location: 'Affichage', params: { query: 'texte', zoom: 'nombre (facultatif, 14 par défaut)' },
-        run: function (p) { return where(p).then(function (g) { showHome(false); map.setView([g.lat, g.lon], p.zoom == null ? 14 : num(p.zoom, 'zoom'), { animate: false }); return { lat: g.lat, lon: g.lon, nom: g.name }; }); } },
+        run: function (p) { return where(p).then(function (g) { showHome(false); map.setView([g.lat, g.lon], zoomOk(p.zoom, 14), { animate: false }); return { lat: g.lat, lon: g.lon, nom: g.name }; }); } },
       { id: 'view.center', label: 'Centrer la carte sur des coordonnées', location: 'Affichage', params: { lat: 'nombre', lon: 'nombre', zoom: 'nombre (facultatif)' },
-        run: function (p) { showHome(false); map.setView([num(p.lat, 'lat'), num(p.lon, 'lon')], p.zoom == null ? map.getZoom() : num(p.zoom, 'zoom'), { animate: false }); return inspect().vue; } },
-      { id: 'view.scale', label: 'Régler l’échelle de la carte (ex. 25000 pour 1 : 25 000)', location: 'Affichage', params: { echelle: 'nombre' }, run: function (p) { setScale(num(p.echelle, 'echelle')); return inspect().vue; } },
+        run: function (p) { var q = lieu(p.lat, p.lon), z = zoomOk(p.zoom, map.getZoom()); showHome(false); map.setView([q.lat, q.lon], z, { animate: false }); return inspect().vue; } },
+      { id: 'view.scale', label: 'Régler l’échelle de la carte (ex. 25000 pour 1 : 25 000)', location: 'Affichage', params: { echelle: 'nombre' }, run: function (p) { var n = num(p.echelle, 'echelle'); if (n < 100 || n > 1e9) throw new Error('echelle : par exemple 25000 pour 1 : 25 000'); setScale(n); return inspect().vue; } },
       { id: 'view.fit', label: 'Cadrer la carte sur tout ce qui est tracé', location: 'Affichage', run: function () { $('#fit-all').click(); return inspect().vue; } },
       { id: 'map.base', label: 'Changer le fond de carte', location: 'Affichage', params: { fond: Object.keys(LAYERS).filter(function (k) { return LAYERS[k].base && !LAYERS[k].hidden; }).join(' | ') + ' | scan25' },
         run: function (p) { var b = String(p.fond || ''); if (!LAYERS[b] || !LAYERS[b].base) throw new Error('fond inconnu : ' + b); S.base = b; buildTiles(); applyLayers(); persist(); return { fond: b }; } },
       { id: 'map.layers', label: 'Afficher ou masquer des couches (courbes de niveau, ombrage, sentiers…)', location: 'Affichage', params: { afficher: OVERS.join(', '), masquer: 'idem' },
-        run: function (p) { [].concat(p.afficher || []).forEach(function (k) { if (S.ov.hasOwnProperty(k)) S.ov[k] = true; }); [].concat(p.masquer || []).forEach(function (k) { if (S.ov.hasOwnProperty(k)) S.ov[k] = false; }); applyLayers(); persist(); return { couches: OVERS.filter(function (k) { return S.ov[k]; }) }; } },
+        run: function (p) { var oui = couches(p.afficher), non = couches(p.masquer); oui.forEach(function (k) { S.ov[k] = true; }); non.forEach(function (k) { S.ov[k] = false; }); applyLayers(); persist(); return { couches: OVERS.filter(function (k) { return S.ov[k]; }) }; } },
       { id: 'app.point_style', label: 'Apparence des points posés sur la carte', location: 'Réglages', params: { forme: 'epingle | pastille | point' },
         run: function (p) { var f = String(p.forme || ''); if (['epingle', 'pastille', 'point'].indexOf(f) < 0) throw new Error('forme : epingle, pastille ou point'); DEF.points.style = f; saveDefaults(); applyPointStyle(); return { forme: f }; } },
       { id: 'map.grid', label: 'Grille sur la carte (aucune, kilométrique, carroyage bleu, UTM, lat/long, jeu)', location: 'Affichage', params: { type: 'none | l93 | km | utm | ll | game' },
@@ -4361,7 +4394,7 @@
           if (p.allure_kmh != null) S.speed = Math.max(1, Math.min(8, num(p.allure_kmh, 'allure_kmh')));
           return profileFor(r.line).then(function (pr) {
             var dist = r.dist, km = dist / 1000, asc = pr ? Math.round(pr.asc) : null, desc = pr ? Math.round(pr.desc) : null, sec = walkSecs(pr, dist), pause = Math.max(0, +p.pauses_min || 0) * 60;
-            var m0 = /^(\d{1,2})[:h ]?(\d{2})?$/.exec(String(p.depart || '09:00').trim()), dep = m0 ? (+m0[1]) * 60 + (+(m0[2] || 0)) : 540;
+            var m0 = /^(\d{1,2})[:h ]?(\d{2})?$/.exec(String(p.depart || '09:00').trim()); if (!m0 || +m0[1] > 23 || +(m0[2] || 0) > 59) throw new Error('depart : une heure comme 09:00'); var dep = (+m0[1]) * 60 + (+(m0[2] || 0));
             var d = p.date ? new Date(String(p.date) + 'T12:00:00') : new Date(), a0 = r.line[0], sun = G.sunTimes(a0[0], a0[1], isNaN(d) ? new Date() : d);
             var arr = dep + Math.round((sec + pause) / 60), alertes = [];
             if (km > 40) alertes.push('Plus de 40 km en une journée : c’est très long pour des jeunes (même à vélo, à voir), à proposer à la réflexion du chef.');
@@ -4557,6 +4590,7 @@
   // Préparation à plusieurs (js/live.js) : applique la carte fusionnée sans changer d'outil, de vue ni de panneau
   function applyShared(o) {
     if (!o || o.app !== 'ScoutMap') return;
+    o = G.nettoyer(o);
     var rail = ['route', 'az', 'game'].indexOf(o.rail) >= 0 ? o.rail : 'route';
     if (rail !== S.mode) { var keepP = S.partage; loadProject(o, null, { keepView: true }); S.partage = keepP; if (keepP && keepP.pid) S.pid = keepP.pid; return; }
     if (typeof o.name === 'string' && o.name !== S.name) { S.name = o.name; $('#proj-name').value = S.name; }
@@ -5075,7 +5109,7 @@
       var a = document.activeElement;
       return !!((window.SMCiel && SMCiel.ouvert()) || (SM.live && SM.live.active()) || (SM.offBusy && SM.offBusy()) || !$('#recbar').hidden || $('#locate').classList.contains('on') || document.querySelector('dialog[open]') || document.body.classList.contains('doc-open') || document.getElementById('gwz') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
     },
-    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.3.3', baseThumb: thumbUrl, build: SITE_V,
+    traceSig: traceSig, isMobile: isMobile, mobRetour: function () { if (!MOB() || !MB) return null; if (mobCarte()) return true; if (RT.tool !== 'pan') { setTool('pan'); return true; } return false; }, closePanel: function () { S.panelOpen = false; applyPanel(); persist(); }, ntfStow: ntfStow, DEF: DEF, DEF_BASE: DEF_BASE, saveDefaults: saveDefaults, forceUpdate: forceUpdate, appVersion: '4.3.4', baseThumb: thumbUrl, build: SITE_V,
     openFiles: openFiles, renderHome: renderHome, applyLayers: applyLayers, loadProject: loadProject, ensureAnchor: ensureAnchor, renderRouteMarkers: renderRouteMarkers, hikeDraw: hikeDraw, hikeFailed: function () { return false; },
     openOffline: function () { showHome(false); togglePop('off-pop', true); },
     redessiner: redessiner, tirage: tirage, layerDate: layerDate, ovOn: ovOn, drawDirects: drawDirects, walkSecs: walkSecs, persist: persist, waterDraw: waterDraw, eauAutour: eauAutour, srcUrl: srcUrl, scan25Tuile: scan25Tuile, setTool: setTool, toolNow: function () { return RT.tool; }, updateHint: updateHint, 
