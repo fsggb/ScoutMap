@@ -313,7 +313,58 @@
     return { tracks: tracks, wpts: wpts };
   }
 
+  // ---------- zones : point dans un contour, contour allégé, parcelles réunies ----------
+  function dedans(p, ring) {
+    for (var c = false, i = 0, j = ring.length - 1; i < ring.length; j = i++) { var a = ring[i], b = ring[j]; if ((a[0] > p[0]) !== (b[0] > p[0]) && p[1] < (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) + a[1]) c = !c; }
+    return c;
+  }
+  // Mètres autour d'un point de référence (assez juste pour quelques kilomètres)
+  function plan(o) { var k = 111320 * Math.cos(rad(o[0])); return { m: function (p) { return [(p[1] - o[1]) * k, (p[0] - o[0]) * 110540]; }, g: function (q) { return [o[0] + q[1] / 110540, o[1] + q[0] / k]; } }; }
+  function ecart(p, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return { d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy), t: t }; }
+  // Enlève les points qui s'écartent de moins de « tol » mètres du tracé
+  function simplifie(line, tol) {
+    if (line.length < 4) return line.slice();
+    var P = plan(line[0]), m = line.map(P.m), garde = {}, pile = [[0, line.length - 1]]; garde[0] = garde[line.length - 1] = 1;
+    if (Math.hypot(m[0][0] - m[m.length - 1][0], m[0][1] - m[m.length - 1][1]) < 1) { var loin = 0, dl = 0; m.forEach(function (q, i) { var d = Math.hypot(q[0] - m[0][0], q[1] - m[0][1]); if (d > dl) { dl = d; loin = i; } }); garde[loin] = 1; pile = [[0, loin], [loin, line.length - 1]]; }
+    while (pile.length) { var s = pile.pop(), bd = 0, bi = -1; for (var i = s[0] + 1; i < s[1]; i++) { var e = ecart(m[i], m[s[0]], m[s[1]]).d; if (e > bd) { bd = e; bi = i; } } if (bd > tol) { garde[bi] = 1; pile.push([s[0], bi], [bi, s[1]]); } }
+    return line.filter(function (_, i) { return garde[i]; });
+  }
+  // Réunit des parcelles voisines en contours extérieurs : les limites communes disparaissent. Les trous (parcelle non choisie au milieu) sont ignorés.
+  function reunir(rings) {
+    rings = rings.filter(function (r) { return r.length > 3; }); if (!rings.length) return [];
+    var P = plan(rings[0][0]), TOL = 0.35, S = [], cases = {};
+    // sommets presque confondus : un seul (le cadastre arrondit)
+    function sommet(q) { var x = Math.round(q[0] / TOL), y = Math.round(q[1] / TOL); for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var l = cases[(x + i) + ',' + (y + j)] || []; for (var k = 0; k < l.length; k++) if (Math.hypot(S[l[k]][0] - q[0], S[l[k]][1] - q[1]) < TOL) return l[k]; } S.push(q); (cases[x + ',' + y] = cases[x + ',' + y] || []).push(S.length - 1); return S.length - 1; }
+    var R = rings.map(function (r) { var l = []; r.forEach(function (p) { var i = sommet(P.m(p)); if (l[l.length - 1] !== i) l.push(i); }); if (l[0] === l[l.length - 1]) l.pop(); var a = 0; l.forEach(function (i, k) { var b = S[l[(k + 1) % l.length]]; a += S[i][0] * b[1] - b[0] * S[i][1]; }); return a < 0 ? l.reverse() : l; });
+    // un sommet voisin posé au milieu d'un côté coupe ce côté, puis les côtés parcourus dans les deux sens s'annulent
+    var E = {};
+    R.forEach(function (l) {
+      l.forEach(function (i, k) {
+        var j = l[(k + 1) % l.length], a = S[i], b = S[j], x0 = Math.min(a[0], b[0]) - TOL, x1 = Math.max(a[0], b[0]) + TOL, y0 = Math.min(a[1], b[1]) - TOL, y1 = Math.max(a[1], b[1]) + TOL, mil = [];
+        for (var n = 0; n < S.length; n++) { var q = S[n]; if (n === i || n === j || q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue; var e = ecart(q, a, b); if (e.d < TOL && e.t > 0 && e.t < 1) mil.push([e.t, n]); }
+        var suite = [i].concat(mil.sort(function (u, v) { return u[0] - v[0]; }).map(function (u) { return u[1]; }), [j]);
+        for (var z = 1; z < suite.length; z++) { var u = suite[z - 1], v = suite[z]; if (u === v) continue; if (E[v + '>' + u]) E[v + '>' + u]--; else E[u + '>' + v] = 1; }
+      });
+    });
+    var sorties = {}; Object.keys(E).forEach(function (k) { if (!E[k]) return; var u = k.split('>'); (sorties[u[0]] = sorties[u[0]] || []).push(+u[1]); });
+    var out = [];
+    Object.keys(sorties).forEach(function (d0) {
+      while (sorties[d0] && sorties[d0].length) {
+        var l = [+d0], c = +d0, prec = null, garde = 0;
+        do {
+          var o = sorties[c]; if (!o || !o.length) { l = null; break; }
+          var bi = 0; if (o.length > 1 && prec != null) { var a0 = Math.atan2(S[c][1] - S[prec][1], S[c][0] - S[prec][0]), best = 9; o.forEach(function (n, i) { var t = Math.atan2(S[n][1] - S[c][1], S[n][0] - S[c][0]) - a0; while (t <= -Math.PI) t += 2 * Math.PI; while (t > Math.PI) t -= 2 * Math.PI; if (t < best) { best = t; bi = i; } }); }
+          prec = c; c = o.splice(bi, 1)[0]; l.push(c);
+        } while (c !== +d0 && ++garde < 20000);
+        if (!l) continue; l.pop(); var a = 0; l.forEach(function (i, k) { var b = S[l[(k + 1) % l.length]]; a += S[i][0] * b[1] - b[0] * S[i][1]; });
+        if (l.length > 2 && a > 2) out.push({ a: a, l: l.map(function (i) { return P.g(S[i]); }) });
+      }
+    });
+    return out.sort(function (x, y) { return y.a - x.a; }).map(function (x) { return x.l; });
+  }
+
   global.Geo = {
+    dedans: dedans, simplifie: simplifie, reunir: reunir,
     R: R, haversine: haversine, bearing: bearing, destination: destination, cumDist: cumDist, pathLength: pathLength,
     resample: resample, areaM2: areaM2, formatCoord: formatCoord, UNITS: UNITS, trueToUnit: trueToUnit,
     unitToTrue: unitToTrue, declination: declination, sunTimes: sunTimes, fmtMin: fmtMin, magAz: magAz, fromMagAz: fromMagAz, fmtAz: fmtAz, fmtDist: fmtDist, fmtDur: fmtDur, fmtArea: fmtArea,

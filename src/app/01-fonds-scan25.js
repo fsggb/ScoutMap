@@ -154,6 +154,7 @@
     s25Store().then(function (c) { if (c) return c.put(s25Url(z, x, y), new Response(d)); }).catch(function () { /* stockage plein : ignoré */ });
   }
   function s25Fetch(z, x, y) {
+    if (VIEWER && !/^https?:$/.test(location.protocol)) return Promise.reject(new Error("tuile indisponible"));   // page exportée : pas de serveur de secours
     return s25Get(z, x, y).then(function (hit) { return hit || new Promise(function (res, rej) { S25.q.push({ z: z, x: x, y: y, res: res, rej: rej, n: 0 }); s25Kick(); }); });
   }
   function s25Kick() { if (S25.q.length >= 16) { s25Pump(); return; } if (!S25.timer) S25.timer = setTimeout(function () { S25.timer = null; s25Pump(); }, 30); }
@@ -184,7 +185,7 @@
   // Service SCAN 25 : le serveur Cloudflare de ScoutHub (clé IGN dans le magasin de secrets du compte, cache 30 jours)
   var S25P = { url: 'https://scouthub.fsggb.workers.dev/scan25/{z}/{x}/{y}.jpg', ok: true, fails: 0, seen: false };
   try { var u25 = localStorage.getItem('scoutmap.s25url'); if (u25 && /^https:\/\/[\w.-]+\/scan25\/\{z\}\/\{x\}\/\{y\}\.jpg$/.test(u25)) { S25P.url = u25; S25P.ok = true; } } catch (e) { /* ignoré */ }
-  function s25ProxyUrl(z, x, y) { return S25P.url.replace('{z}', z).replace('{x}', x).replace('{y}', y); }
+  function s25ProxyUrl(z, x, y) { return S25P.url.replace('{z}', z).replace('{x}', x).replace('{y}', y) + (window.SM_CARTES ? '?j=' + encodeURIComponent(window.SM_CARTES) : ''); }   // SM_CARTES : jeton d'une page exportée
   // Aperçu réel du SCAN 25 (vraie tuile, comme les autres fonds) pour les vignettes
   function s25Thumb(img) {
     if (!img) return;

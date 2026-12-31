@@ -17,6 +17,8 @@ Lisez d'abord [README.md](README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 - Tout ce qui vient d'un fichier, d'un lien ou de la sauvegarde passe par `G.nettoyer` (`js/geo.js`) avant d'atteindre la carte.
 - Tout appel réseau passe avec un délai (`fetchD`) ; un service lent ne doit jamais bloquer la file de calcul (`pumpLegs`).
 - `sw.js` : ne jamais garder une réponse en erreur ; les fichiers vitaux de l'application sont mis en cache tous ou aucun, les autres ne bloquent pas l'installation. Ne supprimer que les caches `sm-shell-*` (domaine partagé).
+- **Commandes pour ChatGDB** (`src/app/15-outils-carte.js`, 31/12/2026) : tout est mesuré, jamais estimé ; données IGN d'abord (BD TOPO, cadastre, altitudes), OpenStreetMap en court complément. Un contrôle incomplet se dit.
+- **Page exportée** : `exportHtml` inscrit `window.SM_CARTES`, jeton signé par le serveur de l'intranet (`/ign/jeton`) ; sans lui, l'IGN est refusée hors de nos sites. Toute feuille de style ou image locale ajoutée à `index.html` doit être incluse dans la page exportée (un test le vérifie pour les feuilles de style).
 
 ## Historique Git réécrit le 20 novembre 2026
 

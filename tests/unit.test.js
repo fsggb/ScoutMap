@@ -393,3 +393,19 @@ test('Service worker : pages et scripts obligatoires, images facultatives', () =
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
   assert.ok(/const vital/.test(sw) && /if \(!r\.ok\) throw/.test(sw), 'une mise à jour incomplète doit garder l’ancienne version');
 });
+
+test('Geo.reunir : deux parcelles voisines ne font plus qu’un contour, même quand leurs sommets ne tombent pas en face', () => {
+  const { Geo } = load(['geo.js']); const K = 111320 * Math.cos(47 * Math.PI / 180), aire = l => { let s = 0; l.forEach((p, i) => { const q = l[(i + 1) % l.length]; s += (p[1] - 2) * K * (q[0] - 47) * 110540 - (q[1] - 2) * K * (p[0] - 47) * 110540; }); return Math.abs(s / 2); };
+  const g = (x, y) => [47 + y / 110540, 2 + x / (111320 * Math.cos(47 * Math.PI / 180))], anneau = l => l.concat([l[0]]).map(q => g(q[0], q[1]));
+  const a = anneau([[0, 0], [100, 0], [100, 100], [0, 100]]), b = anneau([[100, 0], [200, 0], [200, 60], [100.1, 60]]), loin = anneau([[500, 0], [550, 0], [550, 50], [500, 50]]);
+  const z = Geo.reunir([a, b, loin]); assert.equal(z.length, 2); assert.ok(Math.abs(aire(z[0]) - 16000) < 60, String(aire(z[0]))); assert.ok(Math.abs(aire(z[1]) - 2500) < 10);
+  assert.equal(Geo.reunir([a, a.slice().reverse()].slice(0, 1)).length, 1); assert.equal(Geo.reunir([]).length, 0);
+  assert.ok(Geo.dedans(g(50, 50), a)); assert.ok(!Geo.dedans(g(150, 50), a));
+  const l = Geo.simplifie([[0, 0], [50, 0.2], [100, 0], [100, 100], [0, 100], [0, 0]].map(q => g(q[0], q[1])), 1); assert.equal(l.length, 5);
+});
+
+test('Page exportée : toutes les feuilles de style locales sont incluses (sinon la carte reste vide hors du site)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), src = fs.readFileSync(path.join(__dirname, '..', 'src/app/11-projets-fichiers.js'), 'utf8');
+  const re = new RegExp(/html\.replace\(\/(<link rel="stylesheet".+?)\/g, function/.exec(src)[1], 'g'), locales = html.match(/<link rel="stylesheet" href="(?!https?:)[^>]+>/g);
+  assert.ok(locales.length >= 3); assert.equal(html.match(re).length, locales.length);
+});

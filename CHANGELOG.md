@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.5.0 (31 décembre 2026)
+
+- **ChatGDB prépare vraiment vos sorties** : il propose jusqu'à trois itinéraires par les chemins, mesurés (distance, dénivelé, lieux intéressants), puis contrôle les passages raides, la météo aux heures de marche et l'heure de coucher du soleil.
+- **Zones de grand jeu** : il peut les tracer le long de vrais chemins ou sur les limites exactes du cadastre, puis vérifier les dangers (routes, eau, falaises, carrières, bâtiments).
+- **Page exportée (HTML)** : la carte IGN s'y affiche de nouveau, même ouverte depuis un ordinateur ou envoyée par message. ScoutMap y inscrit une autorisation valable un an, pour la zone du travail seulement. Les pages exportées avant cette version sont à exporter de nouveau.
+- Les lieux intéressants viennent d'abord des données de l'IGN : réponse plus rapide et plus sûre.
+
 ## 4.4.0 (31 décembre 2026)
 
 - **Une page d'accueil** : six astuces de quelques secondes montrent les gestes, sans son, avec une phrase dessous. On les fait défiler, et « Essayer » ouvre l'outil.

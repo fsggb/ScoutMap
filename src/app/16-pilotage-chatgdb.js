@@ -97,7 +97,8 @@
         return { ajoute: S.route.wps.length, point: { lat: g.lat, lon: g.lon, nom: g.name || '' } };
       });
     }
-    var CMDS = [
+    var OC = outilsCarte({ num: num, where: where, grAsk: grAsk, needRoute: needRoute, settle: settle });
+    var CMDS = OC.cmds.concat([
       { id: 'app.inspect', label: 'État complet du travail (comme api_inspecter)', location: 'Application', run: function () { return inspect(); } },
       { id: 'project.new', label: 'Nouveau tracé (itinéraire, azimuts ou grand jeu)', location: 'Fichier', params: { type: 'itineraire | azimuts | grandjeu', nom: 'texte (facultatif)' },
         run: function (p) {
@@ -141,7 +142,7 @@
           if (p.lat != null || p.coords || p.query) return where(p).then(function (g) { return go(g.lat, g.lon); });
           var c = map.getCenter(); return go(c.lat, c.lng);
         } },
-      { id: 'route.analyse', label: 'Analyse d’un itinéraire pour un jeu ou un raid : distance, dénivelé, durée de marche, heure d’arrivée comparée au coucher du soleil, alertes', location: 'Jeu',
+      { id: 'route.analyse', label: 'Analyse d’un itinéraire pour un jeu ou un raid : distance, dénivelé, durée de marche, passages raides, météo du jour, heure d’arrivée comparée au coucher du soleil, alertes', location: 'Jeu',
         params: { depart: 'heure de départ HH:MM (défaut 09:00)', date: 'AAAA-MM-JJ (aujourd’hui par défaut)', allure_kmh: 'allure sur le plat (défaut : réglage de l’application)', pauses_min: 'minutes de pauses et d’épreuves (défaut 0)' },
         run: function (p) {
           needRoute(); var r = RT.route; if (!r || !r.line || r.line.length < 2) throw new Error('aucun itinéraire calculé : posez au moins deux points (route.result attend le calcul)');
@@ -157,9 +158,10 @@
             if (asc != null && km > 0 && asc / km > 60) alertes.push('Terrain raide (' + Math.round(asc / km) + ' m de montée par km).');
             if (sun.coucher != null && arr > sun.coucher - 45) alertes.push('Arrivée estimée à ' + G.fmtMin(arr) + ', trop près du coucher du soleil (' + G.fmtMin(sun.coucher) + ') : prévoir de partir plus tôt, de raccourcir, ou des lampes.');
             if (sun.coucher != null && arr > sun.coucher) alertes.push('Une partie du parcours se fera de nuit : jeu nocturne à préparer exprès (encadrement, lampes, sécurité).');
-            return { distance_km: +km.toFixed(2), denivele_positif_m: asc, denivele_negatif_m: desc, altitude_min_m: pr ? Math.round(pr.min) : null, altitude_max_m: pr ? Math.round(pr.max) : null, allure_kmh: S.speed,
+            var pentes = OC.raides(pr); if (pentes.length && Math.abs(pentes[0].pente_pct) >= 25) alertes.push('Passage très raide : ' + Math.abs(pentes[0].pente_pct) + ' % au kilomètre ' + String(pentes[0].de_km).replace('.', ',') + '.');
+            return OC.meteo(a0[0], a0[1], isNaN(d) ? new Date() : d, dep / 60, Math.min(27, arr / 60)).catch(function () { return { disponible: false, note: 'La météo ne répond pas.' }; }).then(function (mt) { return { distance_km: +km.toFixed(2), denivele_positif_m: asc, denivele_negatif_m: desc, altitude_min_m: pr ? Math.round(pr.min) : null, altitude_max_m: pr ? Math.round(pr.max) : null, allure_kmh: S.speed,
               duree_marche: G.fmtDur(sec), pauses_min: pause / 60, depart: G.fmtMin(dep), arrivee_estimee: G.fmtMin(arr), lever_soleil: G.fmtMin(sun.lever), coucher_soleil: G.fmtMin(sun.coucher),
-              marge_avant_coucher_min: sun.coucher != null ? sun.coucher - arr : null, alertes: alertes };
+              marge_avant_coucher_min: sun.coucher != null ? sun.coucher - arr : null, passages_raides: pentes, meteo: mt, alertes: alertes.concat(mt.alertes || []) }; });
           });
         } },
       /* GR, GR de Pays et PR proches d'un lieu (données OpenStreetMap, comme la couche « Sentiers » de la carte) : nom, longueur dans la zone, et des points
@@ -202,12 +204,21 @@
             return { ref: cand.ref, points_poses: pts.length, de_km: pts[0].km, a_km: pts[pts.length - 1].km, suite: 'Utilisez route.result puis route.analyse pour vérifier la distance, le dénivelé et le coucher du soleil.' };
           });
         } },
-      { id: 'info.poi', label: 'Lieux touristiques, points de vue, châteaux, églises, sources… proches d’un lieu (OpenStreetMap), avec distance', location: 'Jeu',
+      { id: 'info.poi', label: 'Lieux touristiques, points de vue, châteaux, églises, sources… proches d’un lieu (IGN), avec distance', location: 'Jeu',
         params: { query: 'lieu (ou coords, ou lat+lon ; sinon le centre de la carte)', rayon_km: '0,5 à 15 (défaut 5)', type: 'tout | point_de_vue | patrimoine | eau | camping | refuge (défaut tout)' },
         run: function (p) {
           var R = Math.max(0.5, Math.min(15, +p.rayon_km || 5)), t = String(p.type || 'tout');
           var sel = { point_de_vue: ['["tourism"="viewpoint"]'], patrimoine: ['["historic"~"castle|monument|ruins|archaeological_site|memorial|fort|manor|wayside_cross"]', '["tourism"~"attraction|museum"]', '["amenity"="place_of_worship"]["name"]'], eau: ['["natural"="spring"]', '["amenity"="drinking_water"]', '["natural"="waterfall"]'], camping: ['["tourism"~"camp_site|caravan_site"]'], refuge: ['["tourism"~"alpine_hut|wilderness_hut"]', '["amenity"="shelter"]'], tout: ['["tourism"~"viewpoint|attraction|museum|alpine_hut|camp_site"]', '["historic"~"castle|monument|ruins|archaeological_site|fort|manor|wayside_cross"]', '["natural"~"waterfall|spring|peak"]["name"]'] }[t] || null;
           if (!sel) throw new Error('type : tout, point_de_vue, patrimoine, eau, camping ou refuge');
+          var parIgn = function (la, lo) {   // BD TOPO d'abord ; OpenStreetMap seulement hors de France ou si l'IGN n'a rien
+            var dl = R / 110.54, dn = R / (111.32 * Math.cos(la * Math.PI / 180));
+            return Promise.all([OC.lieuxDe(L.latLngBounds([la - dl, lo - dn], [la + dl, lo + dn])), t === 'tout' || t === 'point_de_vue' ? OC.presse(go(la, lo), 5000) : null]).then(function (r) {
+              var c0 = L.latLng(la, lo), l = (r[0] || []).filter(function (x) { return (t === 'tout' ? x.nom : x.type === t); }).map(function (x) { return { nom: x.nom || '(sans nom)', genre: x.genre, lat: x.lat, lon: x.lon, distance_km: +(c0.distanceTo(L.latLng(x.lat, x.lon)) / 1000).toFixed(2) }; }).filter(function (x) { return x.distance_km <= R; });
+              if (!l.length) return r[1] || go(la, lo);
+              ((r[1] && r[1].lieux) || []).forEach(function (x) { if (!l.some(function (y) { return L.latLng(x.lat, x.lon).distanceTo(L.latLng(y.lat, y.lon)) < 80; })) l.push(x); });
+              l.sort(function (a, b) { return a.distance_km - b.distance_km; }); return { centre: [+la.toFixed(5), +lo.toFixed(5)], rayon_km: R, lieux: l.slice(0, 40), source: 'BD TOPO (IGN)' + (r[1] ? ' et OpenStreetMap' : '') };
+            });
+          };
           var go = function (la, lo) {
             var ar = '(around:' + Math.round(R * 1000) + ',' + la + ',' + lo + ')', q = '[out:json][timeout:25];(' + sel.map(function (f) { return 'nwr' + f + ar + ';'; }).join('') + ');out center 80;';
             return grAsk(q).then(function (j) {
@@ -221,8 +232,8 @@
               return { centre: [+la.toFixed(5), +lo.toFixed(5)], rayon_km: R, lieux: out.slice(0, 30), source: 'OpenStreetMap (ODbL)' };
             });
           };
-          if (p.lat != null || p.coords || p.query) return where(p).then(function (g) { return go(g.lat, g.lon); });
-          var c = map.getCenter(); return go(c.lat, c.lng);
+          if (p.lat != null || p.coords || p.query) return where(p).then(function (g) { return parIgn(g.lat, g.lon); });
+          var c = map.getCenter(); return parIgn(c.lat, c.lng);
         } },
       { id: 'route.add_spot', label: 'Poser un point seul (repère isolé, non relié au chemin)', location: 'Itinéraire', params: { query: 'lieu (ou coords, ou lat+lon)', nom: 'texte (facultatif)' },
         run: function (p) { needRoute(); return where(p).then(function (g) { var o = addSpot([g.lat, g.lon], p.nom || g.name); return o ? { id: o.id, lat: g.lat, lon: g.lon, nom: o.name || '' } : null; }); } },
@@ -264,11 +275,13 @@
       { id: 'embed.spec', label: 'Vue partielle pour un artefact ChatGDB : seulement la carte et les tracés choisis, chacun de sa couleur, avec une légende',
         location: 'Artefact', params: { ids: 'identifiants de la bibliothèque (facultatif ; sinon le travail en cours)', titre: 'texte (facultatif)', legende: 'true | false', profil: 'true | false' },
         run: function (p) { return embedSpec(p); } }
-    ];
+    ]);
     function commands() { return CMDS.map(function (c) { return { id: c.id, label: c.label, location: c.location, params: c.params || {} }; }); }
     function execute(id, params) {
       var c = CMDS.filter(function (x) { return x.id === id; })[0];
       if (!c) return Promise.reject(new Error('commande inconnue « ' + id + ' » : voir la liste (commands)'));
+      // la page d'accueil ne doit pas cacher ce que ChatGDB dessine
+      if (S.voir && /^(route|game|view|map|print)\.|^info\.cadastre|^library\.(open|show)/.test(id)) showHome(false);
       try { return Promise.resolve(c.run(params && typeof params === 'object' ? params : {})); } catch (e) { return Promise.reject(e); }
     }
     function request(m, p) {

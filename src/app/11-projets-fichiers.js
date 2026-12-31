@@ -84,18 +84,31 @@
     var b = layerBounds(rail === 'route' ? 'route' : rail); if (!(opts && opts.keepView) && b && b.isValid && b.isValid()) fit(b, { padding: [70, 70], maxZoom: 16 });
   }
   function downloadText(name, text, mime) { download(name, text, mime); }
+  // Jeton des cartes IGN pour une page exportée : hors de nos sites, le serveur ne sait plus d'où vient la page. Il le signe pour la zone du travail seulement (environ 20 km de marge).
+  function jetonCartes(data) {
+    var b = L.latLngBounds([]);
+    (function voir(v, n) {
+      if (!v || typeof v !== 'object' || n > 9) return;
+      if (Array.isArray(v) && v.length >= 2 && v.length <= 3 && typeof v[0] === 'number' && typeof v[1] === 'number') { if (Math.abs(v[0]) <= 72 && Math.abs(v[0]) > 1 && Math.abs(v[1]) <= 180) b.extend([v[0], v[1]]); return; }
+      var lo = typeof v.lon === 'number' ? v.lon : v.lng; if (typeof v.lat === 'number' && typeof lo === 'number') b.extend([v.lat, lo]);
+      Object.keys(v).forEach(function (k) { voir(v[k], n + 1); });
+    })([data.route, data.az, data.game, data.layers, data.tracks, data.res && data.res.line], 0);
+    if (!b.isValid()) b = L.latLngBounds(map.getBounds().getSouthWest(), map.getBounds().getNorthEast());
+    var zone = [b.getSouth() - 0.18, b.getWest() - 0.26, b.getNorth() + 0.18, b.getEast() + 0.26];
+    return fetch('https://scouthub.fsggb.workers.dev/ign/jeton', { method: 'POST', body: JSON.stringify({ zone: zone }) }).then(function (r) { return r.json(); }).then(function (j) { return /^[\w-]+\.[0-9a-f]+$/.test(j.jeton || '') ? j.jeton : ''; }).catch(function () { return ''; });
+  }
   function exportHtml(dataOverride, nameOverride) {
     var data = dataOverride && dataOverride.app ? dataOverride : projData(true), fname = (nameOverride || projName());
     var dir = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''), page = location.href.split('#')[0].split('?')[0];
     toast('Préparation de la page web…');
     function get(u, bin) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable : ' + u); return bin ? r.blob() : r.text(); }); }
     function dataUri(blob) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(blob); }); }
-    get(/\.html?$/.test(page) ? page : dir + 'index.html').then(function (html) {
-      var jobs = [];
-      html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)(\?[^"]*)?">/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@CSS' + k + '@@'; });
+    Promise.all([get(/\.html?$/.test(page) ? page : dir + 'index.html'), jetonCartes(data)]).then(function (deb) {
+      var html = deb[0], cartes = deb[1], jobs = [];
+      html = html.replace(/<link rel="stylesheet" href="((?:css|js)\/[^"?]+\.css)(\?[^"]*)?">/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@CSS' + k + '@@'; });
       html = html.replace(/<script src="(js\/[^"?]+)(\?[^"]*)?"><\/script>/g, function (m, u) { var k = jobs.length; jobs.push(get(dir + u)); return '@@JS' + k + '@@'; });
       html = html.replace(/<script[^>]* src="\/(?:ScoutHub|intranet)\/[^>]*><\/script>/g, '');
-      var logo = get(dir + 'assets/fsggb.png', true).then(dataUri);
+      var IMAGES = ['assets/fsggb.png', 'assets/scoutmap-logo-blanc.png', 'assets/scoutmap-logo.png'], logo = Promise.all(IMAGES.map(function (u) { return get(dir + u, true).then(dataUri).catch(function () { return ''; }); }));
       // un grand jeu emporte sa bibliothèque d'icônes (sinon les éléments ne s'afficheraient pas dans la page seule)
       var needLib = !!(data.game && data.game.shapes && data.game.shapes.length), lib = needLib ? [get(dir + 'js/themes.js'), get(dir + 'js/themes-art.js').catch(function () { return ''; })] : [];
       return Promise.all(jobs.concat([logo]).concat(lib)).then(function (res) {
@@ -104,13 +117,14 @@
           var txt = res[+k].replace(/<\/script/g, '<\\/script');
           if (kind === 'CSS') return '<style>' + res[+k] + '</style>';
           var pre = '';
-          if (first) { first = false; pre = libTxt + '<script id="scoutmap-data" type="application/json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n<script>window.SM_VIEWER=true;</script>\n'; }
+          if (first) { first = false; pre = libTxt + '<script id="scoutmap-data" type="application/json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n<script>window.SM_VIEWER=true;window.SM_CARTES="' + cartes + '";</script>\n'; }
           return pre + '<script>' + txt + '</script>';
         });
-        html = html.split('assets/fsggb.png').join(lg);
+        IMAGES.forEach(function (u, i) { if (lg[i]) html = html.split(u).join(lg[i]); });
         html = html.replace('<head>', '<head>\n<!-- Page ScoutMap (FSGGB) : tous les éléments du raid sont dans <script id="scoutmap-data"> (JSON). Ouvrez ce fichier dans ScoutMap (Fichier > Ouvrir) pour le modifier. -->');
         download(safeName(fname) + '.html', html, 'text/html');
         var secret = data.game && (data.game.shapes || []).some(function (x) { return x.reponse || x.code; });
+        if (!cartes) toast('La carte IGN SCAN 25 ne s’affichera pas dans cette page : le serveur n’a pas donné son jeton. Recommencez l’export avec une connexion.', { kind: 'warn', level: 'important' });
         toast(secret ? 'Page web enregistrée. Attention : elle contient les réponses et les codes du jeu, gardez-la pour les chefs.' : 'Page web enregistrée : elle s’ouvre dans n’importe quel navigateur, sans outils d’édition.', secret ? { kind: 'warn', level: 'important' } : undefined);
       });
     }).catch(function (e) { toast('Export impossible : ' + (e.message || 'erreur')); });
