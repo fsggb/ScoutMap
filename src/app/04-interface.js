@@ -227,6 +227,7 @@
   };
   function atelier() { return S.voir ? 'voir' : S.mode === 'game' ? 'game' : 'route'; }
   function setAtelier(a) {
+    showHome(false);
     fermerAteliers(); if (a === atelier()) { if (SUB) showSub(null); return; }
     if (a === 'voir') {
       if (SIM.open) simClose(true); if (window.SM && SM.game && SM.game.closeWizard) SM.game.closeWizard();
@@ -354,11 +355,11 @@
   });
   $('#panel-close').addEventListener('click', function () { if (MOB()) { mobCarte(); return; } S.panelOpen = false; applyPanel(); persist(); });
 
-  // « Mes travaux » : le panneau de la consultation (sur téléphone, le Menu)
+  // Accueil (15-accueil.js) : showHome(true) l'ouvre, showHome(false) revient à la carte
   function showHome(show) {
-    if (!show) return;
-    if (MOB()) { if (MB) mobAller('menu'); return; }
-    if (plein()) setPlein(false); closePops(); hideCtx(); map.closePopup(); S.panelOpen = true; if (!S.voir) setAtelier('voir'); else showSub(null);
+    if (show && VIEWER) return;
+    if (show) { if (plein()) setPlein(false); closePops(); hideCtx(); map.closePopup(); if (MOB()) mobCarte(); if (window.SM && SM.settings && SM.settings.isOpen()) SM.settings.close(); }
+    accMontrer(!!show);
   }
   function startType(t) { setAtelier(t); }
 
@@ -409,11 +410,14 @@
   $('.brand').addEventListener('click', function (e) { if (VIEWER) return; e.preventDefault(); showHome(true); });
   $('#proj-rows').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-a]'), li = e.target.closest('li[data-id]'); if (!b || !li) return;
-    var id = +li.dataset.id, ent = projList().filter(function (x) { return x.id === id; })[0]; if (!ent) return;
-    if (b.dataset.a === 'open') { loadProject(ent.data, ent.id); }
-    else if (b.dataset.a === 'dl') { exportHtml(ent.data, ent.name); }
-    else if (b.dataset.a === 'del') { if (confirm('Supprimer « ' + ent.name + ' » de ce navigateur ?')) { projStore(projList().filter(function (x) { return x.id !== id; })); renderHome(); } }
+    travailClic(b.dataset.a, +li.dataset.id);
   });
+  function travailClic(a, id) {   // liste des travaux : la même dans le panneau et sur la page d'accueil
+    var ent = projList().filter(function (x) { return x.id === id; })[0]; if (!ent) return;
+    if (a === 'open') { loadProject(ent.data, ent.id); }
+    else if (a === 'dl') { exportHtml(ent.data, ent.name); }
+    else if (a === 'del') { if (confirm('Supprimer « ' + ent.name + ' » de ce navigateur ?')) { projStore(projList().filter(function (x) { return x.id !== id; })); renderHome(); } }
+  }
   $('#wps-toggle').addEventListener('click', function () { S.wpsCollapsed = !S.wpsCollapsed; applyWpsCollapse(); persist(); });
   function applyWpsCollapse() {
     var c = !!S.wpsCollapsed;

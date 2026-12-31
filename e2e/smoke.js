@@ -20,6 +20,10 @@ srv.listen(0, async () => {
     const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(url); await p.waitForTimeout(2000);
+    ok(await p.evaluate(() => SM.accueil() && !!document.querySelector('#ac-titre').textContent), 'accueil : ouvert au démarrage, avec une astuce');
+    await p.click('[data-ac=apres]'); ok(await p.evaluate(() => /boussole/.test(document.querySelector('#ac-titre').textContent)), 'accueil : astuce suivante');
+    await p.click('[data-ac=carte]'); ok(await p.evaluate(() => !SM.accueil()), 'accueil : « Voir la carte » le ferme');
+    await p.click('.brand'); ok(await p.evaluate(() => SM.accueil()), 'accueil : le logo y ramène'); await p.evaluate(() => SM.showHome(false));
     // bibliothèque : un tracé + une copie périmée de ce tracé dans un autre travail
     const line = []; for (let i = 0; i <= 60; i++) line.push([45.10 + i * 0.002, 5.70 + Math.sin(i / 6) * 0.02]);
     const wps = [0, 20, 40, 60].map((i) => ({ lat: line[i][0], lon: line[i][1] }));

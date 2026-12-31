@@ -3,6 +3,13 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.4.0 (31 décembre 2026)
+
+- **Une page d'accueil** : six astuces de quelques secondes montrent les gestes, sans son, avec une phrase dessous. On les fait défiler, et « Essayer » ouvre l'outil.
+- **Tous vos travaux enregistrés** y sont, avec un petit dessin du tracé et une recherche. « Reprendre » rouvre le dernier. On y revient par le logo, ou par le Menu sur téléphone.
+- Elle s'affiche au démarrage sur ordinateur (une case en bas de la page l'enlève), et une seule fois sur téléphone. Un lien partagé ouvre toujours la carte directement.
+- **Thème sombre** : dans Affichage ou dans Réglages, au choix clair, sombre ou automatique. La carte et les documents à imprimer gardent leurs couleurs. C'est le même dans toutes les applications de la fédération.
+
 ## 4.3.4 (30 décembre 2026)
 
 Grande passe de vérification : des corrections, l'écran reste le même.

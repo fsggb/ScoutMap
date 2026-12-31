@@ -37,7 +37,7 @@
   $('#dlg-tuto').addEventListener('close', function () { $('#tuto-video').pause(); });
   var MENUS = {
     file: [
-      { t: 'Mes travaux', i: 'file', a: function () { showHome(true); } },
+      { t: 'Accueil et travaux enregistrés', i: 'home', a: function () { showHome(true); } },
       { t: 'Nouvel itinéraire', i: 'route', a: function () { projAutosave(); newProject('route'); } },
       { t: 'Nouveau grand jeu', i: 'flag', a: function () { projAutosave(); newProject('game'); } },
       { t: 'Ouvrir un fichier (PDF ScoutMap, GPX, KML, GeoJSON)…', i: 'upload', k: 'Ctrl+O', a: function () { $('#file-gpx').click(); } },
@@ -66,6 +66,7 @@
       { t: 'Recadrer sur le tracé', i: 'target', a: function () { $('#fit-all').click(); } },
       '-',
       { t: 'Plein écran', i: 'plein', a: function () { setPlein(true); } },
+      { t: 'Thème sombre', chk: function () { return !!window.FSGGB_THEME && FSGGB_THEME.sombre(); }, a: function () { if (window.FSGGB_THEME) FSGGB_THEME.basculer(); } },
       { t: 'Panneau latéral', chk: function () { return S.panelOpen; }, a: togglePanel },
       { t: 'Profil d’altitude', chk: function () { return S.dockOpen; }, a: toggleDock },
       '-',
@@ -108,7 +109,7 @@
   });
   $('#dropdown').addEventListener('click', function (e) {
     var b = e.target.closest('.mi'); if (!b || b.disabled) return;
-    var it = this._items[+b.dataset.i]; hideMenu(); it.a();
+    var it = this._items[+b.dataset.i], m = openMenu && openMenu.dataset.menu; hideMenu(); if (accOuvert() && (m === 'create' || m === 'view') && !/Thème/.test(it.t)) showHome(false); it.a();
   });
   document.addEventListener('click', function (e) { if (openMenu && !e.target.closest('.dropdown')) hideMenu(); });
 
@@ -166,6 +167,6 @@
     // « Partage », sans afficher l'accueil (sinon l'invité y resterait, le volet s'ouvrant par-dessus sans le fermer).
     var directRoom; try { directRoom = new URLSearchParams(location.search).get('direct'); } catch (e) { directRoom = null; }
     if (directRoom && /[#&]k=/.test(hash)) S.voir = false;
-    updateRailMode(); updateHint();
+    updateRailMode(); updateHint(); accDemarrage();
   })();
 

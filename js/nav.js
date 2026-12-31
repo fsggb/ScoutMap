@@ -31,6 +31,7 @@
     var tel = SM.mobRetour ? SM.mobRetour() : null; if (tel) return true;
     var app = $('#app');
     if (app && !app.classList.contains('nopanel') && SM.isMobile && SM.isMobile()) { var pc = $('#panel-close'); if (pc) { pc.click(); return true; } }
+    if (SM.accueil && SM.accueil()) { SM.showHome(false); return true; }
     // 5. un atelier ouvert : retour à la consultation
     if (SM.atelier && !window.SM_VIEWER && SM.atelier() !== 'voir') { SM.setAtelier('voir'); return true; }
     return false;

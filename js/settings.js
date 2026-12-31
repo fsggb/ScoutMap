@@ -42,6 +42,8 @@
   sec('general').innerHTML =
     '<div class="set-card"><h3>Mise à jour</h3><p>ScoutMap vérifie toute seule s’il existe une nouvelle version ; une notification propose alors de recharger.</p>' +
     '<button type="button" class="btn-ghost sm" id="set-update">' + ic('download') + 'Forcer la mise à jour maintenant</button></div>' +
+    '<div class="set-card"><h3>Thème</h3><p>Le thème sombre repose les yeux le soir et économise la batterie. La carte et les documents à imprimer gardent leurs couleurs. Ce réglage vaut aussi pour les autres applications de la fédération.</p><div class="set-prec" role="radiogroup" aria-label="Thème">' +
+    [['light', 'Clair'], ['dark', 'Sombre'], ['auto', 'Automatique']].map(function (x) { return '<label><input type="radio" name="theme" value="' + x[0] + '"><span>' + x[1] + '</span></label>'; }).join('') + '</div></div>' +
     '<div class="set-card"><h3>Précision de la 3D</h3><p>Pour la carte en relief et « Ciel et météo ». Dans tous les cas, l’image s’allège seule pendant les mouvements si l’appareil peine.</p><div class="set-prec" role="radiogroup" aria-label="Précision de la 3D">' +
     [['auto', 'Automatique'], ['leger', 'Légère'], ['max', 'Maximale']].map(function (x) { return '<label><input type="radio" name="prec3d" value="' + x[0] + '"><span>' + x[1] + '</span></label>'; }).join('') + '</div><p class="set-hint" id="set-prec-info"></p></div>' +
     '<div class="set-card"><h3>Données mobiles</h3><p>En mode économe : cartes moins fines, relief simplifié, pas d’images satellite. Ce qui a déjà été vu reste gardé sur l’appareil.</p><div class="set-prec" role="radiogroup" aria-label="Données mobiles">' +
@@ -57,6 +59,8 @@
     $('#set-prec-info', page).textContent = c === 'leger' ? 'Moins de détails et moins de batterie.' : c === 'max' ? 'Toute la finesse possible. À réserver aux appareils puissants : la batterie se vide plus vite.' : 'Précision ' + n[g.niveau] + ', choisie d’après la carte graphique' + (g.nom ? ' (' + g.nom.slice(0, 40) + ')' : '') + '.';
   }
   $$('input[name=prec3d]', page).forEach(function (i) { i.addEventListener('change', function () { SMPuissance.choisir(i.value); precision(); if (window.SM3D && SM3D.actif()) SM.toast('La nouvelle précision s’appliquera à la prochaine ouverture de la 3D.', { kind: 'info' }); }); });
+  function theme() { var c = window.FSGGB_THEME ? FSGGB_THEME.choix() : 'light'; $$('input[name=theme]', page).forEach(function (i) { i.checked = i.value === c; }); }
+  $$('input[name=theme]', page).forEach(function (i) { i.addEventListener('change', function () { FSGGB_THEME.mettre(i.value); }); }); window.addEventListener('fsggb-theme', theme); theme();
   $$('input[name=donnees]', page).forEach(function (i) { i.checked = SMReseau.choix() === i.value; i.addEventListener('change', function () { SMReseau.choisir(i.value); SM.map.fire('zoomend'); }); });
   $('#set-update', page).addEventListener('click', function () { if (SM.forceUpdate) SM.forceUpdate(); });
   $('#set-cmp-test', page).addEventListener('click', function () {

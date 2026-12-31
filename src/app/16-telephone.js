@@ -62,7 +62,7 @@
   }
   // Tout refermer : on se retrouve sur la carte, quel que soit l'endroit d'où l'on vient. Rend vrai si quelque chose était ouvert.
   function mobCarte() {
-    var ouvert = !MB.menu.hidden || S.panelOpen || fermerAteliers();
+    var ouvert = !MB.menu.hidden || S.panelOpen || accOuvert() || fermerAteliers(); if (accOuvert()) accMontrer(false);
     MB.menu.hidden = true; closePops(); hideCtx();
     if (window.SM && SM.settings && SM.settings.isOpen()) { SM.settings.close(); ouvert = true; }
     if (SIM.open) simClose(true);
@@ -93,6 +93,7 @@
       { t: 'Cartes hors connexion', i: 'download', v: 1, s: 'Garder une zone pour la marche sans réseau', a: function () { togglePop('off-pop', true); } },
       { t: 'Échelle de la carte', i: 'ruler', v: 1, a: function () { togglePop('scale-pop', true); } }]],
     ['Application', [
+      { t: 'Accueil et astuces', i: 'home', s: 'Tous vos travaux et des mini-tutoriels', a: function () { showHome(true); } },
       { t: 'Messages et alertes', i: 'bell', n: function () { return Object.keys(NOTES).length; }, a: function () { showSub('notif'); } },
       { t: 'Réglages', i: 'gear', a: function () { $('#rail-settings').click(); } },
       { t: 'Tutoriels vidéo', i: 'help', a: function () { openTuto(); } },

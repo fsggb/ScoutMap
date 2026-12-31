@@ -20,6 +20,10 @@ Un scénario est une liste d'étapes : une phrase dite, et ce qu'on fait pendant
 
 Les étapes 3 et 4 lisent `scen.json`, la liste des étapes (`cle`, `dire`, `avant`, `carton`, `film`, `haut`) exportée du scénario. Ne pas lancer la voix et le tournage en même temps : ils se ralentissent beaucoup. Il faut un accès au réseau (cartes IGN, calcul d'itinéraire, météo).
 
+## Les astuces de la page d'accueil
+
+`node docs/tutoriel/astuces.js` retourne les six petits films (`assets/astuces/*.mp4`, avec une image fixe `.webp` pour le hors connexion). Quelques secondes, sans son ni texte dans l'image : la phrase est écrite dessous, dans `src/app/15-accueil.js`. Pour n'en refaire qu'un : `node docs/tutoriel/astuces.js relief`.
+
 ## Présentation
 
 Une présentation Google (« ScoutMap – Tutoriel de prise en main (FSGGB) ») reprend les mêmes sujets en diapositives, pour une formation en groupe.

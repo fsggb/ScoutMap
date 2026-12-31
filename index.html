@@ -13,7 +13,9 @@
   <meta name="apple-mobile-web-app-title" content="IGR ScoutMap">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script src="js/theme.js?v=__V__"></script>
   <link rel="stylesheet" href="js/vendor/leaflet/leaflet.min.css">
+  <link rel="stylesheet" href="css/couleurs.css?v=__V__">
   <link rel="stylesheet" href="css/style.css?v=__V__">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cinzel+Decorative:wght@400;700&family=Lobster&display=swap" media="print" onload="this.media='all'">
@@ -156,6 +158,34 @@ var l=document.querySelector('a[href="/intranet/"]');if(l)l.href='/ScoutHub/';}<
 </header>
 <div class="dropdown" id="dropdown" hidden role="menu"></div>
 <div class="ateliers" id="ateliers" hidden role="menu" aria-label="Ateliers"></div>
+
+<section class="accueil" id="accueil" aria-label="Accueil" hidden>
+  <div class="ac">
+    <div class="ac-hero">
+      <div class="ac-mot">
+        <h1>Préparez vos raids et vos grands jeux</h1>
+        <p>Tracez sur la carte IGN, vérifiez le relief, puis partez avec une feuille de route et des cartes à la bonne échelle.</p>
+        <div class="ac-cta">
+          <button type="button" class="p" id="ac-reprendre" data-ac="reprendre" hidden><span></span></button>
+          <button type="button" class="p" id="ac-neuf" data-start="route"><svg class="ic"><use href="#i-route"/></svg>Nouvel itinéraire</button>
+          <button type="button" data-start="game"><svg class="ic"><use href="#i-flag"/></svg>Nouveau grand jeu</button>
+          <button type="button" data-ac="ouvrir"><svg class="ic"><use href="#i-upload"/></svg>Ouvrir un fichier</button>
+          <button type="button" data-ac="carte"><svg class="ic"><use href="#i-map"/></svg>Voir la carte</button>
+        </div>
+      </div>
+      <figure class="ac-film" role="group" aria-label="Astuces en images">
+        <div class="ac-ecran"><video id="ac-video" muted playsinline preload="none" width="880" height="550"></video></div>
+        <figcaption><span class="ac-leg"><b id="ac-titre"></b><span id="ac-texte"></span></span><button type="button" data-ac="essayer">Essayer</button></figcaption>
+        <div class="ac-bas"><span id="ac-num"></span><span class="ac-nav"><button type="button" class="ac-fl" data-ac="avant" aria-label="Astuce précédente"><svg class="ic"><use href="#i-chev-left"/></svg></button><span class="ac-points" id="ac-points"></span><button type="button" class="ac-fl d" data-ac="apres" aria-label="Astuce suivante"><svg class="ic"><use href="#i-chev-left"/></svg></button></span></div>
+      </figure>
+    </div>
+    <div class="ac-tete"><h2>Mes travaux</h2><small id="ac-nb"></small><label id="ac-cherche" hidden><svg class="ic"><use href="#i-search"/></svg><input type="search" id="ac-q" placeholder="Chercher un travail" aria-label="Chercher un travail"></label></div>
+    <ul class="ac-travaux" id="ac-travaux"></ul>
+    <p class="ac-note">Vos travaux sont enregistrés tout seuls, dans ce navigateur et sur cet appareil. Téléchargez ceux qui comptent.</p>
+    <div class="ac-plus"><button type="button" data-ac="videos"><svg class="ic"><use href="#i-play"/></svg>Tutoriels complets, avec la voix</button><button type="button" data-ac="horsligne"><svg class="ic"><use href="#i-download"/></svg>Cartes hors connexion</button><button type="button" data-ac="installer"><svg class="ic"><use href="#i-phone"/></svg>Installer l’application</button></div>
+    <label class="ac-pref"><input type="checkbox" id="ac-pref"> Afficher cette page au démarrage</label>
+  </div>
+</section>
 
 <div class="app" id="app">
   <nav class="rail" id="rail" aria-label="Outils">

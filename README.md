@@ -39,6 +39,10 @@ npm run e2e        # essai complet dans Chromium (npm i puis npx playwright inst
 - `js/` : les autres modules (impression `doc.js`, grand jeu `game.js`, hors connexion `offline.js`, réglages `settings.js`, partage `live.js`…). Architecture détaillée : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `tests/` (tests unitaires) et `e2e/` (essai dans un navigateur).
 
+### Couleurs
+
+Le thème sombre et les couleurs viennent de la charte commune (dépôt `intranet`, dossier `charte/`). `css/couleurs.css` et `js/theme.js` sont **générés** : après avoir ajouté une couleur dans `css/style.css`, lancer `sh scripts/charte.sh`.
+
 ### Publication
 
 - Chaque envoi sur `main` lance les tests puis déploie sur GitHub Pages (`.github/workflows/pages.yml`) ; un test qui échoue bloque la mise en ligne. Les pull requests sont testées aussi.

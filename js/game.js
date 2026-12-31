@@ -1147,7 +1147,7 @@
         $$('[data-sc]', ov).forEach(function (b) { b.addEventListener('dblclick', dbl); });
         var sci = $('[data-sc-custom]', ov); if (sci) sci.addEventListener('input', function () { var v = validScale(sci.value); if (!v) return; pick.sc = v; $$('[data-sc]', ov).forEach(function (x) { x.classList.remove('on'); }); sci.parentNode.classList.add('on'); refreshBase(); preview(); });
         var gb = $('#gw-bg', ov); if (gb) gb.addEventListener('click', function (e) { var bb = e.target.closest('button[data-base]'); if (!bb) return; pick.base = bb.dataset.base; refreshBase(); preview(); });
-        $('#gwz-cancel', ov).addEventListener('click', function () { killMap(); ov.remove(); document.body.classList.remove('gw-open'); setTab('tools'); renderThemes(); if (!D().shapes.length && !D().theme && SM.showHome) SM.showHome(true); });
+        $('#gwz-cancel', ov).addEventListener('click', function () { killMap(); ov.remove(); document.body.classList.remove('gw-open'); setTab('tools'); renderThemes(); if (!D().shapes.length && !D().theme && SM.setAtelier) SM.setAtelier('voir'); });
         var bk = $('#gwz-back', ov); if (bk) bk.addEventListener('click', function () { step--; draw(); });
         var nx = $('#gwz-next', ov); if (nx) nx.addEventListener('click', function () { if (step === 1 && !pick.name.trim()) { var n3 = $('#gw-name', ov); if (n3) { n3.focus(); n3.classList.add('bad'); SM.toast('Donnez d’abord un nom au jeu.'); } return; } step++; draw(); });
         var fxh = $('#gw-fx', ov);
