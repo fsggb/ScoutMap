@@ -103,10 +103,29 @@
         ['troncon_de_voie_ferree', null, function () { return 'voie ferrée'; }], ['surface_hydrographique', null, function (q) { return /écoulement/i.test(q.nature) || /Ecoulement/.test(q.nature) ? 'cours d’eau large' : 'plan d’eau (' + String(q.nature).toLowerCase() + ')'; }, function (q) { return q.cpx_toponyme_de_plan_d_eau || q.cpx_toponyme || q.toponyme; }],
         ['ligne_electrique', null, function () { return 'ligne électrique'; }], ['ligne_orographique', null, function (q) { return String(q.nature).toLowerCase(); }], ['detail_orographique', "nature IN ('Grotte','Gouffre','Escarpement','Rochers')", function (q) { return String(q.nature).toLowerCase(); }, function (q) { return q.toponyme; }],
         ['zone_d_activite_ou_d_interet', "nature IN ('Carrière','Mine','Champ de tir','Enceinte militaire','Zone industrielle','Déchèterie')", function (q) { return String(q.nature).toLowerCase(); }, function (q) { return q.toponyme; }]];
-      return Promise.all(L1.map(function (x) { return topo(x[0], b, x[1]).then(function (j) { j.features.forEach(function (f) { if (f.geometry && sur(f)) noter(x[2](f.properties || {}), f, x[3] && x[3](f.properties || {})); }); }, function () { pannes++; }); })
-        .concat(topo('batiment', b).then(function (j) { bat = j.features.filter(function (f) { return f.geometry && G.dedans(lignesDe(f.geometry)[0][0], ring); }).length; }, function () { pannes++; }))).then(function () {
-        return { liste: Object.keys(d).map(function (k) { return d[k]; }), batiments: bat, pannes: pannes };
+      // à côté de la zone : le danger le plus proche de chaque genre, à moins de 150 m (la clôture d'un jeu se franchit vite)
+      var large = L.latLngBounds([b.getSouth() - 0.0014, b.getWest() - 0.0021], [b.getNorth() + 0.0014, b.getEast() + 0.0021]), tour = G.resample(ring.concat([ring[0]]), 160).map(function (q) { return [q.lat, q.lon]; }), pres = {};
+      function autour(genre, f, nom) { var m = ecart(f.geometry, tour); if (m <= 150 && (!pres[genre] || m < pres[genre].distance_m)) pres[genre] = { danger: genre, nom: nom || undefined, distance_m: Math.round(m) }; }
+      return Promise.all(L1.map(function (x) { return topo(x[0], large, x[1]).then(function (j) { j.features.forEach(function (f) { if (!f.geometry) return; var q = f.properties || {}, n = x[3] && x[3](q); if (sur(f)) noter(x[2](q), f, n); else autour(x[2](q), f, n); }); }, function () { pannes++; }); })
+        .concat(topo('batiment', large).then(function (j) { bat = 0; j.features.forEach(function (f) { if (!f.geometry) return; if (G.dedans(lignesDe(f.geometry)[0][0], ring)) bat++; else autour('bâtiment', f, ''); }); }, function () { pannes++; }))).then(function () {
+        return { liste: Object.keys(d).map(function (k) { return d[k]; }), pres: Object.keys(pres).filter(function (k) { return !d[k]; }).map(function (k) { return pres[k]; }).sort(function (x, y) { return x.distance_m - y.distance_m; }), batiments: bat, pannes: pannes };
       });
+    }
+    // Plus petite distance (m) entre un objet et une suite de points serrés
+    function ecart(geom, pts) {
+      var best = Infinity; lignesDe(geom).forEach(function (l) {
+        for (var i = 1; i < l.length; i++) { var k = Math.cos(l[i][0] * Math.PI / 180) * 111320, ax = l[i - 1][1] * k, ay = l[i - 1][0] * 110540, dx = l[i][1] * k - ax, dy = l[i][0] * 110540 - ay, n = dx * dx + dy * dy || 1;
+          for (var j = 0; j < pts.length; j++) { var px = pts[j][1] * k - ax, py = pts[j][0] * 110540 - ay, t = Math.max(0, Math.min(1, (px * dx + py * dy) / n)), e = Math.hypot(px - t * dx, py - t * dy); if (e < best) best = e; } }
+      }); return best;
+    }
+    // Distance de chaque parcelle à la route ouverte aux voitures et à l'eau les plus proches
+    function situer(l) {
+      if (!l.length) return Promise.resolve(l);
+      var b = L.latLngBounds([].concat.apply([], l.map(function (x) { return [].concat.apply([], x.rings); }))), large = L.latLngBounds([b.getSouth() - 0.0027, b.getWest() - 0.004], [b.getNorth() + 0.0027, b.getEast() + 0.004]);
+      return Promise.all([topo('troncon_de_route', large, "importance IN ('1','2','3','4')").catch(function () { return null; }), topo('surface_hydrographique', large).catch(function () { return null; })]).then(function (r) {
+        l.forEach(function (x) { var t = G.resample(x.rings[0], 50).map(function (q) { return [q.lat, q.lon]; });
+          ['route_m', 'eau_m'].forEach(function (c, i) { if (!r[i]) return; var m = Infinity; r[i].features.forEach(function (f) { if (f.geometry) m = Math.min(m, lignesDe(f.geometry)[0].some(function (q) { return G.dedans(q, x.rings[0]); }) ? 0 : ecart(f.geometry, t)); }); x[c] = m > 250 ? 'plus de 250' : Math.round(m); }); });
+        return l; });
     }
 
     // ---------- zones ----------
@@ -120,6 +139,7 @@
     }
     function forme(id) {
       var a = (S.game && S.game.shapes || []).filter(function (x) { return x.kind === 'polygon' || x.kind === 'rect' || x.kind === 'circle'; });
+      if (/^(last|derni[eè]re?|undefined|null)$/i.test(String(id))) id = null;
       var s = id ? a.filter(function (x) { return String(x.id) === String(id); })[0] : a[a.length - 1]; if (!s) throw new Error(id ? 'zone introuvable : ' + id : 'aucune zone tracée : game.zone_chemins, game.zone_cadastre ou game.add d’abord');
       if (s.kind === 'polygon') return { nom: s.name || '', ring: s.pts };
       if (s.kind === 'rect') return { nom: s.name || '', ring: [s.pts[0], [s.pts[0][0], s.pts[1][1]], s.pts[1], [s.pts[1][0], s.pts[0][1]]] };
@@ -134,7 +154,7 @@
         var per = G.pathLength(z.ring.concat([z.ring[0]]));
         return { nom: z.nom, surface_ha: ha(G.areaM2(z.ring)), perimetre_km: +(per / 1000).toFixed(2), tour_a_pied_min: Math.round(per / 70), largeur_max_m: Math.round(G.haversine([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()])),
           altitude_min_m: z0.length ? Math.round(Math.min.apply(null, z0)) : null, altitude_max_m: z0.length ? Math.round(Math.max.apply(null, z0)) : null,
-          dangers: r[1].liste, batiments: r[1].batiments, controle: r[1].pannes ? 'INCOMPLET : ' + r[1].pannes + ' contrôle(s) sur 8 sans réponse, recommencez' : 'complet (BD TOPO de l’IGN)',
+          dangers: r[1].liste, a_moins_de_150_m: r[1].pres, batiments: r[1].batiments, controle: r[1].pannes ? 'INCOMPLET : ' + r[1].pannes + ' contrôle(s) sur 8 sans réponse, recommencez' : 'complet (BD TOPO de l’IGN)',
           a_verifier: 'Accord des propriétaires et de la mairie, jours de chasse, limites visibles sur le terrain. La carte ne montre pas tout : reconnaissance à pied obligatoire.' };
       });
     }
@@ -225,9 +245,9 @@
         run: function (p) { var d = jourDe(p), de = heureDe(p.de, 8), a = heureDe(p.a, 20); return ici(p).then(function (g) { return meteo(g.lat, g.lon, d, de, a).then(function (m) { m.lieu = g.name || r5(g.lat) + ', ' + r5(g.lon); return m; }); }); } },
       { id: 'info.elevation', label: 'Altitude d’un ou plusieurs points (IGN)', location: 'Jeu', params: { points: '[[lat, lon] ou lieux] (sinon query)', query: LIEU },
         run: function (p) { return (p.points ? listePoints(p.points, 1) : ici(p).then(function (g) { return [g]; })).then(function (l) { return fetchElev(l).then(function (z) { return l.map(function (q, i) { return { nom: q.name || '', lat: r5(q.lat), lon: r5(q.lon), altitude_m: z[i] == null || z[i] < -500 ? null : Math.round(z[i]) }; }); }); }); } },
-      { id: 'info.cadastre', label: 'Parcelles du cadastre à un endroit ou autour : commune, section, numéro, surface', location: 'Jeu', params: { query: LIEU, rayon_m: '0 (la parcelle du point, défaut) à 1500', surface_min_ha: 'ne garder que les grandes parcelles (facultatif)' },
-        run: function (p) { return ici(p).then(function (g) { return parcelles(p, g).then(function (l) { var m = (+p.surface_min_ha || 0) * 1e4, k = l.filter(function (x) { return x.m2 >= m; }).sort(function (a, b) { return b.m2 - a.m2; }); if (!S.ov.cadastre) PILOT.execute('map.layers', { afficher: 'cadastre' });
-          return { nombre: k.length, surface_totale_ha: ha(k.reduce(function (s, x) { return s + x.m2; }, 0)), parcelles: k.slice(0, 40).map(fiche), note: 'Le cadastre public ne donne pas le nom du propriétaire : le demander à la mairie avec la commune, la section et le numéro.' }; }); }); } },
+      { id: 'info.cadastre', label: 'Parcelles du cadastre à un endroit ou autour : commune, section, numéro, surface', location: 'Jeu', params: { query: LIEU, rayon_m: '0 (la parcelle du point, défaut) à 1500', surface_min_ha: 'facultatif', surface_max_ha: 'facultatif' },
+        run: function (p) { return ici(p).then(function (g) { return parcelles(p, g).then(function (l) { var m = (+p.surface_min_ha || 0) * 1e4, k = l.filter(function (x) { return x.m2 >= m && (!+p.surface_max_ha || x.m2 <= p.surface_max_ha * 1e4); }).sort(function (a, b) { return b.m2 - a.m2; }); if (!S.ov.cadastre) PILOT.execute('map.layers', { afficher: 'cadastre' });
+          return situer(k.slice(0, 25)).then(function () { return { nombre: k.length, surface_totale_ha: ha(k.reduce(function (s, x) { return s + x.m2; }, 0)), parcelles: k.slice(0, 25).map(function (x) { return Object.assign(fiche(x), { route_m: x.route_m, eau_m: x.eau_m }); }), note: 'route_m et eau_m : distance à la route ouverte aux voitures et à l’étendue d’eau ou au cours d’eau large les plus proches (petits ruisseaux non comptés). Le cadastre public ne donne pas le nom du propriétaire : le demander à la mairie avec la commune, la section et le numéro.' }; }); }); }); } },
       { id: 'game.zone_cadastre', label: 'Tracer une zone de grand jeu sur les limites exactes de parcelles du cadastre, réunies en un seul contour', location: 'Jeu', params: { parcelles: '[identifiants donnés par info.cadastre]', nom: 'texte', couleur: '#rrggbb (facultatif)' },
         run: function (p) {
           var ids = [].concat(p.parcelles || []).map(String).filter(function (x) { return /^[0-9A-Z]{14}$/.test(x); }).slice(0, 60); if (!ids.length) throw new Error('parcelles : les « id » donnés par info.cadastre');

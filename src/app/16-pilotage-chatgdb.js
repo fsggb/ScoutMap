@@ -308,7 +308,7 @@
       // allège : lignes calculées arrondies à 5 décimales (environ 1 m)
       function slim(r) { return r && r.line ? Object.assign({}, r, { line: r.line.map(function (q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; }), portions: [] }) : r; }
       if (main.res) main.res = slim(main.res); main.layers = main.layers.map(function (l) { return Object.assign({}, l, { res: slim(l.res) }); });
-      delete main.game; delete main.tracks;
+      if (!(main.game && main.game.shapes && main.game.shapes.length)) delete main.game; delete main.tracks;
       var args = { donnees: main, titre: p.titre ? String(p.titre).slice(0, 80) : '', legende: !(p.legende === false || p.legende === 'false'), profil: p.profil === true || p.profil === 'true' };
       var spec = { app: 'Cartes IGN', commandes: [{ commande: 'embed.show', parametres: args }] }, txt = JSON.stringify(spec);
       return Promise.resolve({ artefact: '<artifact id="carte" type="app" title="' + esc(p.titre || 'Carte') + '">' + txt + '</artifact>', taille: txt.length });
@@ -339,7 +339,9 @@
       // couleurs différentes pour chaque tracé (l'impression, elle, garde une couleur unique)
       var used = [S.route.color]; S.layers.forEach(function (l) { if (l.type === 'route') { if (used.indexOf(l.data.color) >= 0) l.data.color = libColor('route', used); used.push(l.data.color); } });
       renderStored(); renderLayerList();
-      var items = layersList(true).filter(function (l) { return !l.empty && (l.type === 'route' || l.type === 'az'); });
+      // la zone de grand jeu se dessine ici à part : la carte de la conversation reste en mode itinéraire, sans les outils de jeu
+      if (S.mode !== 'game' && S.game.shapes.length && window.SM && SM.game) SM.game.build(S.game, L.layerGroup().addTo(map), { stored: true, tip: esc(S.game.name) });
+      var items = layersList(true).filter(function (l) { return !l.empty && (l.type === 'route' || l.type === 'az' || l.type === 'game'); });
       var titre = String(P.titre || '').trim();
       if (P.legende !== false && (items.length > 1 || titre)) {
         var lg = document.createElement('div'); lg.className = 'embed-legend';

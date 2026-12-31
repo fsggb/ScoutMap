@@ -23,7 +23,7 @@
   function layerBounds(key) {
     var pts = [];
     if (key === 'route' || key === 'game' || key[0] === 'L') {
-      var L0 = layersList().filter(function (l) { return l.key === key; })[0];
+      var L0 = layersList(true).filter(function (l) { return l.key === key; })[0];
       if (L0 && L0.type === 'route') pts = L0.res ? L0.res.line : L0.data.wps.map(function (w) { return [w.lat, w.lon]; });
       else if (L0 && L0.type === 'game') pts = window.SM && SM.game ? SM.game.points(L0.data) : [];
       else if (L0) pts = L0.data.pts;

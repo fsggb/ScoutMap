@@ -3,6 +3,11 @@
 Chaque version publiée est notée ici (la plus récente en haut). Les numéros suivent la règle « majeure.mineure.correctif ».
 On retrouve cet historique dans l'application : **Réglages › Version et nouveautés**.
 
+## 4.5.1 (31 décembre 2026)
+
+- **ChatGDB et les zones de jeu** : pour chaque parcelle du cadastre, il connaît la distance à la route et à l'eau, et signale les dangers situés à moins de 150 m de la zone.
+- Une zone de grand jeu tracée par ChatGDB s'affiche aussi dans la carte placée dans la conversation.
+
 ## 4.5.0 (31 décembre 2026)
 
 - **ChatGDB prépare vraiment vos sorties** : il propose jusqu'à trois itinéraires par les chemins, mesurés (distance, dénivelé, lieux intéressants), puis contrôle les passages raides, la météo aux heures de marche et l'heure de coucher du soleil.
